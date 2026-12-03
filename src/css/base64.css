@@ -1,0 +1,82 @@
+/* ── Base64 tool ──
+   Uses the site's design tokens (--accent, --surface, --border…), so it follows
+   the light / dark theme. Everything is prefixed with b64-. */
+
+.b64 {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 52rem;
+  margin: 0 auto;
+}
+
+.b64-modes {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  justify-self: start;
+}
+
+.b64-mode,
+.b64-btn {
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.45rem 1rem;
+  background: transparent;
+  color: inherit;
+}
+
+.b64-mode.is-active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.b64-btn {
+  border: 1px solid var(--border);
+}
+
+.b64-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.b64-label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.b64-label-row,
+.b64-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.b64-bar {
+  justify-content: flex-end;
+}
+
+.b64-area {
+  width: 100%;
+  font: 0.95rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: inherit;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.b64-area:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.b64-area.is-error {
+  color: #dc2626;
+}
