@@ -79,6 +79,91 @@ export interface Translations {
     rights: string;
     builtWith: string;
   };
+  tools: {
+    label: string;
+    title: string;
+    sub: string;
+    open: string;
+    jsonName: string;
+    jsonDesc: string;
+    base64Name: string;
+    base64Desc: string;
+  };
+  base64: {
+    label: string;
+    title: string;
+    sub: string;
+    encode: string;
+    decode: string;
+    input: string;
+    output: string;
+    placeholderEncode: string;
+    placeholderDecode: string;
+    copy: string;
+    copied: string;
+    clear: string;
+    invalid: string;
+    swap: string;
+  };
+  jsonViewer: {
+    label: string;
+    title: string;
+    sub: string;
+    privacy: string;
+    inputTitle: string;
+    placeholder: string;
+    upload: string;
+    paste: string;
+    sample: string;
+    clear: string;
+    preview: string;
+    edit: string;
+    waiting: string;
+    valid: string;
+    invalid: string;
+    dropHere: string;
+    readError: string;
+    tooBig: string;
+    clipboardError: string;
+    line: string;
+    column: string;
+    tip: string;
+    previewTitle: string;
+    tree: string;
+    formatted: string;
+    minified: string;
+    search: string;
+    expandAll: string;
+    collapseAll: string;
+    copy: string;
+    download: string;
+    copied: string;
+    pathCopied: string;
+    valueCopied: string;
+    copyPath: string;
+    copyValue: string;
+    keys: string;
+    depth: string;
+    size: string;
+    values: string;
+    objects: string;
+    arrays: string;
+    strings: string;
+    numbers: string;
+    booleans: string;
+    nulls: string;
+    item: string;
+    items: string;
+    key: string;
+    keysCount: string;
+    showMore: string;
+    showLess: string;
+    noMatches: string;
+    emptyObject: string;
+    emptyArray: string;
+    selectNode: string;
+    openLink: string;
+  };
   notFound: {
     label: string;
     title: string;
@@ -174,6 +259,94 @@ export const translations: Record<Language, Translations> = {
       rights: "All rights reserved",
       builtWith: "Built with Astro",
     },
+    tools: {
+      label: "Tools",
+      title: "Tools",
+      sub: "Small utilities that run entirely in your browser.",
+      open: "Open",
+      jsonName: "JSON Viewer",
+      jsonDesc: "Paste or upload JSON and explore it as an interactive, searchable tree.",
+      base64Name: "Base64",
+      base64Desc: "Encode a text to Base64, or decode Base64 back to text.",
+    },
+    base64: {
+      label: "Tool",
+      title: "Base64",
+      sub: "Encode text to Base64, or decode Base64 back to text. Runs in your browser.",
+      encode: "Encode",
+      decode: "Decode",
+      input: "Input",
+      output: "Output",
+      placeholderEncode: "Type or paste the text to encode…",
+      placeholderDecode: "Paste the Base64 to decode…",
+      copy: "Copy",
+      copied: "Copied",
+      clear: "Clear",
+      invalid: "This is not valid Base64 text.",
+      swap: "Swap input and output",
+    },
+    jsonViewer: {
+      label: "Tool",
+      title: "JSON Viewer",
+      sub: "Paste or upload some JSON and preview it as an interactive, searchable tree.",
+      privacy:
+        "Everything runs in your browser. Your data never leaves this page.",
+      inputTitle: "Your JSON",
+      placeholder:
+        'Paste your JSON here, or drop a file…\n\n{ "hello": "world" }',
+      upload: "Upload file",
+      paste: "Paste",
+      sample: "Try a sample",
+      clear: "Clear",
+      preview: "Preview",
+      edit: "Edit JSON",
+      waiting: "Waiting for JSON",
+      valid: "Valid JSON",
+      invalid: "Invalid JSON",
+      dropHere: "Drop your JSON file here",
+      readError: "That file couldn't be read.",
+      tooBig: "That file is too large (8 MB max).",
+      clipboardError:
+        "The browser blocked clipboard access. Paste with Ctrl/⌘ + V instead.",
+      line: "Line",
+      column: "column",
+      tip: "Tip: press Ctrl/⌘ + Enter to preview.",
+      previewTitle: "Preview",
+      tree: "Tree",
+      formatted: "Formatted",
+      minified: "Minified",
+      search: "Search keys and values…",
+      expandAll: "Expand all",
+      collapseAll: "Collapse all",
+      copy: "Copy",
+      download: "Download",
+      copied: "Copied to clipboard",
+      pathCopied: "Path copied",
+      valueCopied: "Value copied",
+      copyPath: "Copy path",
+      copyValue: "Copy value",
+      keys: "Keys",
+      depth: "Depth",
+      size: "Size",
+      values: "Values",
+      objects: "Objects",
+      arrays: "Arrays",
+      strings: "Strings",
+      numbers: "Numbers",
+      booleans: "Booleans",
+      nulls: "Nulls",
+      item: "item",
+      items: "items",
+      key: "key",
+      keysCount: "keys",
+      showMore: "Show {n} more",
+      showLess: "Show less",
+      noMatches: "No matches for",
+      emptyObject: "empty object",
+      emptyArray: "empty array",
+      selectNode: "Hover or click any value to see its path",
+      openLink: "Open link",
+    },
     notFound: {
       label: "Error 404",
       title: "Lost in the void",
@@ -266,6 +439,94 @@ export const translations: Record<Language, Translations> = {
     footer: {
       rights: "Todos los derechos reservados",
       builtWith: "Hecho con Astro",
+    },
+    tools: {
+      label: "Herramientas",
+      title: "Herramientas",
+      sub: "Pequeñas utilidades que se ejecutan completamente en tu navegador.",
+      open: "Abrir",
+      jsonName: "Visor de JSON",
+      jsonDesc: "Pega o sube JSON y explóralo como un árbol interactivo con búsqueda.",
+      base64Name: "Base64",
+      base64Desc: "Codifica un texto en Base64, o decodifica Base64 a texto.",
+    },
+    base64: {
+      label: "Herramienta",
+      title: "Base64",
+      sub: "Codifica texto en Base64, o decodifica Base64 a texto. Se ejecuta en tu navegador.",
+      encode: "Codificar",
+      decode: "Decodificar",
+      input: "Entrada",
+      output: "Salida",
+      placeholderEncode: "Escribe o pega el texto a codificar…",
+      placeholderDecode: "Pega el Base64 a decodificar…",
+      copy: "Copiar",
+      copied: "Copiado",
+      clear: "Limpiar",
+      invalid: "Este texto no es Base64 válido.",
+      swap: "Intercambiar entrada y salida",
+    },
+    jsonViewer: {
+      label: "Herramienta",
+      title: "Visor de JSON",
+      sub: "Pega o sube un JSON y míralo como un árbol interactivo en el que puedes buscar.",
+      privacy:
+        "Todo se ejecuta en tu navegador. Tus datos nunca salen de esta página.",
+      inputTitle: "Tu JSON",
+      placeholder:
+        'Pega tu JSON aquí, o suelta un archivo…\n\n{ "hola": "mundo" }',
+      upload: "Subir archivo",
+      paste: "Pegar",
+      sample: "Probar un ejemplo",
+      clear: "Limpiar",
+      preview: "Vista previa",
+      edit: "Editar JSON",
+      waiting: "Esperando JSON",
+      valid: "JSON válido",
+      invalid: "JSON inválido",
+      dropHere: "Suelta aquí tu archivo JSON",
+      readError: "No se pudo leer ese archivo.",
+      tooBig: "Ese archivo es demasiado grande (máximo 8 MB).",
+      clipboardError:
+        "El navegador bloqueó el acceso al portapapeles. Pega con Ctrl/⌘ + V.",
+      line: "Línea",
+      column: "columna",
+      tip: "Consejo: presiona Ctrl/⌘ + Enter para ver la vista previa.",
+      previewTitle: "Vista previa",
+      tree: "Árbol",
+      formatted: "Formateado",
+      minified: "Minificado",
+      search: "Buscar claves y valores…",
+      expandAll: "Expandir todo",
+      collapseAll: "Contraer todo",
+      copy: "Copiar",
+      download: "Descargar",
+      copied: "Copiado al portapapeles",
+      pathCopied: "Ruta copiada",
+      valueCopied: "Valor copiado",
+      copyPath: "Copiar ruta",
+      copyValue: "Copiar valor",
+      keys: "Claves",
+      depth: "Profundidad",
+      size: "Tamaño",
+      values: "Valores",
+      objects: "Objetos",
+      arrays: "Arreglos",
+      strings: "Textos",
+      numbers: "Números",
+      booleans: "Booleanos",
+      nulls: "Nulos",
+      item: "elemento",
+      items: "elementos",
+      key: "clave",
+      keysCount: "claves",
+      showMore: "Mostrar {n} más",
+      showLess: "Mostrar menos",
+      noMatches: "Sin resultados para",
+      emptyObject: "objeto vacío",
+      emptyArray: "arreglo vacío",
+      selectNode: "Pasa el cursor o haz clic en un valor para ver su ruta",
+      openLink: "Abrir enlace",
     },
     notFound: {
       label: "Error 404",
