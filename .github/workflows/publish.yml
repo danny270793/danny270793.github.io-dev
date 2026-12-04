@@ -71,8 +71,9 @@ jobs:
           path: site
 
       # The site repo is the build itself plus a few files the build does not make. Those are
-      # kept: .well-known (Apple app-site association), .nojekyll, .gitignore and the repo's own
-      # metadata. Everything else is replaced, so old hashed assets and removed pages go away.
+      # kept: .nojekyll, .gitignore and the repo's own metadata. Everything else is replaced, so
+      # old hashed assets and removed pages go away. (.well-known, the Apple app-site association,
+      # now comes from public/ in this repo, so it is part of the build.)
       - name: Copy the build into the site repo
         run: |
           rsync -a --delete \
@@ -80,7 +81,6 @@ jobs:
             --exclude '.github' \
             --exclude '.gitignore' \
             --exclude '.nojekyll' \
-            --exclude '.well-known' \
             --exclude '.DS_Store' \
             dist/ site/
 
@@ -105,7 +105,7 @@ jobs:
             ## Summary
 
             - Publishes the build of [`${{ steps.short.outputs.sha }}`](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}) from `${{ github.repository }}`.
-            - The `dist` folder replaces the site files. `.well-known`, `.nojekyll` and `.gitignore` are kept.
+            - The `dist` folder replaces the site files. `.nojekyll` and `.gitignore` are kept.
 
             ## Notes
 
