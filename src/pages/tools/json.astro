@@ -1,0 +1,32 @@
+---
+import Base from "../../layouts/base.astro";
+import JsonViewer from "../../components/json-viewer.tsx";
+import "../../css/json-viewer.css";
+---
+
+<Base title="JSON Viewer · Danny Vaca" anchors={false} navbar={false}>
+  <section class="page-hero jv-hero">
+    <div class="container">
+      <div class="section-head reveal reveal-blur">
+        <span class="section-label" data-i18n="jsonViewer.label">Tool</span>
+        <h1 class="section-title" data-i18n="jsonViewer.title">JSON Viewer</h1>
+        <p class="section-sub" data-i18n="jsonViewer.sub">
+          Paste or upload some JSON and preview it as an interactive, searchable
+          tree.
+        </p>
+        <p class="jv-privacy">
+          <i class="fas fa-lock"></i>
+          <span data-i18n="jsonViewer.privacy"
+            >Everything runs in your browser. Your data never leaves this page.</span
+          >
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section jv-section">
+    <div class="container">
+      <JsonViewer client:load />
+    </div>
+  </section>
+</Base>

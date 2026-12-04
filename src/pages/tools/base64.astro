@@ -1,0 +1,25 @@
+---
+import Base from "../../layouts/base.astro";
+import Base64Tool from "../../components/base64-tool.tsx";
+import "../../css/base64.css";
+---
+
+<Base title="Base64 · Danny Vaca" anchors={false} navbar={false}>
+  <section class="page-hero jv-hero">
+    <div class="container">
+      <div class="section-head reveal reveal-blur">
+        <span class="section-label" data-i18n="base64.label">Tool</span>
+        <h1 class="section-title" data-i18n="base64.title">Base64</h1>
+        <p class="section-sub" data-i18n="base64.sub">
+          Encode text to Base64, or decode Base64 back to text. Runs in your browser.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section jv-section">
+    <div class="container">
+      <Base64Tool client:load />
+    </div>
+  </section>
+</Base>
