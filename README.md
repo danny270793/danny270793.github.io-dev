@@ -45,3 +45,13 @@ All commands are run from the root of the project, from a terminal:
 ## 👀 Want to learn more?
 
 Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+
+## Publishing
+
+Merging to `main` publishes the site through [`.github/workflows/publish.yml`](.github/workflows/publish.yml):
+
+1. It builds the site (`npm run build`).
+2. It copies `dist/` into [`danny270793/danny270793.github.io`](https://github.com/danny270793/danny270793.github.io), keeping `.well-known`, `.nojekyll` and `.gitignore`, and removing files that no longer exist.
+3. It opens a **new pull request** there, one per merge. Merging that pull request is what publishes the site.
+
+It needs one secret in this repo, **`PUBLISH_TOKEN`**: a fine-grained personal access token limited to `danny270793/danny270793.github.io` with _Contents_ and _Pull requests_ set to read and write. The built-in `GITHUB_TOKEN` cannot push to another repository. You can also run the workflow by hand from the Actions tab.
