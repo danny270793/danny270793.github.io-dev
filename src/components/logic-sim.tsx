@@ -16,7 +16,11 @@ import {
   outputKey,
   outputPorts,
   parseCircuit,
+  BUILTIN_GATES,
+  GATE_TRANSISTORS,
+  builtinFor,
   exportCanvas,
+  isBuiltinId,
   partCount,
   transistorCount,
   exportComponents,
@@ -43,8 +47,12 @@ import {
   type PartKind,
 } from "../libraries/logic-circuit";
 import { useLang } from "./use-lang";
-import { GateDiagram, type GateName } from "./gate-diagram";
-import { GateSymbol, type SymbolKind } from "./gate-symbol";
+import {
+  GateSymbol,
+  PieceSymbol,
+  type PieceKind,
+  type SymbolKind,
+} from "./gate-symbol";
 
 const STORAGE_KEY = "logic-sim-circuit";
 const COMPONENTS_KEY = "logic-sim-components";
@@ -54,6 +62,14 @@ const FIRST_SIZE = { w: 960, h: 560 };
 const EDGE = 40;
 /** Gates that show their transistors and truth table in the Properties panel. */
 const GATE_KINDS: PartKind[] = ["not", "and", "or", "xor", "nand", "nor"];
+type GateName = "not" | "and" | "or" | "xor" | "nand" | "nor";
+/** The simple pieces a gate is made of; they are drawn as symbols too. */
+const PIECE_KINDS: PartKind[] = [
+  "power",
+  "transistor",
+  "transistorInv",
+  "join",
+];
 
 /** Truth table of each gate: the output for the inputs in order, A and B. */
 const TRUTH: Record<GateName, { header: string[]; rows: number[][] }> = {
@@ -111,26 +127,18 @@ const TRUTH: Record<GateName, { header: string[]; rows: number[][] }> = {
   },
 };
 
-/** Transistors each gate is built from in CMOS. */
-const TRANSISTORS: Record<GateName, number> = {
-  not: 2,
-  nand: 4,
-  nor: 4,
-  and: 6,
-  or: 6,
-  xor: 12,
-};
-
-/** The gate's drawing with its transistors, and its truth table. It only draws: nothing is simulated. */
-function GateInfo({ gate }: { gate: GateName }) {
+/** The gate's truth table and how many transistors it is made of, with a way into its insides. */
+function GateInfo({ gate, onOpen }: { gate: GateName; onOpen: () => void }) {
   const lang = useLang();
   const t = translations[lang].logicSim;
   const table = TRUTH[gate];
   return (
     <div class="ls-gate">
-      <GateDiagram gate={gate} />
+      <button type="button" class="ls-btn" onClick={onOpen}>
+        {t.openInside}
+      </button>
       <p class="ls-muted">
-        {t.transistors}: {TRANSISTORS[gate]}
+        {t.transistors}: {GATE_TRANSISTORS[gate]}
       </p>
       <table class="ls-truth">
         <thead>
@@ -150,7 +158,6 @@ function GateInfo({ gate }: { gate: GateName }) {
           ))}
         </tbody>
       </table>
-      {gate === "xor" && <p class="ls-muted">{t.xorNote}</p>}
     </div>
   );
 }
@@ -316,6 +323,16 @@ export default function LogicSim() {
   }, [openMenu]);
 
   const lib = useMemo(() => libraryOf(components), [components]);
+  /** Saved components and the gates' own definitions: what a tab can show. */
+  const allDefs = useMemo(
+    () => [...components, ...BUILTIN_GATES],
+    [components],
+  );
+  /** A gate's insides are for looking at: they cannot be changed, only played with. */
+  const readOnly = isBuiltinId(active);
+  const readOnlyRef = useRef(false);
+  readOnlyRef.current = readOnly;
+  const lastTap = useRef({ id: "", at: 0 });
   const activeRef = useRef(active);
   activeRef.current = active;
 
@@ -380,12 +397,22 @@ export default function LogicSim() {
   useEffect(() => {
     const saved = parseSaved(localStorage.getItem(STORAGE_KEY));
     const list = parseComponents(localStorage.getItem(COMPONENTS_KEY));
-    const known = new Set(list.map((c) => c.id));
+    const known = new Set([
+      ...list.map((c) => c.id),
+      ...BUILTIN_GATES.map((c) => c.id),
+    ]);
     const tabs = saved.tabs.filter((x) => known.has(x.id));
     setComponents(list);
     setMain(saved.main);
     setOpenTabs(tabs.map((x) => x.id));
-    setEdits(Object.fromEntries(tabs.map((x) => [x.id, x.circuit])));
+    setEdits(
+      Object.fromEntries(
+        tabs.map((x) => [
+          x.id,
+          BUILTIN_GATES.find((d) => d.id === x.id)?.circuit ?? x.circuit,
+        ]),
+      ),
+    );
     setActive(tabs.some((x) => x.id === saved.active) ? saved.active : MAIN);
     loaded.current = true;
   }, []);
@@ -449,6 +476,7 @@ export default function LogicSim() {
     y: number,
     component?: string,
   ) => {
+    if (readOnlyRef.current) return;
     const shape = { kind, component };
     const part: Part = {
       id: newId(),
@@ -599,6 +627,7 @@ export default function LogicSim() {
     (kind: PartKind, label: string, component?: string) =>
     (e: PointerEvent) => {
       e.preventDefault();
+      if (readOnlyRef.current) return;
       track({
         type: "palette",
         kind,
@@ -610,9 +639,28 @@ export default function LogicSim() {
       });
     };
 
+  /** Opens what a placed component or gate is made of in its own tab. True when there was something to open. */
+  const openInside = (part: Part): boolean => {
+    const def =
+      part.kind === "custom"
+        ? libRef.current.get(part.component ?? "")
+        : builtinFor(part.kind);
+    if (!def) return false;
+    startEdit(def);
+    return true;
+  };
+
   const onPartPointerDown = (part: Part) => (e: PointerEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    // Two presses on the same part in quick succession go inside it.
+    const now = performance.now();
+    const before = lastTap.current;
+    lastTap.current = { id: part.id, at: now };
+    if (before.id === part.id && now - before.at < 400) {
+      lastTap.current = { id: "", at: 0 };
+      if (openInside(part)) return;
+    }
     const additive = e.shiftKey || e.metaKey || e.ctrlKey;
     const current = selectedRef.current.parts;
     let parts = current;
@@ -624,6 +672,12 @@ export default function LogicSim() {
       parts = [part.id];
     }
     setSelected({ parts, wire: null });
+    if (readOnlyRef.current) {
+      // Inside a gate only the switches can be played with.
+      if (part.kind === "input" || part.kind === "pinIn")
+        updatePart(part.id, { on: !part.on });
+      return;
+    }
     if (!parts.includes(part.id)) return; // Shift-click removed it: nothing to drag.
     const origins: Record<string, { x: number; y: number }> = {};
     for (const q of circuitRef.current.parts) {
@@ -665,6 +719,7 @@ export default function LogicSim() {
     (part: Part, port: number) => (e: PointerEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      if (readOnlyRef.current) return;
       const spot = outputPorts(part, libRef.current)[port];
       if (spot)
         track({
@@ -719,7 +774,7 @@ export default function LogicSim() {
 
   /** The component whose tab is open, or nothing on the main canvas. */
   const activeComponent =
-    active === MAIN ? undefined : components.find((c) => c.id === active);
+    active === MAIN ? undefined : allDefs.find((c) => c.id === active);
 
   const renameComponent = (id: string, name: string) =>
     setComponents((list) =>
@@ -727,6 +782,7 @@ export default function LogicSim() {
     );
 
   const deleteSelected = () => {
+    if (readOnlyRef.current) return;
     const sel = selectedRef.current;
     if (sel.parts.length > 0) {
       setCircuit((c) => removeParts(c, sel.parts));
@@ -747,7 +803,7 @@ export default function LogicSim() {
 
   const pasteClip = (): boolean => {
     const clip = clipRef.current;
-    if (!clip || clip.parts.length === 0) return false;
+    if (readOnlyRef.current || !clip || clip.parts.length === 0) return false;
     pasteCount.current += 1;
     const step = 30 * pasteCount.current;
     const result = pasteParts(
@@ -800,6 +856,7 @@ export default function LogicSim() {
   });
 
   const clear = () => {
+    if (readOnly) return;
     if (circuit.parts.length === 0 || confirm(t.confirmClear)) {
       setCircuit(EMPTY);
       setSelected(NOTHING);
@@ -845,7 +902,7 @@ export default function LogicSim() {
 
   /** Asks for a name for a new component. A copy of a component starts from its own name. */
   const askForName = () => {
-    const source = components.find((c) => c.id === active);
+    const source = allDefs.find((c) => c.id === active);
     setNaming(source ? `${source.name} 2` : "");
     setMessage("");
     setOpenMenu(null);
@@ -853,6 +910,7 @@ export default function LogicSim() {
 
   /** True when the tab holds edits that are not saved into the component yet. */
   const isDirty = (id: string) => {
+    if (isBuiltinId(id)) return false;
     const saved = lib.get(id)?.circuit;
     return !!edits[id] && JSON.stringify(edits[id]) !== JSON.stringify(saved);
   };
@@ -977,7 +1035,7 @@ export default function LogicSim() {
   /** Writes the tab's circuit into its component, so every copy of it updates. */
   const saveTab = (id: string) => {
     const edited = edits[id];
-    if (!edited) return;
+    if (!edited || isBuiltinId(id)) return;
     if (refuseDuplicateNames(edited)) return;
     if (usesComponent(edited, lib, id)) {
       setMessage(t.cycle);
@@ -1079,7 +1137,7 @@ export default function LogicSim() {
                     type="button"
                     role="menuitem"
                     class="ls-menu-item"
-                    disabled={circuit.parts.length < 2}
+                    disabled={readOnly || circuit.parts.length < 2}
                     onClick={() => {
                       setOpenMenu(null);
                       setCircuit((c) => autoLayout(c, lib, boundsRef.current));
@@ -1091,6 +1149,7 @@ export default function LogicSim() {
                     type="button"
                     role="menuitem"
                     class="ls-menu-item"
+                    disabled={readOnly}
                     onClick={() => {
                       setOpenMenu(null);
                       clear();
@@ -1216,7 +1275,7 @@ export default function LogicSim() {
             {t.canvasTab}
           </button>
           {openTabs.map((id) => {
-            const name = components.find((c) => c.id === id)?.name ?? "?";
+            const name = allDefs.find((c) => c.id === id)?.name ?? "?";
             return (
               <div class="ls-tab-wrap" key={id}>
                 <button
@@ -1382,7 +1441,7 @@ export default function LogicSim() {
                     width={w}
                     height={h}
                     rx={10}
-                    class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}${GATE_KINDS.includes(part.kind) ? " ls-gate-hit" : ""}`}
+                    class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}${GATE_KINDS.includes(part.kind) || PIECE_KINDS.includes(part.kind) ? " ls-gate-hit" : ""}`}
                   />
                   {part.kind === "display" ? (
                     <>
@@ -1506,6 +1565,15 @@ export default function LogicSim() {
                         </text>
                       ))}
                     </>
+                  ) : PIECE_KINDS.includes(part.kind) ? (
+                    <PieceSymbol
+                      kind={part.kind as PieceKind}
+                      x={part.x}
+                      y={part.y}
+                      h={h}
+                      selected={isSelected}
+                      on={value}
+                    />
                   ) : GATE_KINDS.includes(part.kind) ? (
                     <GateSymbol
                       kind={part.kind as SymbolKind}
@@ -1597,6 +1665,7 @@ export default function LogicSim() {
                   class="ls-input"
                   type="text"
                   maxLength={40}
+                  disabled={readOnly}
                   value={renameDraft ?? activeComponent.name}
                   aria-invalid={renameDraft !== null && !renameDraft.trim()}
                   onInput={(e) => {
@@ -1639,13 +1708,20 @@ export default function LogicSim() {
                 </>
               )}
             </dl>
-            <p class="ls-muted">{t.nothingSelected}</p>
+            <p class="ls-muted">
+              {readOnly ? t.builtinNote : t.nothingSelected}
+            </p>
           </>
         )}
         {selected.wire && (
           <>
             <strong>{t.wireSelected}</strong>
-            <button type="button" class="ls-btn" onClick={deleteSelected}>
+            <button
+              type="button"
+              class="ls-btn"
+              disabled={readOnly}
+              onClick={deleteSelected}
+            >
               {t.delete}
             </button>
           </>
@@ -1655,7 +1731,12 @@ export default function LogicSim() {
             <strong>
               {selected.parts.length} {t.partsSelected}
             </strong>
-            <button type="button" class="ls-btn" onClick={deleteSelected}>
+            <button
+              type="button"
+              class="ls-btn"
+              disabled={readOnly}
+              onClick={deleteSelected}
+            >
               {t.delete}
             </button>
           </>
@@ -1679,6 +1760,7 @@ export default function LogicSim() {
                       type="text"
                       maxLength={24}
                       placeholder={t.boxName}
+                      disabled={readOnly}
                       value={
                         nameDraft?.id === nameable.id
                           ? nameDraft.value
@@ -1708,7 +1790,10 @@ export default function LogicSim() {
                   </label>
                 )}
                 {GATE_KINDS.includes(only.kind) && (
-                  <GateInfo gate={only.kind as GateName} />
+                  <GateInfo
+                    gate={only.kind as GateName}
+                    onOpen={() => openInside(only)}
+                  />
                 )}
                 {(only.kind === "input" || only.kind === "pinIn") && (
                   <label class="ls-check">
@@ -1731,7 +1816,7 @@ export default function LogicSim() {
                       class="ls-btn"
                       onClick={() => startEdit(def)}
                     >
-                      ✎ {t.edit}
+                      {t.openInside}
                     </button>
                     <dl class="ls-ports">
                       <dt>{t.inputsLabel}</dt>
@@ -1749,7 +1834,12 @@ export default function LogicSim() {
                     </dl>
                   </>
                 )}
-                <button type="button" class="ls-btn" onClick={deleteSelected}>
+                <button
+                  type="button"
+                  class="ls-btn"
+                  disabled={readOnly}
+                  onClick={deleteSelected}
+                >
                   {t.delete}
                 </button>
               </>
