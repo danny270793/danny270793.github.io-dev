@@ -154,7 +154,6 @@ export default function LogicSim() {
     value: string;
   } | null>(null);
   const [message, setMessage] = useState("");
-  const [running, setRunning] = useState(true);
   const [selected, setSelectedState] = useState<Selection>(NOTHING);
   const [drag, setDrag] = useState<Drag | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -258,7 +257,8 @@ export default function LogicSim() {
   }, [components]);
 
   const sim = useMemo(() => simulate(circuit, lib), [circuit, lib]);
-  const live = running ? sim : null;
+  // The simulation always runs: every change shows its result at once.
+  const live = sim;
 
   const kindLabel = (kind: Named): string => t[kind];
   const componentName = (part: Part): string =>
@@ -653,7 +653,7 @@ export default function LogicSim() {
     return true;
   };
 
-  /** Saves the canvas under a name. It shows up in the palette as one box. */
+  /** Saves the canvas under a name. It shows up in the palette as one box, and its tab opens. */
   const saveAsComponent = () => {
     const name = (naming ?? "").trim().slice(0, 40);
     if (!name) {
@@ -661,7 +661,15 @@ export default function LogicSim() {
       return;
     }
     if (refuseDuplicateNames(circuit)) return;
-    setComponents((list) => [...list, { id: newId(), name, circuit }]);
+    // The canvas becomes the component: it is emptied for the next build, and the component
+    // opens in a tab of its own, ready to be tuned.
+    const id = newId();
+    setComponents((list) => [...list, { id, name, circuit }]);
+    setEdits((all) => ({ ...all, [id]: circuit }));
+    setOpenTabs((tabs) => [...tabs, id]);
+    setMain(EMPTY);
+    setActive(id);
+    setSelected(NOTHING);
     setNaming(null);
     setMessage("");
   };
@@ -777,14 +785,6 @@ export default function LogicSim() {
               {t.saveChanges}
             </button>
           )}
-          <button
-            type="button"
-            class={`ls-run${running ? " ls-running" : ""}`}
-            aria-pressed={running}
-            onClick={() => setRunning(!running)}
-          >
-            {running ? t.stop : t.start}
-          </button>
           <button type="button" class="ls-btn" onClick={clear}>
             {t.clear}
           </button>
@@ -810,7 +810,7 @@ export default function LogicSim() {
               {t.saveAsComponent}
             </button>
           )}
-          {running && !sim.stable && <span class="ls-warn">{t.unstable}</span>}
+          {!sim.stable && <span class="ls-warn">{t.unstable}</span>}
         </div>
 
         {active === MAIN && naming !== null && (
