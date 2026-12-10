@@ -518,3 +518,10 @@
   fill: currentColor;
   pointer-events: none;
 }
+
+/* Good news, such as what an import brought in. */
+.ls-note {
+  margin: 0;
+  color: #15803d;
+  font-size: 0.9rem;
+}
