@@ -154,7 +154,12 @@ export interface Translations {
     duplicateOutput: string;
     exportComponents: string;
     transistors: string;
-    xorNote: string;
+    openInside: string;
+    builtinNote: string;
+    power: string;
+    transistor: string;
+    transistorInv: string;
+    join: string;
     importComponents: string;
     exportedCount: string;
     importedCount: string;
@@ -411,8 +416,13 @@ export const translations: Record<Language, Translations> = {
       duplicateOutput: "Two output boxes cannot have the same name.",
       exportComponents: "Export",
       transistors: "Transistors",
-      xorNote:
-        "Ā and B̄ come from two NOT gates, which are counted in the 12 transistors.",
+      openInside: "Open inside",
+      builtinNote:
+        "This is how the gate is built. Flip the switches to see the current go through. It cannot be changed here: use Save as new component to make a copy of your own.",
+      power: "Power",
+      transistor: "Transistor",
+      transistorInv: "Inverting transistor",
+      join: "Join",
       importComponents: "Import",
       exportedCount: "components exported",
       importedCount: "components imported",
@@ -673,8 +683,13 @@ export const translations: Record<Language, Translations> = {
       duplicateOutput: "Dos cajas de salida no pueden tener el mismo nombre.",
       exportComponents: "Exportar",
       transistors: "Transistores",
-      xorNote:
-        "Ā y B̄ salen de dos compuertas NOT, que están contadas en los 12 transistores.",
+      openInside: "Abrir por dentro",
+      builtinNote:
+        "Así está hecha la compuerta. Cambia los interruptores para ver pasar la corriente. Aquí no se puede modificar: usa Guardar como componente nuevo para hacerte una copia propia.",
+      power: "Fuente de corriente",
+      transistor: "Transistor",
+      transistorInv: "Transistor inverso",
+      join: "Unión",
       importComponents: "Importar",
       exportedCount: "componentes exportados",
       importedCount: "componentes importados",
