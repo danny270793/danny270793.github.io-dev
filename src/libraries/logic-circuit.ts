@@ -152,7 +152,7 @@ export function inputCount(part: Typed, lib: Library): number {
     case "display":
       return NUMBER_BITS;
     case "bjt":
-      return 1;
+      return 2;
     case "custom": {
       const def = part.component ? lib.get(part.component) : undefined;
       return def ? pinsIn(def.circuit).length : 0;
@@ -209,8 +209,8 @@ export function pinText(pin: Part | undefined, index: number): string {
 /** The drawing of a transistor is fixed, and bigger than a gate. */
 const BJT_WIDTH = 180;
 const BJT_HEIGHT = 120;
-/** Rows (from the top of the part) where a transistor's input and its two outputs sit. */
-const BJT_INPUT_Y = 60;
+/** Rows (from the top of the part) where a transistor's base and supply pins, and its two outputs, sit. */
+const BJT_INPUT_Y = [60, 8];
 const BJT_OUTPUT_Y = [34, 86];
 
 export function partHeight(part: Typed, lib: Library): number {
@@ -241,7 +241,8 @@ export function inputPorts(
   part: Part,
   lib: Library,
 ): { x: number; y: number }[] {
-  if (part.kind === "bjt") return [{ x: part.x, y: part.y + BJT_INPUT_Y }];
+  if (part.kind === "bjt")
+    return BJT_INPUT_Y.map((dy) => ({ x: part.x, y: part.y + dy }));
   const top = part.y + headerOf(part) + 22;
   const n = inputCount(part, lib);
   return Array.from({ length: n }, (_, i) => ({
@@ -452,11 +453,13 @@ export function simulate(
     let changed = false;
     for (const p of flat.parts) {
       if (p.kind === "bjt") {
-        // Output 0 is the inverted one (the collector); output 1 is the same as the input (the emitter).
+        // Input 0 is the base, input 1 is the supply (VDD). With nothing wired to the supply, the transistor
+        // uses its own. Output 0 is the inverted one (the collector); output 1 is the plain one (the emitter).
         const high = anyHigh(`${p.id}:0`);
+        const supply = sourcesOf.has(`${p.id}:1`) ? anyHigh(`${p.id}:1`) : true;
         for (const [out, v] of [
-          [0, !high],
-          [1, high],
+          [0, supply && !high],
+          [1, supply && high],
         ] as const) {
           if (values.get(`${p.id}:${out}`) !== v) {
             values.set(`${p.id}:${out}`, v);
@@ -1248,9 +1251,9 @@ export const GATE_TRANSISTORS: Partial<Record<PartKind, number>> = {
   not: 1,
   nand: 2,
   or: 2,
-  and: 3,
-  nor: 3,
-  xor: 7,
+  and: 2,
+  nor: 2,
+  xor: 6,
   bjt: 1,
   // The first loose pieces, kept so old circuits still count.
   transistor: 1,
@@ -1351,25 +1354,24 @@ function twoTransistors(key: string, name: string, output: 0 | 1): Component {
   );
 }
 
-/** The two transistors of `twoTransistors` followed by a third that inverts what they give. */
-function threeTransistors(key: string, name: string, output: 0 | 1): Component {
+/** Two transistors one after the other: what the first gives (its plain or its inverted output) is the
+ * supply of the second, so the output is 1 only when both let it through. */
+function inSeries(key: string, name: string, output: 0 | 1): Component {
   return definition(
     key,
     name,
     [
       piece("t1", "bjt", 240, 40),
-      piece("t2", "bjt", 240, 300),
-      piece("t3", "bjt", 500, 170),
-      box("A", "pinIn", 40, 80, "A"),
-      box("B", "pinIn", 40, 340, "B"),
-      box("Y", "pinOut", 780, 190, "Y"),
+      piece("t2", "bjt", 520, 40),
+      box("A", "pinIn", 60, 100, "A"),
+      box("B", "pinIn", 60, 260, "B"),
+      box("Y", "pinOut", 780, 80, "Y"),
     ],
     [
       ["A", 0, "t1", 0],
+      ["t1", output, "t2", 1],
       ["B", 0, "t2", 0],
-      ["t1", output, "t3", 0],
-      ["t2", output, "t3", 0],
-      ["t3", 0, "Y", 0],
+      ["t2", output, "Y", 0],
     ],
   );
 }
@@ -1395,10 +1397,10 @@ export const BUILTIN_GATES: Component[] = [
   twoTransistors("nand", "NAND", 0),
   // Both plain outputs on one point: it is 1 when either input is 1.
   twoTransistors("or", "OR", 1),
-  // A NAND followed by a NOT.
-  threeTransistors("and", "AND", 0),
-  // An OR followed by a NOT.
-  threeTransistors("nor", "NOR", 1),
+  // Two in a row, plain outputs: 1 only when both inputs are 1.
+  inSeries("and", "AND", 1),
+  // Two in a row, inverted outputs: 1 only when both inputs are 0.
+  inSeries("nor", "NOR", 0),
   definition(
     "xor",
     "XOR",
