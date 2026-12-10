@@ -720,6 +720,7 @@ export function autoLayout(
   circuit: Circuit,
   lib: Library,
   bounds: { width: number; height: number },
+  topAligned = false,
 ): Circuit {
   const { parts, wires } = circuit;
   if (parts.length === 0) return circuit;
@@ -793,7 +794,7 @@ export function autoLayout(
         ? Math.max(8, Math.min(28, (room - sum) / (ordered.length - 1)))
         : 0;
     const total = sum + gapY * (ordered.length - 1);
-    let y = Math.max(margin, (bounds.height - total) / 2);
+    let y = topAligned ? margin : Math.max(margin, (bounds.height - total) / 2);
     const x = Math.min(bounds.width - widths[d], lefts[d]);
     ordered.forEach(({ p }, i) => {
       placed.set(p.id, {
@@ -1440,4 +1441,106 @@ export const BUILTIN_GATES: Component[] = [
 /** The definition a placed gate opens to, or nothing for parts that are not such a gate. */
 export function builtinFor(kind: PartKind): Component | undefined {
   return BUILTIN_GATES.find((c) => c.id === BUILTIN_PREFIX + kind);
+}
+
+// ── Seeing the insides ──
+
+/** What a part is made of, when it is made of something: a placed component, or a gate. */
+function madeOf(part: Part, lib: Library): Component | undefined {
+  if (part.kind === "custom")
+    return part.component ? lib.get(part.component) : undefined;
+  return builtinFor(part.kind);
+}
+
+interface Endpoint {
+  id: string;
+  port: number;
+}
+
+/** Replaces every placed component and every gate by what it is made of, all the way down to the
+ * transistors, so the whole complexity of a circuit can be looked at. The result is a plain circuit with
+ * no placed components. Its parts keep the positions they had inside what they came from, so lay it out
+ * again before showing it. Wires into and out of the insides follow the pins of what was opened. */
+export function expandView(circuit: Circuit, lib: Library): Circuit {
+  const parts: Part[] = [];
+  const wires: Wire[] = [];
+
+  const open = (c: Circuit, prefix: string, inside: boolean, depth: number) => {
+    const own = new Map(c.parts.map((p) => [p.id, p]));
+    for (const p of c.parts) {
+      const def = depth < MAX_DEPTH ? madeOf(p, lib) : undefined;
+      if (def) {
+        open(def.circuit, `${prefix}${p.id}/`, true, depth + 1);
+      } else if (p.kind !== "custom") {
+        // Inside something, the input and output boxes are only the places wires cross: they become
+        // buffers, which are taken out below.
+        const kind: PartKind =
+          inside && (p.kind === "pinIn" || p.kind === "pinOut")
+            ? "buffer"
+            : p.kind;
+        parts.push({ ...p, id: `${prefix}${p.id}`, kind });
+      }
+    }
+    for (const w of c.wires) {
+      const source = own.get(w.from);
+      const target = own.get(w.to);
+      if (!source || !target) continue;
+      let from: Endpoint | null;
+      const sourceDef = depth < MAX_DEPTH ? madeOf(source, lib) : undefined;
+      if (sourceDef) {
+        const pin = pinsOut(sourceDef.circuit)[w.fromPort ?? 0];
+        from = pin ? { id: `${prefix}${source.id}/${pin.id}`, port: 0 } : null;
+      } else {
+        from =
+          source.kind === "custom"
+            ? null
+            : { id: `${prefix}${source.id}`, port: w.fromPort ?? 0 };
+      }
+      let to: Endpoint | null;
+      const targetDef = depth < MAX_DEPTH ? madeOf(target, lib) : undefined;
+      if (targetDef) {
+        const pin = pinsIn(targetDef.circuit)[w.toPort];
+        to = pin ? { id: `${prefix}${target.id}/${pin.id}`, port: 0 } : null;
+      } else {
+        to =
+          target.kind === "custom"
+            ? null
+            : { id: `${prefix}${target.id}`, port: w.toPort };
+      }
+      if (from && to)
+        wires.push({
+          id: `${prefix}${w.id}`,
+          from: from.id,
+          fromPort: from.port,
+          to: to.id,
+          toPort: to.port,
+        });
+    }
+  };
+  open(circuit, "", false, 0);
+
+  // Take the buffers out: whatever fed one now feeds whatever it fed.
+  let current = wires;
+  let left = parts.filter((p) => p.kind === "buffer").map((p) => p.id);
+  const buffers = new Set(left);
+  while (left.length > 0) {
+    const id = left.pop()!;
+    const into = current.filter((w) => w.to === id);
+    const outOf = current.filter((w) => w.from === id);
+    const kept = current.filter((w) => w.to !== id && w.from !== id);
+    for (const a of into)
+      for (const b of outOf)
+        kept.push({
+          id: `${a.id}>${b.id}`,
+          from: a.from,
+          fromPort: a.fromPort,
+          to: b.to,
+          toPort: b.toPort,
+        });
+    current = kept;
+  }
+  return {
+    parts: parts.filter((p) => !buffers.has(p.id)),
+    wires: current.filter((w) => !buffers.has(w.from) && !buffers.has(w.to)),
+  };
 }
