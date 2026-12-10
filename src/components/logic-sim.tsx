@@ -6,6 +6,7 @@ import {
   numberValue,
   PART_KINDS,
   autoLayout,
+  expandView,
   clampShift,
   connect,
   copyParts,
@@ -349,8 +350,12 @@ export default function LogicSim() {
     () => [...components, ...BUILTIN_GATES],
     [components],
   );
-  /** A gate's insides are for looking at: they cannot be changed, only played with. */
-  const readOnly = isBuiltinId(active);
+  /** Shows every part opened up to the transistors instead of as a box. It is a view: nothing can be edited. */
+  const [showInternals, setShowInternals] = useState(false);
+  /** A gate's insides are for looking at: they cannot be changed, only played with. The same goes for
+   * the view of all the insides. */
+  const isBuiltin = isBuiltinId(active);
+  const readOnly = isBuiltin || showInternals;
   const readOnlyRef = useRef(false);
   readOnlyRef.current = readOnly;
   const lastTap = useRef({ id: "", at: 0 });
@@ -363,8 +368,16 @@ export default function LogicSim() {
   const activeRef = useRef(active);
   activeRef.current = active;
 
-  /** What is on screen: the main canvas, or the component of the open tab. */
-  const circuit = active === MAIN ? main : (edits[active] ?? EMPTY);
+  /** The circuit of the open tab: the main canvas, or the component. This is what gets saved. */
+  const realCircuit = active === MAIN ? main : (edits[active] ?? EMPTY);
+  /** With the insides shown, every box is replaced by what it is made of and laid out again. */
+  const expanded = useMemo(() => {
+    if (!showInternals) return null;
+    const opened = expandView(realCircuit, lib);
+    return autoLayout(opened, lib, { width: 100000, height: 100000 }, true);
+  }, [showInternals, realCircuit, lib]);
+  /** What is drawn: the circuit, or its insides. */
+  const circuit = expanded ?? realCircuit;
   /** Inputs that have at least one wire, as "id:port". */
   const wiredInputs = useMemo(
     () => new Set(circuit.wires.map((w) => `${w.to}:${w.toPort}`)),
@@ -949,7 +962,7 @@ export default function LogicSim() {
 
   const clear = () => {
     if (readOnly) return;
-    if (circuit.parts.length === 0 || confirm(t.confirmClear)) {
+    if (realCircuit.parts.length === 0 || confirm(t.confirmClear)) {
       setCircuit(EMPTY);
       setSelected(NOTHING);
     }
@@ -975,13 +988,13 @@ export default function LogicSim() {
       setMessage(t.nameRequired);
       return;
     }
-    if (refuseDuplicateNames(circuit)) return;
+    if (refuseDuplicateNames(realCircuit)) return;
     const from = active;
     const id = newId();
-    setComponents((list) => [...list, { id, name, circuit }]);
+    setComponents((list) => [...list, { id, name, circuit: realCircuit }]);
     setEdits((all) => {
       const { [from]: _source, ...rest } = all;
-      return { ...rest, [id]: circuit };
+      return { ...rest, [id]: realCircuit };
     });
     setOpenTabs((tabs) => [...tabs.filter((x) => x !== from), id]);
     if (from === MAIN) setMain(EMPTY);
@@ -995,7 +1008,7 @@ export default function LogicSim() {
   /** Asks for the name to save the canvas under, starting from the one it already has. */
   const askForCanvasName = () => {
     setOpenMenu(null);
-    if (circuit.parts.length === 0) return;
+    if (realCircuit.parts.length === 0) return;
     setNamingFor("canvas");
     setNaming(canvasName);
     setMessage("");
@@ -1055,8 +1068,10 @@ export default function LogicSim() {
     );
     setCanvases((list) =>
       same
-        ? list.map((c) => (c.id === same.id ? { ...c, name, circuit } : c))
-        : [...list, { id: newId(), name, circuit }],
+        ? list.map((c) =>
+            c.id === same.id ? { ...c, name, circuit: realCircuit } : c,
+          )
+        : [...list, { id: newId(), name, circuit: realCircuit }],
     );
     setCanvasName(name);
     setNaming(null);
@@ -1320,7 +1335,7 @@ export default function LogicSim() {
                     class="ls-menu-item"
                     disabled={
                       active === MAIN
-                        ? circuit.parts.length === 0
+                        ? realCircuit.parts.length === 0
                         : !isDirty(active)
                     }
                     onClick={primarySave}
@@ -1969,24 +1984,35 @@ export default function LogicSim() {
                 )}
               </label>
             )}
+            <label class="ls-check">
+              <input
+                type="checkbox"
+                checked={showInternals}
+                onChange={(e) => {
+                  setShowInternals((e.target as HTMLInputElement).checked);
+                  setSelected(NOTHING);
+                }}
+              />
+              <span>{t.showInternals}</span>
+            </label>
             <dl class="ls-ports">
               <dt>{t.partsCount}</dt>
-              <dd>{partCount(circuit)}</dd>
+              <dd>{partCount(realCircuit)}</dd>
               <dt>{t.transistorsCount}</dt>
-              <dd>{transistorCount(circuit, lib)}</dd>
+              <dd>{transistorCount(realCircuit, lib)}</dd>
               <dt>{t.wiresCount}</dt>
-              <dd>{circuit.wires.length}</dd>
+              <dd>{realCircuit.wires.length}</dd>
               {activeComponent && (
                 <>
                   <dt>{t.inputsLabel}</dt>
                   <dd>
-                    {pinsIn(circuit)
+                    {pinsIn(realCircuit)
                       .map((pin, i) => pinText(pin, i))
                       .join(", ") || "—"}
                   </dd>
                   <dt>{t.outputsLabel}</dt>
                   <dd>
-                    {pinsOut(circuit)
+                    {pinsOut(realCircuit)
                       .map((pin, i) => pinText(pin, i))
                       .join(", ") || "—"}
                   </dd>
@@ -1994,7 +2020,11 @@ export default function LogicSim() {
               )}
             </dl>
             <p class="ls-muted">
-              {readOnly ? t.builtinNote : t.nothingSelected}
+              {isBuiltin
+                ? t.builtinNote
+                : showInternals
+                  ? t.internalsNote
+                  : t.nothingSelected}
             </p>
           </>
         )}
