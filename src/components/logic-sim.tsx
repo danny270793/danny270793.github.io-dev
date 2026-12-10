@@ -1304,23 +1304,28 @@ export default function LogicSim() {
         </div>
       </header>
 
-      <div class="ls-palette" role="group" aria-label={t.palette}>
+      <div
+        class="ls-palette"
+        role="group"
+        aria-label={t.palette}
+        data-lenis-prevent
+      >
         <span class="ls-palette-title">{t.palette}</span>
-        {PART_KINDS.filter((kind) => !COMPONENT_BOXES.includes(kind)).map(
-          (kind) => (
-            <button
-              type="button"
-              class="ls-chip"
-              key={kind}
-              onPointerDown={onPalettePointerDown(
-                kind,
-                kindLabel(kind as Named),
-              )}
-            >
-              {kindLabel(kind as Named)}
-            </button>
-          ),
-        )}
+        {PART_KINDS.filter(
+          (kind) =>
+            !COMPONENT_BOXES.includes(kind) &&
+            kind !== "input" &&
+            kind !== "output",
+        ).map((kind) => (
+          <button
+            type="button"
+            class="ls-chip"
+            key={kind}
+            onPointerDown={onPalettePointerDown(kind, kindLabel(kind as Named))}
+          >
+            {kindLabel(kind as Named)}
+          </button>
+        ))}
         <span class="ls-palette-title">{t.componentsTitle}</span>
         {COMPONENT_BOXES.map((kind) => (
           <button
@@ -1651,7 +1656,7 @@ export default function LogicSim() {
         </svg>
       </div>
 
-      <aside class="ls-inspector" aria-label={t.properties}>
+      <aside class="ls-inspector" aria-label={t.properties} data-lenis-prevent>
         <span class="ls-palette-title">{t.properties}</span>
         {!hasSelection && (
           <>
