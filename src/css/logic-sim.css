@@ -100,6 +100,19 @@
   fill: color-mix(in srgb, var(--accent) 10%, var(--surface));
 }
 
+/* Input and output boxes: the same switch and light, with a heavier outline. */
+.ls-node.ls-pinIn,
+.ls-node.ls-pinOut {
+  fill: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  stroke: var(--accent);
+}
+
+/* A saved component placed on the canvas. */
+.ls-node.ls-custom {
+  fill: color-mix(in srgb, #a855f7 14%, var(--surface));
+  stroke: #a855f7;
+}
+
 .ls-node.ls-selected {
   stroke: var(--accent);
   stroke-width: 3;
@@ -201,4 +214,78 @@
   .ls-palette {
     grid-template-columns: repeat(4, 1fr);
   }
+}
+
+.ls-name {
+  gap: 0.5rem;
+}
+
+.ls-input {
+  font: inherit;
+  min-width: 14rem;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface);
+  color: inherit;
+}
+
+.ls-editing {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #a855f7;
+  border-radius: 14px;
+  background: color-mix(in srgb, #a855f7 10%, var(--surface));
+}
+
+.ls-editing-title {
+  margin-right: auto;
+}
+
+.ls-component {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.ls-chip-custom {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-color: #a855f7;
+}
+
+.ls-mini {
+  font: inherit;
+  cursor: pointer;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: inherit;
+}
+
+.ls-mini:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ls-edit {
+  cursor: pointer;
+}
+
+.ls-edit circle {
+  fill: var(--surface);
+  stroke: #a855f7;
+  stroke-width: 1.5;
+}
+
+.ls-edit text {
+  font-size: 11px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: currentColor;
+  pointer-events: none;
 }
