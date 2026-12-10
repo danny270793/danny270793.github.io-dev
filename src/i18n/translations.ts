@@ -138,6 +138,8 @@ export interface Translations {
     valueOn: string;
     inputsLabel: string;
     outputsLabel: string;
+    duplicateInput: string;
+    duplicateOutput: string;
   };
   base64: {
     label: string;
@@ -368,6 +370,8 @@ export const translations: Record<Language, Translations> = {
       valueOn: "On",
       inputsLabel: "Inputs",
       outputsLabel: "Outputs",
+      duplicateInput: "Two input boxes cannot have the same name.",
+      duplicateOutput: "Two output boxes cannot have the same name.",
     },
     base64: {
       label: "Tool",
@@ -599,6 +603,8 @@ export const translations: Record<Language, Translations> = {
       valueOn: "Encendido",
       inputsLabel: "Entradas",
       outputsLabel: "Salidas",
+      duplicateInput: "Dos cajas de entrada no pueden tener el mismo nombre.",
+      duplicateOutput: "Dos cajas de salida no pueden tener el mismo nombre.",
     },
     base64: {
       label: "Herramienta",
