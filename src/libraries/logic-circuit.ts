@@ -1,7 +1,7 @@
 /* Logic circuit model for the logic simulator tool. Pure functions: no DOM, no state.
-   A circuit is a list of parts and the wires between them. Each part has one output
-   (the input switch and the gates) or none (the light), and each input port takes at most
-   one wire. */
+   A circuit is a list of parts and the wires between them. Besides the gates, a circuit can
+   hold instances of saved components: a component is a circuit whose input boxes (`pinIn`)
+   and output boxes (`pinOut`) become the ports of one box. */
 
 export type PartKind =
   | "input"
@@ -11,11 +11,19 @@ export type PartKind =
   | "or"
   | "xor"
   | "nand"
-  | "nor";
+  | "nor"
+  | "pinIn"
+  | "pinOut"
+  | "custom"
+  /** Only appears after flattening: what a pin becomes inside a placed component. */
+  | "buffer";
 
+/** What the palette offers. A placed component is `custom`, and `buffer` never shows. */
 export const PART_KINDS: PartKind[] = [
   "input",
   "output",
+  "pinIn",
+  "pinOut",
   "not",
   "and",
   "or",
@@ -24,22 +32,28 @@ export const PART_KINDS: PartKind[] = [
   "nor",
 ];
 
+const SAVED_KINDS: PartKind[] = [...PART_KINDS, "custom"];
+
 export interface Part {
   id: string;
   kind: PartKind;
   x: number;
   y: number;
-  /** Switch position. Only used by `input` parts. */
+  /** Switch position. Used by `input` and `pinIn` parts. */
   on?: boolean;
+  /** Which saved component a `custom` part is an instance of. */
+  component?: string;
 }
 
 export interface Wire {
   id: string;
   /** Id of the part whose output feeds the wire. */
   from: string;
+  /** Which output of `from`. Missing means the first, which keeps old saves working. */
+  fromPort?: number;
   /** Id of the part that receives the wire. */
   to: string;
-  /** Which input of `to` (0 or 1). */
+  /** Which input of `to`. */
   toPort: number;
 }
 
@@ -48,37 +62,100 @@ export interface Circuit {
   wires: Wire[];
 }
 
+/** A circuit saved under a name, to be placed as one box. */
+export interface Component {
+  id: string;
+  name: string;
+  circuit: Circuit;
+}
+
+export type Library = ReadonlyMap<string, Component>;
+
+export function libraryOf(components: Component[]): Library {
+  return new Map(components.map((c) => [c.id, c]));
+}
+
 export const NODE_WIDTH = 120;
 const ROW = 28;
+const MAX_DEPTH = 24;
 
-/** How many inputs a part has. */
-export function inputCount(kind: PartKind): number {
-  if (kind === "input") return 0;
-  if (kind === "output" || kind === "not") return 1;
-  return 2;
+type Located = { x: number; y: number };
+type Typed = { kind: PartKind; component?: string };
+
+const byPosition = (a: Located, b: Located) => a.y - b.y || a.x - b.x;
+
+/** The input boxes of a circuit, top to bottom: they become the component's inputs, in that order. */
+export function pinsIn(circuit: Circuit): Part[] {
+  return circuit.parts.filter((p) => p.kind === "pinIn").sort(byPosition);
 }
 
-/** Whether a part has an output port. The light has none. */
-export function hasOutput(kind: PartKind): boolean {
-  return kind !== "output";
+/** The output boxes of a circuit, top to bottom: they become the component's outputs, in that order. */
+export function pinsOut(circuit: Circuit): Part[] {
+  return circuit.parts.filter((p) => p.kind === "pinOut").sort(byPosition);
 }
 
-export function partHeight(kind: PartKind): number {
-  return Math.max(inputCount(kind), 1) * ROW + 16;
+/** How many inputs a part has. A placed component has one per input box of its circuit. */
+export function inputCount(part: Typed, lib: Library): number {
+  switch (part.kind) {
+    case "input":
+    case "pinIn":
+      return 0;
+    case "output":
+    case "pinOut":
+    case "not":
+    case "buffer":
+      return 1;
+    case "custom": {
+      const def = part.component ? lib.get(part.component) : undefined;
+      return def ? pinsIn(def.circuit).length : 0;
+    }
+    default:
+      return 2;
+  }
 }
 
-/** Port centres, in circuit coordinates. Inputs stack from the top, the output sits in the middle. */
-export function inputPorts(part: Part): { x: number; y: number }[] {
-  const n = inputCount(part.kind);
-  return Array.from({ length: n }, (_, i) => ({
+/** How many outputs a part has. The light and the output box have none. */
+export function outputCount(part: Typed, lib: Library): number {
+  switch (part.kind) {
+    case "output":
+    case "pinOut":
+      return 0;
+    case "custom": {
+      const def = part.component ? lib.get(part.component) : undefined;
+      return def ? pinsOut(def.circuit).length : 0;
+    }
+    default:
+      return 1;
+  }
+}
+
+export function hasOutput(part: Typed, lib: Library): boolean {
+  return outputCount(part, lib) > 0;
+}
+
+export function partHeight(part: Typed, lib: Library): number {
+  return Math.max(inputCount(part, lib), outputCount(part, lib), 1) * ROW + 16;
+}
+
+/** Port centres, in circuit coordinates. Inputs stack from the top; a lone output sits in the middle. */
+export function inputPorts(
+  part: Part,
+  lib: Library,
+): { x: number; y: number }[] {
+  return Array.from({ length: inputCount(part, lib) }, (_, i) => ({
     x: part.x,
     y: part.y + 22 + i * ROW,
   }));
 }
 
-export function outputPort(part: Part): { x: number; y: number } | null {
-  if (!hasOutput(part.kind)) return null;
-  return { x: part.x + NODE_WIDTH, y: part.y + partHeight(part.kind) / 2 };
+export function outputPorts(
+  part: Part,
+  lib: Library,
+): { x: number; y: number }[] {
+  const n = outputCount(part, lib);
+  const x = part.x + NODE_WIDTH;
+  if (n === 1) return [{ x, y: part.y + partHeight(part, lib) / 2 }];
+  return Array.from({ length: n }, (_, i) => ({ x, y: part.y + 22 + i * ROW }));
 }
 
 export function applyGate(kind: PartKind, ins: boolean[]): boolean {
@@ -101,8 +178,101 @@ export function applyGate(kind: PartKind, ins: boolean[]): boolean {
   }
 }
 
+/** The key under which `simulate` reports the value on output `port` of `part`. */
+export function outputKey(
+  part: Part,
+  port: number,
+  lib: Library,
+): string | null {
+  if (part.kind !== "custom")
+    return port === 0 && hasOutput(part, lib) ? part.id : null;
+  const def = part.component ? lib.get(part.component) : undefined;
+  const pin = def ? pinsOut(def.circuit)[port] : undefined;
+  return pin ? `${part.id}/${pin.id}` : null;
+}
+
+/** Replaces every placed component by its parts and wires, so the plain gate loop can run it.
+ * Inside a component its boxes become buffers; at the top level they stay switches and lights. */
+export function flatten(
+  circuit: Circuit,
+  lib: Library,
+  prefix = "",
+  inside = false,
+  depth = 0,
+): Circuit {
+  const parts: Part[] = [];
+  const wires: Wire[] = [];
+  const own = new Map(circuit.parts.map((p) => [p.id, p]));
+
+  for (const p of circuit.parts) {
+    if (p.kind === "custom") {
+      const def = p.component ? lib.get(p.component) : undefined;
+      if (!def || depth >= MAX_DEPTH) continue;
+      const inner = flatten(
+        def.circuit,
+        lib,
+        `${prefix}${p.id}/`,
+        true,
+        depth + 1,
+      );
+      parts.push(...inner.parts);
+      wires.push(...inner.wires);
+    } else {
+      const kind: PartKind = inside
+        ? p.kind === "pinIn" || p.kind === "pinOut"
+          ? "buffer"
+          : p.kind
+        : p.kind === "pinIn"
+          ? "input"
+          : p.kind === "pinOut"
+            ? "output"
+            : p.kind;
+      parts.push({ ...p, id: `${prefix}${p.id}`, kind });
+    }
+  }
+
+  for (const w of circuit.wires) {
+    const source = own.get(w.from);
+    const target = own.get(w.to);
+    if (!source || !target) continue;
+    let from: string | null;
+    if (source.kind === "custom") {
+      from = outputKeyIn(source, w.fromPort ?? 0, lib, prefix);
+    } else {
+      from =
+        (w.fromPort ?? 0) === 0 && hasOutput(source, lib)
+          ? `${prefix}${source.id}`
+          : null;
+    }
+    let to: string | null;
+    let toPort = w.toPort;
+    if (target.kind === "custom") {
+      const def = target.component ? lib.get(target.component) : undefined;
+      const pin = def ? pinsIn(def.circuit)[w.toPort] : undefined;
+      to = pin ? `${prefix}${target.id}/${pin.id}` : null;
+      toPort = 0;
+    } else {
+      to = w.toPort < inputCount(target, lib) ? `${prefix}${target.id}` : null;
+    }
+    if (from && to) wires.push({ id: `${prefix}${w.id}`, from, to, toPort });
+  }
+  return { parts, wires };
+}
+
+/** Flattened id of output `port` of a placed component, with `prefix` for where it sits. */
+function outputKeyIn(
+  part: Part,
+  port: number,
+  lib: Library,
+  prefix: string,
+): string | null {
+  const def = part.component ? lib.get(part.component) : undefined;
+  const pin = def ? pinsOut(def.circuit)[port] : undefined;
+  return pin ? `${prefix}${part.id}/${pin.id}` : null;
+}
+
 export interface SimResult {
-  /** Output value of every part. Unconnected inputs read as 0. */
+  /** Value of every flattened part's output, by id. Unconnected inputs read as 0. */
   values: Map<string, boolean>;
   /** False when the values never settle, for example a ring of NOT gates. */
   stable: boolean;
@@ -110,24 +280,31 @@ export interface SimResult {
 
 /** Runs the circuit until no output changes. Gates are evaluated in rounds, so loops
  * (latches) settle the same way the real parts would, and a loop that never settles is reported. */
-export function simulate(circuit: Circuit): SimResult {
+export function simulate(
+  circuit: Circuit,
+  lib: Library = new Map(),
+): SimResult {
+  const flat = flatten(circuit, lib);
   const values = new Map<string, boolean>();
-  for (const p of circuit.parts)
+  for (const p of flat.parts)
     values.set(p.id, p.kind === "input" ? !!p.on : false);
 
   const sourceOf = new Map<string, string>();
-  for (const w of circuit.wires) sourceOf.set(`${w.to}:${w.toPort}`, w.from);
+  for (const w of flat.wires) sourceOf.set(`${w.to}:${w.toPort}`, w.from);
 
-  const rounds = circuit.parts.length + 2;
+  const rounds = flat.parts.length + 2;
   for (let round = 0; round < rounds; round++) {
     let changed = false;
-    for (const p of circuit.parts) {
+    for (const p of flat.parts) {
       if (p.kind === "input") continue;
-      const ins = Array.from({ length: inputCount(p.kind) }, (_, i) => {
+      const ins = Array.from({ length: inputCount(p, lib) }, (_, i) => {
         const src = sourceOf.get(`${p.id}:${i}`);
         return src !== undefined && values.get(src) === true;
       });
-      const v = p.kind === "output" ? ins[0] : applyGate(p.kind, ins);
+      const v =
+        p.kind === "output" || p.kind === "buffer"
+          ? ins[0] === true
+          : applyGate(p.kind, ins);
       if (values.get(p.id) !== v) {
         values.set(p.id, v);
         changed = true;
@@ -138,11 +315,13 @@ export function simulate(circuit: Circuit): SimResult {
   return { values, stable: false };
 }
 
-/** Connects the output of `from` to input `toPort` of `to`. An input takes one wire,
+/** Connects output `fromPort` of `from` to input `toPort` of `to`. An input takes one wire,
  * so an existing wire into that port is replaced. Refuses self-loops and missing ports. */
 export function connect(
   circuit: Circuit,
+  lib: Library,
   from: string,
+  fromPort: number,
   to: string,
   toPort: number,
   wireId: string,
@@ -150,55 +329,42 @@ export function connect(
   const source = circuit.parts.find((p) => p.id === from);
   const target = circuit.parts.find((p) => p.id === to);
   if (!source || !target || from === to) return circuit;
-  if (
-    !hasOutput(source.kind) ||
-    toPort < 0 ||
-    toPort >= inputCount(target.kind)
-  )
-    return circuit;
+  if (fromPort < 0 || fromPort >= outputCount(source, lib)) return circuit;
+  if (toPort < 0 || toPort >= inputCount(target, lib)) return circuit;
   const wires = circuit.wires.filter(
     (w) => !(w.to === to && w.toPort === toPort),
   );
-  return { ...circuit, wires: [...wires, { id: wireId, from, to, toPort }] };
+  return {
+    ...circuit,
+    wires: [...wires, { id: wireId, from, fromPort, to, toPort }],
+  };
+}
+
+/** Drops wires that no longer fit: a part is gone, or a placed component lost a port. */
+export function pruneWires(circuit: Circuit, lib: Library): Circuit {
+  const byId = new Map(circuit.parts.map((p) => [p.id, p]));
+  const wires = circuit.wires.filter((w) => {
+    const source = byId.get(w.from);
+    const target = byId.get(w.to);
+    return (
+      !!source &&
+      !!target &&
+      (w.fromPort ?? 0) < outputCount(source, lib) &&
+      w.toPort < inputCount(target, lib)
+    );
+  });
+  return wires.length === circuit.wires.length
+    ? circuit
+    : { ...circuit, wires };
 }
 
 /** Removes a part and every wire that touches it. */
 export function removePart(circuit: Circuit, id: string): Circuit {
-  return {
-    parts: circuit.parts.filter((p) => p.id !== id),
-    wires: circuit.wires.filter((w) => w.from !== id && w.to !== id),
-  };
+  return removeParts(circuit, [id]);
 }
 
 export function removeWire(circuit: Circuit, id: string): Circuit {
   return { ...circuit, wires: circuit.wires.filter((w) => w.id !== id) };
-}
-
-/** Parses a saved circuit, dropping anything that does not look like one. */
-export function parseCircuit(raw: string | null): Circuit {
-  const empty: Circuit = { parts: [], wires: [] };
-  if (!raw) return empty;
-  try {
-    const data = JSON.parse(raw) as Partial<Circuit>;
-    const parts = (data.parts ?? []).filter(
-      (p): p is Part =>
-        typeof p.id === "string" &&
-        PART_KINDS.includes(p.kind) &&
-        Number.isFinite(p.x) &&
-        Number.isFinite(p.y),
-    );
-    const ids = new Set(parts.map((p) => p.id));
-    const wires = (data.wires ?? []).filter(
-      (w): w is Wire =>
-        typeof w.id === "string" &&
-        ids.has(w.from) &&
-        ids.has(w.to) &&
-        (w.toPort === 0 || w.toPort === 1),
-    );
-    return { parts, wires };
-  } catch {
-    return empty;
-  }
 }
 
 /** Removes several parts and every wire that touches any of them. */
@@ -208,6 +374,36 @@ export function removeParts(circuit: Circuit, ids: string[]): Circuit {
     parts: circuit.parts.filter((p) => !gone.has(p.id)),
     wires: circuit.wires.filter((w) => !gone.has(w.from) && !gone.has(w.to)),
   };
+}
+
+/** True when `circuit` places component `id`, directly or inside another component it places.
+ * A component may not contain itself, or it would never finish expanding. */
+export function usesComponent(
+  circuit: Circuit,
+  lib: Library,
+  id: string,
+  depth = 0,
+): boolean {
+  if (depth > MAX_DEPTH) return true;
+  return circuit.parts.some((p) => {
+    if (p.kind !== "custom" || !p.component) return false;
+    if (p.component === id) return true;
+    const def = lib.get(p.component);
+    return def ? usesComponent(def.circuit, lib, id, depth + 1) : false;
+  });
+}
+
+/** Takes every placed copy of component `id` out of a circuit, with its wires. */
+export function removeComponentInstances(
+  circuit: Circuit,
+  id: string,
+): Circuit {
+  return removeParts(
+    circuit,
+    circuit.parts
+      .filter((p) => p.kind === "custom" && p.component === id)
+      .map((p) => p.id),
+  );
 }
 
 /** What copy and cut keep: the parts, and the wires that run between them. */
@@ -235,7 +431,8 @@ function clamp(value: number, min: number, max: number): number {
 /** The shift (dx, dy) closest to the one asked for that keeps every part inside the canvas,
  * so a group moves as one block instead of squashing against an edge. */
 export function clampShift(
-  parts: { kind: PartKind; x: number; y: number }[],
+  parts: (Typed & Located)[],
+  lib: Library,
   dx: number,
   dy: number,
   bounds: { width: number; height: number },
@@ -244,7 +441,7 @@ export function clampShift(
   const minX = Math.min(...parts.map((p) => p.x));
   const minY = Math.min(...parts.map((p) => p.y));
   const maxX = Math.max(...parts.map((p) => p.x + NODE_WIDTH));
-  const maxY = Math.max(...parts.map((p) => p.y + partHeight(p.kind)));
+  const maxY = Math.max(...parts.map((p) => p.y + partHeight(p, lib)));
   return {
     dx: clamp(dx, -minX, bounds.width - maxX),
     dy: clamp(dy, -minY, bounds.height - maxY),
@@ -255,6 +452,7 @@ export function clampShift(
  * wires between the copies rebuilt. Returns the new circuit and the ids of the new parts. */
 export function pasteParts(
   circuit: Circuit,
+  lib: Library,
   clip: Clip,
   dx: number,
   dy: number,
@@ -262,7 +460,7 @@ export function pasteParts(
   bounds: { width: number; height: number },
 ): { circuit: Circuit; ids: string[] } {
   if (clip.parts.length === 0) return { circuit, ids: [] };
-  const shift = clampShift(clip.parts, dx, dy, bounds);
+  const shift = clampShift(clip.parts, lib, dx, dy, bounds);
   const renamed = new Map<string, string>();
   const parts = clip.parts.map((p) => {
     const id = nextId();
@@ -294,6 +492,7 @@ export function pasteParts(
 /** Ids of the parts whose box touches the rectangle, for the selection box. */
 export function partsInRect(
   circuit: Circuit,
+  lib: Library,
   rect: { x1: number; y1: number; x2: number; y2: number },
 ): string[] {
   const left = Math.min(rect.x1, rect.x2);
@@ -306,7 +505,89 @@ export function partsInRect(
         p.x < right &&
         p.x + NODE_WIDTH > left &&
         p.y < bottom &&
-        p.y + partHeight(p.kind) > top,
+        p.y + partHeight(p, lib) > top,
     )
     .map((p) => p.id);
+}
+
+const isNumber = (n: unknown): n is number =>
+  typeof n === "number" && Number.isFinite(n);
+
+/** Parses a saved circuit, dropping anything that does not look like one. */
+export function parseCircuit(raw: unknown): Circuit {
+  const empty: Circuit = { parts: [], wires: [] };
+  if (typeof raw !== "object" || raw === null) return empty;
+  const data = raw as { parts?: unknown; wires?: unknown };
+  const parts = (Array.isArray(data.parts) ? data.parts : []).filter(
+    (p): p is Part =>
+      typeof p === "object" &&
+      p !== null &&
+      typeof p.id === "string" &&
+      SAVED_KINDS.includes(p.kind) &&
+      isNumber(p.x) &&
+      isNumber(p.y) &&
+      (p.kind !== "custom" || typeof p.component === "string"),
+  );
+  const ids = new Set(parts.map((p) => p.id));
+  const wires = (Array.isArray(data.wires) ? data.wires : []).filter(
+    (w): w is Wire =>
+      typeof w === "object" &&
+      w !== null &&
+      typeof w.id === "string" &&
+      ids.has(w.from) &&
+      ids.has(w.to) &&
+      Number.isInteger(w.toPort) &&
+      w.toPort >= 0 &&
+      (w.fromPort === undefined ||
+        (Number.isInteger(w.fromPort) && w.fromPort >= 0)),
+  );
+  return { parts, wires };
+}
+
+export function parseCircuitJson(raw: string | null): Circuit {
+  if (!raw) return { parts: [], wires: [] };
+  try {
+    return parseCircuit(JSON.parse(raw));
+  } catch {
+    return { parts: [], wires: [] };
+  }
+}
+
+/** Parses the saved list of components. Placed components that point at a missing one are dropped. */
+export function parseComponents(raw: string | null): Component[] {
+  if (!raw) return [];
+  try {
+    const data: unknown = JSON.parse(raw);
+    if (!Array.isArray(data)) return [];
+    const list: Component[] = data
+      .filter(
+        (c): c is { id: string; name: string; circuit: unknown } =>
+          typeof c === "object" &&
+          c !== null &&
+          typeof c.id === "string" &&
+          typeof c.name === "string",
+      )
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        circuit: parseCircuit(c.circuit),
+      }));
+    const lib = libraryOf(list);
+    return list.map((c) => ({
+      ...c,
+      circuit: pruneWires(
+        {
+          ...c.circuit,
+          parts: c.circuit.parts.filter(
+            (p) =>
+              p.kind !== "custom" ||
+              (p.component !== undefined && lib.has(p.component)),
+          ),
+        },
+        lib,
+      ),
+    }));
+  } catch {
+    return [];
+  }
 }
