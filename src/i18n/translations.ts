@@ -88,6 +88,29 @@ export interface Translations {
     jsonDesc: string;
     base64Name: string;
     base64Desc: string;
+    logicName: string;
+    logicDesc: string;
+  };
+  logicSim: {
+    label: string;
+    title: string;
+    sub: string;
+    start: string;
+    stop: string;
+    deleteSelected: string;
+    clear: string;
+    confirmClear: string;
+    palette: string;
+    hint: string;
+    unstable: string;
+    input: string;
+    output: string;
+    not: string;
+    and: string;
+    or: string;
+    xor: string;
+    nand: string;
+    nor: string;
   };
   base64: {
     label: string;
@@ -268,6 +291,29 @@ export const translations: Record<Language, Translations> = {
       jsonDesc: "Paste or upload JSON and explore it as an interactive, searchable tree.",
       base64Name: "Base64",
       base64Desc: "Encode a text to Base64, or decode Base64 back to text.",
+      logicName: "Logic simulator",
+      logicDesc: "Wire AND, OR, XOR and NOT gates, see the result live.",
+    },
+    logicSim: {
+      label: "Tool",
+      title: "Logic simulator",
+      sub: "Drag logic gates onto the canvas, wire them, see the result live.",
+      start: "Resume",
+      stop: "Pause",
+      deleteSelected: "Delete selected",
+      clear: "Clear",
+      confirmClear: "Remove everything from the canvas?",
+      palette: "Parts",
+      hint: "Drag parts from the list onto the canvas (or tap one to add it). Drag from a filled dot on the right of a part to an empty dot on the left of another to wire them. Click a switch to flip it, and click a part or wire to select it.",
+      unstable: "This circuit never settles: it keeps changing.",
+      input: "Switch",
+      output: "Light",
+      not: "NOT",
+      and: "AND",
+      or: "OR",
+      xor: "XOR",
+      nand: "NAND",
+      nor: "NOR",
     },
     base64: {
       label: "Tool",
@@ -449,6 +495,29 @@ export const translations: Record<Language, Translations> = {
       jsonDesc: "Pega o sube JSON y explóralo como un árbol interactivo con búsqueda.",
       base64Name: "Base64",
       base64Desc: "Codifica un texto en Base64, o decodifica Base64 a texto.",
+      logicName: "Simulador de lógica",
+      logicDesc: "Conecta compuertas AND, OR, XOR y NOT, mira el resultado en vivo.",
+    },
+    logicSim: {
+      label: "Herramienta",
+      title: "Simulador de lógica",
+      sub: "Arrastra compuertas lógicas al lienzo, conéctalas, mira el resultado en vivo.",
+      start: "Reanudar",
+      stop: "Pausar",
+      deleteSelected: "Borrar selección",
+      clear: "Limpiar",
+      confirmClear: "¿Quitar todo del lienzo?",
+      palette: "Piezas",
+      hint: "Arrastra piezas de la lista al lienzo (o toca una para agregarla). Arrastra desde el punto lleno a la derecha de una pieza hasta el punto vacío a la izquierda de otra para conectarlas. Haz clic en un interruptor para cambiarlo, y en una pieza o cable para seleccionarlo.",
+      unstable: "Este circuito nunca se estabiliza: sigue cambiando.",
+      input: "Interruptor",
+      output: "Luz",
+      not: "NOT",
+      and: "AND",
+      or: "OR",
+      xor: "XOR",
+      nand: "NAND",
+      nor: "NOR",
     },
     base64: {
       label: "Herramienta",

@@ -1,0 +1,196 @@
+/* ── Logic simulator ──
+   Uses the site's design tokens, so it follows the light / dark theme.
+   Everything is prefixed with ls-. */
+
+.ls {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 64rem;
+  margin: 0 auto;
+}
+
+.ls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ls-run,
+.ls-btn,
+.ls-chip {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.45rem 1rem;
+  background: var(--surface);
+  color: inherit;
+  touch-action: none;
+  user-select: none;
+}
+
+.ls-run {
+  font-weight: 600;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ls-run.ls-running {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.ls-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ls-warn {
+  color: #b45309;
+  font-size: 0.9rem;
+}
+
+.ls-body {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.ls-palette {
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+}
+
+.ls-palette-title {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted, inherit);
+}
+
+.ls-chip {
+  justify-self: stretch;
+  text-align: left;
+  border-radius: 12px;
+}
+
+.ls-canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 960 / 560;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background-color: var(--surface);
+  background-image: radial-gradient(var(--border) 1px, transparent 1px);
+  background-size: 24px 24px;
+  touch-action: none;
+}
+
+.ls-node {
+  fill: var(--surface);
+  stroke: var(--border);
+  stroke-width: 2;
+}
+
+.ls-node.ls-input,
+.ls-node.ls-output {
+  fill: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+.ls-node.ls-selected {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.ls-node.ls-on {
+  fill: color-mix(in srgb, #22c55e 30%, var(--surface));
+  stroke: #16a34a;
+}
+
+.ls-label {
+  font:
+    600 16px / 1 system-ui,
+    sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+.ls-part {
+  cursor: grab;
+}
+
+.ls-port {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.ls-port.ls-out {
+  fill: var(--accent);
+  cursor: crosshair;
+}
+
+.ls-port.ls-on {
+  fill: #16a34a;
+  stroke: #16a34a;
+}
+
+.ls-wire {
+  fill: none;
+  stroke: var(--muted, #9ca3af);
+  stroke-width: 3;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.ls-wire.ls-on {
+  stroke: #16a34a;
+}
+
+.ls-wire.ls-selected {
+  stroke: var(--accent);
+}
+
+.ls-wire.ls-draft {
+  stroke-dasharray: 6 6;
+}
+
+.ls-wire-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  cursor: pointer;
+}
+
+.ls-hint {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted, inherit);
+}
+
+.ls-ghost {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  padding: 0.4rem 0.9rem;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 600;
+  pointer-events: none;
+  opacity: 0.85;
+  z-index: 50;
+}
+
+@media (max-width: 640px) {
+  .ls-body {
+    grid-template-columns: 1fr;
+  }
+  .ls-palette {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
