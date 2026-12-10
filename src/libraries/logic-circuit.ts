@@ -495,9 +495,27 @@ export function pasteParts(
   if (clip.parts.length === 0) return { circuit, ids: [] };
   const shift = clampShift(clip.parts, lib, dx, dy, bounds);
   const renamed = new Map<string, string>();
-  const parts = clip.parts.map((p) => {
+  // A pasted input or output box must not repeat a name already on the canvas.
+  const taken = {
+    pinIn: new Set(
+      circuit.parts
+        .filter((p) => p.kind === "pinIn")
+        .map((p) => nameKey(p.name)),
+    ),
+    pinOut: new Set(
+      circuit.parts
+        .filter((p) => p.kind === "pinOut")
+        .map((p) => nameKey(p.name)),
+    ),
+  };
+  const parts = clip.parts.map((original) => {
+    const p = { ...original };
+    if ((p.kind === "pinIn" || p.kind === "pinOut") && nameKey(p.name)) {
+      p.name = uniqueName(p.name!.trim(), taken[p.kind]);
+      taken[p.kind].add(nameKey(p.name));
+    }
     const id = nextId();
-    renamed.set(p.id, id);
+    renamed.set(original.id, id);
     return {
       ...p,
       id,
@@ -640,6 +658,40 @@ export function autoLayout(
 
 const isNumber = (n: unknown): n is number =>
   typeof n === "number" && Number.isFinite(n);
+
+const nameKey = (name: string | undefined) => (name ?? "").trim().toLowerCase();
+
+/** Whether another input box (or output box, by `kind`) already has this name. Names are compared
+ * ignoring case and spaces at the ends, and an empty name never clashes. */
+export function nameTaken(
+  circuit: Circuit,
+  kind: "pinIn" | "pinOut",
+  name: string,
+  exceptId?: string,
+): boolean {
+  const key = nameKey(name);
+  if (!key) return false;
+  return circuit.parts.some(
+    (p) => p.kind === kind && p.id !== exceptId && nameKey(p.name) === key,
+  );
+}
+
+/** Input boxes that share a name with another input box, and likewise for output boxes. */
+export function duplicatePins(circuit: Circuit): Part[] {
+  return circuit.parts.filter(
+    (p) =>
+      (p.kind === "pinIn" || p.kind === "pinOut") &&
+      nameTaken(circuit, p.kind, p.name ?? "", p.id),
+  );
+}
+
+/** `name`, or `name 2`, `name 3`… when `taken` already holds it. */
+function uniqueName(name: string, taken: Set<string>): string {
+  let candidate = name;
+  for (let n = 2; taken.has(nameKey(candidate)); n++)
+    candidate = `${name} ${n}`;
+  return candidate;
+}
 
 /** Parses a saved circuit, dropping anything that does not look like one. */
 export function parseCircuit(raw: unknown): Circuit {
