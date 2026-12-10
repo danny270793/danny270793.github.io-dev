@@ -167,6 +167,14 @@
   cursor: pointer;
 }
 
+.ls-box {
+  fill: color-mix(in srgb, var(--accent) 12%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+
 .ls-hint {
   margin: 0;
   font-size: 0.9rem;
