@@ -288,6 +288,7 @@ export default function LogicSim() {
   /** Good news for the user, such as what an import brought in. */
   const [notice, setNotice] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const menuBarRef = useRef<HTMLDivElement>(null);
   /** Which menu of the menu bar is open, if any. */
   const [openMenu, setOpenMenu] = useState<"file" | "components" | null>(null);
@@ -307,6 +308,12 @@ export default function LogicSim() {
     setNameDraft(null);
     setRenameDraft(null);
   }, [selected.parts.join(","), active]);
+
+  // The name dialog puts the cursor in its field every time it opens.
+  const dialogOpen = naming !== null;
+  useEffect(() => {
+    if (dialogOpen) nameInputRef.current?.focus();
+  }, [dialogOpen]);
 
   // An open menu closes on a press outside the menu bar, or Escape.
   useEffect(() => {
@@ -1228,37 +1235,52 @@ export default function LogicSim() {
         </div>
 
         {naming !== null && (
-          <form
-            class="ls-bar ls-name"
-            onSubmit={(e) => {
-              e.preventDefault();
-              saveAsComponent();
+          <div
+            class="ls-modal-backdrop"
+            onPointerDown={(e) => {
+              if (e.target === e.currentTarget) setNaming(null);
             }}
           >
-            <input
-              class="ls-input"
-              type="text"
-              maxLength={40}
-              placeholder={t.nameLabel}
-              aria-label={t.nameLabel}
-              value={naming}
-              autoFocus
-              onInput={(e) => setNaming((e.target as HTMLInputElement).value)}
+            <form
+              class="ls-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="ls-modal-title"
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveAsComponent();
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Escape") setNaming(null);
               }}
-            />
-            <button type="submit" class="ls-run">
-              {t.save}
-            </button>
-            <button
-              type="button"
-              class="ls-btn"
-              onClick={() => setNaming(null)}
             >
-              {t.cancel}
-            </button>
-          </form>
+              <h2 id="ls-modal-title" class="ls-modal-title">
+                {t.nameLabel}
+              </h2>
+              <input
+                class="ls-input"
+                type="text"
+                maxLength={40}
+                placeholder={t.nameLabel}
+                aria-label={t.nameLabel}
+                ref={nameInputRef}
+                value={naming}
+                onInput={(e) => setNaming((e.target as HTMLInputElement).value)}
+              />
+              <div class="ls-modal-actions">
+                <button
+                  type="button"
+                  class="ls-btn"
+                  onClick={() => setNaming(null)}
+                >
+                  {t.cancel}
+                </button>
+                <button type="submit" class="ls-run">
+                  {t.save}
+                </button>
+              </div>
+            </form>
+          </div>
         )}
 
         {message && (
