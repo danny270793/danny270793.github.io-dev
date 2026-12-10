@@ -19,13 +19,13 @@ import {
   BUILTIN_GATES,
   GATE_TRANSISTORS,
   builtinFor,
-  exportCanvas,
   isBuiltinId,
   partCount,
   transistorCount,
   exportComponents,
-  importAny,
+  importComponents,
   IMPORT_MAX_SIZE,
+  parseCanvases,
   parseComponents,
   partHeight,
   partWidth,
@@ -57,6 +57,7 @@ import {
 
 const STORAGE_KEY = "logic-sim-circuit";
 const COMPONENTS_KEY = "logic-sim-components";
+const CANVASES_KEY = "logic-sim-canvases";
 /** Canvas size before the page has been measured. */
 const FIRST_SIZE = { w: 960, h: 560 };
 /** Empty room kept around the parts when the canvas has to grow to hold them. */
@@ -277,6 +278,14 @@ export default function LogicSim() {
   const [openTabs, setOpenTabs] = useState<string[]>([]);
   const [active, setActive] = useState(MAIN);
   const [naming, setNaming] = useState<string | null>(null);
+  /** What the name dialog is asking a name for. */
+  const [namingFor, setNamingFor] = useState<"component" | "canvas">(
+    "component",
+  );
+  /** Canvases saved in the browser, by name, next to the components. */
+  const [canvases, setCanvases] = useState<Component[]>([]);
+  /** The name the canvas on screen was last saved or opened under. */
+  const [canvasName, setCanvasName] = useState("");
   /** The component name being typed, so an empty field can show its error without losing the name. */
   const [renameDraft, setRenameDraft] = useState<string | null>(null);
   /** What is being typed in the name field, kept apart while it clashes with another box. */
@@ -418,6 +427,7 @@ export default function LogicSim() {
     ]);
     const tabs = saved.tabs.filter((x) => known.has(x.id));
     setComponents(list);
+    setCanvases(parseCanvases(localStorage.getItem(CANVASES_KEY), list));
     setMain(saved.main);
     setOpenTabs(tabs.map((x) => x.id));
     setEdits(
@@ -431,6 +441,10 @@ export default function LogicSim() {
     setActive(tabs.some((x) => x.id === saved.active) ? saved.active : MAIN);
     loaded.current = true;
   }, []);
+  useEffect(() => {
+    if (loaded.current)
+      localStorage.setItem(CANVASES_KEY, JSON.stringify(canvases));
+  }, [canvases]);
   useEffect(() => {
     if (!loaded.current) return;
     const saved: Saved = {
@@ -915,9 +929,62 @@ export default function LogicSim() {
     setNotice("");
   };
 
+  /** Asks for the name to save the canvas under, starting from the one it already has. */
+  const askForCanvasName = () => {
+    setOpenMenu(null);
+    if (circuit.parts.length === 0) return;
+    setNamingFor("canvas");
+    setNaming(canvasName);
+    setMessage("");
+  };
+
+  /** Saves the canvas in the browser under a name, like a component. A name already used is overwritten. */
+  const saveCanvas = () => {
+    const name = (naming ?? "").trim().slice(0, 40);
+    if (!name) {
+      setMessage(t.nameRequired);
+      return;
+    }
+    const same = canvases.find(
+      (c) => c.name.trim().toLowerCase() === name.toLowerCase(),
+    );
+    setCanvases((list) =>
+      same
+        ? list.map((c) => (c.id === same.id ? { ...c, name, circuit } : c))
+        : [...list, { id: newId(), name, circuit }],
+    );
+    setCanvasName(name);
+    setNaming(null);
+    setMessage("");
+    setNotice(t.canvasSaved);
+  };
+
+  /** Puts a saved canvas on the main canvas. It asks first when that would lose what is there. */
+  const openCanvas = (saved: Component) => {
+    const here = JSON.stringify(main);
+    if (
+      main.parts.length > 0 &&
+      here !== JSON.stringify(saved.circuit) &&
+      !confirm(t.confirmOpenCanvas)
+    )
+      return;
+    setMain(saved.circuit);
+    setActive(MAIN);
+    setSelected(NOTHING);
+    setCanvasName(saved.name);
+    setMessage("");
+    setNotice("");
+  };
+
+  const deleteCanvas = (saved: Component) => {
+    if (!confirm(t.confirmDeleteCanvas)) return;
+    setCanvases((list) => list.filter((c) => c.id !== saved.id));
+  };
+
   /** Asks for a name for a new component. A copy of a component starts from its own name. */
   const askForName = () => {
     const source = allDefs.find((c) => c.id === active);
+    setNamingFor("component");
     setNaming(source ? `${source.name} 2` : "");
     setMessage("");
     setOpenMenu(null);
@@ -956,38 +1023,44 @@ export default function LogicSim() {
 
   const today = () => new Date().toISOString().slice(0, 10);
 
-  /** Downloads every component as one JSON file, with a version so later releases can still read it. */
+  /** Downloads the components and the saved canvases as one JSON file, with a version so later releases can still read it. */
   const exportAll = () => {
-    download(exportComponents(components), `logic-components-${today()}.json`);
+    download(
+      exportComponents(components, canvases),
+      `logic-components-${today()}.json`,
+    );
     setMessage("");
-    setNotice(`${components.length} ${t.exportedCount}`);
+    setNotice(
+      [
+        components.length > 0 ? `${components.length} ${t.exportedCount}` : "",
+        canvases.length > 0 ? `${canvases.length} ${t.exportedCanvases}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    );
   };
 
-  /** Downloads the canvas as a JSON file, with the components it uses so it works on its own. */
-  const saveCanvasFile = () => {
-    setOpenMenu(null);
-    if (circuit.parts.length === 0) return;
-    download(exportCanvas(circuit, components), `logic-canvas-${today()}.json`);
-    setMessage("");
-    setNotice(t.canvasSaved);
-  };
-
-  /** What the Save button does on its own: write the canvas to a file, or save the open component. */
+  /** What the Save item does on its own: save the canvas under a name, or save the open component. */
   const primarySave = () => {
     setOpenMenu(null);
-    if (active === MAIN) saveCanvasFile();
+    if (active === MAIN) askForCanvasName();
     else saveTab(active);
   };
 
-  /** Reads a components file or a canvas file. Nothing changes unless the whole file reads.
-   * A canvas file replaces the main canvas, so it asks first when there is something on it. */
+  /** Reads an exported file: its components and canvases join what the browser has. Nothing changes
+   * unless the whole file reads. */
   const importFile = async (file: File) => {
     setNotice("");
     if (file.size > IMPORT_MAX_SIZE) {
       setMessage(t.importInvalid);
       return;
     }
-    const result = importAny(await file.text(), components, newId);
+    const result = importComponents(
+      await file.text(),
+      components,
+      newId,
+      canvases,
+    );
     if (result.ok === false) {
       setMessage(
         result.error === "newer"
@@ -998,25 +1071,18 @@ export default function LogicSim() {
       );
       return;
     }
-    if (
-      result.kind === "canvas" &&
-      main.parts.length > 0 &&
-      !confirm(t.confirmReplaceCanvas)
-    )
-      return;
     setComponents(result.components);
-    if (result.kind === "canvas") {
-      setMain(result.canvas);
-      setActive(MAIN);
-      setSelected(NOTHING);
-      setNaming(null);
-    }
+    setCanvases(result.canvases);
     setMessage("");
     setNotice(
       [
-        result.kind === "canvas" ? t.canvasLoaded : "",
-        `${result.added} ${t.importedCount}`,
-        result.skipped > 0 ? `${result.skipped} ${t.importedSkipped}` : "",
+        result.added > 0 ? `${result.added} ${t.importedCount}` : "",
+        result.addedCanvases > 0
+          ? `${result.addedCanvases} ${t.importedCanvases}`
+          : "",
+        result.skipped + result.skippedCanvases > 0
+          ? `${result.skipped + result.skippedCanvases} ${t.importedSkipped}`
+          : "",
         result.dropped > 0 ? `${result.dropped} ${t.importedDropped}` : "",
       ]
         .filter(Boolean)
@@ -1195,7 +1261,7 @@ export default function LogicSim() {
                     type="button"
                     role="menuitem"
                     class="ls-menu-item"
-                    disabled={components.length === 0}
+                    disabled={components.length === 0 && canvases.length === 0}
                     onClick={() => {
                       setOpenMenu(null);
                       exportAll();
@@ -1248,21 +1314,26 @@ export default function LogicSim() {
               aria-labelledby="ls-modal-title"
               onSubmit={(e) => {
                 e.preventDefault();
-                saveAsComponent();
+                if (namingFor === "canvas") saveCanvas();
+                else saveAsComponent();
               }}
               onKeyDown={(e) => {
                 if (e.key === "Escape") setNaming(null);
               }}
             >
               <h2 id="ls-modal-title" class="ls-modal-title">
-                {t.nameLabel}
+                {namingFor === "canvas" ? t.canvasNameLabel : t.nameLabel}
               </h2>
               <input
                 class="ls-input"
                 type="text"
                 maxLength={40}
-                placeholder={t.nameLabel}
-                aria-label={t.nameLabel}
+                placeholder={
+                  namingFor === "canvas" ? t.canvasNameLabel : t.nameLabel
+                }
+                aria-label={
+                  namingFor === "canvas" ? t.canvasNameLabel : t.nameLabel
+                }
                 ref={nameInputRef}
                 value={naming}
                 onInput={(e) => setNaming((e.target as HTMLInputElement).value)}
@@ -1383,6 +1454,30 @@ export default function LogicSim() {
               aria-label={`${t.deleteComponent} ${component.name}`}
               title={t.deleteComponent}
               onClick={() => deleteComponent(component)}
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        {canvases.length > 0 && (
+          <span class="ls-palette-title">{t.canvasesTitle}</span>
+        )}
+        {canvases.map((saved) => (
+          <div class="ls-component ls-canvas-row" key={saved.id}>
+            <button
+              type="button"
+              class="ls-chip ls-chip-canvas"
+              title={saved.name}
+              onClick={() => openCanvas(saved)}
+            >
+              {saved.name}
+            </button>
+            <button
+              type="button"
+              class="ls-mini"
+              aria-label={`${t.delete} ${saved.name}`}
+              title={t.delete}
+              onClick={() => deleteCanvas(saved)}
             >
               ×
             </button>
