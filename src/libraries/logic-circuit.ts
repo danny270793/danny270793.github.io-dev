@@ -19,6 +19,14 @@ export type PartKind =
   | "number"
   /** Four inputs, highest bit first, shown as the number they make. */
   | "display"
+  /** Always gives current. */
+  | "power"
+  /** A switch: current goes through when its control is on. Inputs: current, control. */
+  | "transistor"
+  /** The same switch turned around: current goes through when its control is off. */
+  | "transistorInv"
+  /** Two wires joined into one: there is current if either has it. */
+  | "join"
   /** Only appears after flattening: what a pin becomes inside a placed component. */
   | "buffer";
 
@@ -36,6 +44,10 @@ export const PART_KINDS: PartKind[] = [
   "nor",
   "number",
   "display",
+  "power",
+  "transistor",
+  "transistorInv",
+  "join",
 ];
 
 const SAVED_KINDS: PartKind[] = [...PART_KINDS, "custom"];
@@ -127,6 +139,7 @@ export function inputCount(part: Typed, lib: Library): number {
     case "input":
     case "pinIn":
     case "number":
+    case "power":
       return 0;
     case "output":
     case "pinOut":
@@ -249,6 +262,12 @@ export function applyGate(kind: PartKind, ins: boolean[]): boolean {
       return !(a && b);
     case "nor":
       return !(a || b);
+    case "transistor":
+      return a && b;
+    case "transistorInv":
+      return a && !b;
+    case "join":
+      return a || b;
     default:
       return a;
   }
@@ -370,7 +389,7 @@ export function simulate(
   const flat = flatten(circuit, lib);
   const values = new Map<string, boolean>();
   for (const p of flat.parts)
-    values.set(p.id, p.kind === "input" ? !!p.on : false);
+    values.set(p.id, p.kind === "input" ? !!p.on : p.kind === "power");
   // A number part gives its four bits, the highest first, as four fixed outputs.
   for (const p of flat.parts) {
     if (p.kind !== "number") continue;
@@ -401,7 +420,12 @@ export function simulate(
   for (let round = 0; round < rounds; round++) {
     let changed = false;
     for (const p of flat.parts) {
-      if (p.kind === "input" || p.kind === "number" || p.kind === "display")
+      if (
+        p.kind === "input" ||
+        p.kind === "number" ||
+        p.kind === "display" ||
+        p.kind === "power"
+      )
         continue;
       const ins = Array.from({ length: inputCount(p, lib) }, (_, i) => {
         const src = sourceOf.get(`${p.id}:${i}`);
@@ -1162,18 +1186,21 @@ export function importAny(
     : importComponents(text, existing, nextId);
 }
 
-/** CMOS transistors each gate is built from. */
+/** Transistors each gate is built from in the simplified version: a transistor is a switch.
+ * They match the definitions in `BUILTIN_GATES`. */
 export const GATE_TRANSISTORS: Partial<Record<PartKind, number>> = {
-  not: 2,
-  nand: 4,
-  nor: 4,
-  and: 6,
-  or: 6,
-  xor: 12,
+  not: 1,
+  nand: 2,
+  nor: 2,
+  and: 2,
+  or: 2,
+  xor: 6,
+  transistor: 1,
+  transistorInv: 1,
 };
 
-/** Parts that are wiring for the user, not gates: switches, lights and the input/output boxes. */
-const IO_KINDS: PartKind[] = ["input", "output", "pinIn", "pinOut"];
+/** Parts that are wiring for the user, not gates: switches, lights, the input/output boxes and the power source. */
+const IO_KINDS: PartKind[] = ["input", "output", "pinIn", "pinOut", "power"];
 
 /** Transistors in a circuit: every gate counts its own, and every placed component counts what it
  * is built from, through any components inside it. */
@@ -1196,4 +1223,151 @@ export function transistorCount(
  * component counts as one part. */
 export function partCount(circuit: Circuit): number {
   return circuit.parts.filter((p) => !IO_KINDS.includes(p.kind)).length;
+}
+
+// ── What each gate is made of ──
+
+/** Id prefix of the gates' own definitions, which are shown but never saved. */
+export const BUILTIN_PREFIX = "builtin:";
+
+export const isBuiltinId = (id: string): boolean =>
+  id.startsWith(BUILTIN_PREFIX);
+
+type Link = [from: string, fromPort: number, to: string, toPort: number];
+
+function definition(
+  key: string,
+  name: string,
+  parts: Part[],
+  links: Link[],
+): Component {
+  return {
+    id: BUILTIN_PREFIX + key,
+    name,
+    circuit: {
+      parts,
+      wires: links.map(([from, fromPort, to, toPort], i) => ({
+        id: `w${i}`,
+        from,
+        fromPort,
+        to,
+        toPort,
+      })),
+    },
+  };
+}
+
+const box = (
+  id: string,
+  kind: "pinIn" | "pinOut",
+  x: number,
+  y: number,
+  name: string,
+): Part => ({ id, kind, x, y, name });
+
+const piece = (id: string, kind: PartKind, x: number, y: number): Part => ({
+  id,
+  kind,
+  x,
+  y,
+});
+
+/** Current goes through two switches one after the other: it reaches the output only if both
+ * are closed. `kind` says whether a switch closes when its control is on or off. */
+function inSeries(key: string, name: string, kind: PartKind): Component {
+  return definition(
+    key,
+    name,
+    [
+      piece("power", "power", 60, 70),
+      piece("t1", kind, 300, 90),
+      piece("t2", kind, 520, 90),
+      box("A", "pinIn", 60, 230, "A"),
+      box("B", "pinIn", 60, 320, "B"),
+      box("Y", "pinOut", 760, 100, "Y"),
+    ],
+    [
+      ["power", 0, "t1", 0],
+      ["A", 0, "t1", 1],
+      ["t1", 0, "t2", 0],
+      ["B", 0, "t2", 1],
+      ["t2", 0, "Y", 0],
+    ],
+  );
+}
+
+/** Current has two ways to the output, one through each switch: it arrives if either is closed. */
+function inParallel(key: string, name: string, kind: PartKind): Component {
+  return definition(
+    key,
+    name,
+    [
+      piece("power", "power", 60, 200),
+      piece("t1", kind, 320, 70),
+      piece("t2", kind, 320, 290),
+      piece("join", "join", 580, 180),
+      box("A", "pinIn", 60, 40, "A"),
+      box("B", "pinIn", 60, 380, "B"),
+      box("Y", "pinOut", 800, 200, "Y"),
+    ],
+    [
+      ["power", 0, "t1", 0],
+      ["power", 0, "t2", 0],
+      ["A", 0, "t1", 1],
+      ["B", 0, "t2", 1],
+      ["t1", 0, "join", 0],
+      ["t2", 0, "join", 1],
+      ["join", 0, "Y", 0],
+    ],
+  );
+}
+
+/** The gates made of simpler things. NOT, AND, OR, NAND and NOR are made of switches (transistors);
+ * XOR is made of other gates. Placed gates open to these. */
+export const BUILTIN_GATES: Component[] = [
+  definition(
+    "not",
+    "NOT",
+    [
+      piece("power", "power", 60, 70),
+      piece("t", "transistorInv", 340, 90),
+      box("A", "pinIn", 60, 230, "A"),
+      box("Y", "pinOut", 620, 100, "Y"),
+    ],
+    [
+      ["power", 0, "t", 0],
+      ["A", 0, "t", 1],
+      ["t", 0, "Y", 0],
+    ],
+  ),
+  inSeries("and", "AND", "transistor"),
+  inParallel("or", "OR", "transistor"),
+  inParallel("nand", "NAND", "transistorInv"),
+  inSeries("nor", "NOR", "transistorInv"),
+  definition(
+    "xor",
+    "XOR",
+    [
+      box("A", "pinIn", 60, 80, "A"),
+      box("B", "pinIn", 60, 300, "B"),
+      piece("or", "or", 320, 60),
+      piece("nand", "nand", 320, 260),
+      piece("and", "and", 560, 160),
+      box("Y", "pinOut", 780, 180, "Y"),
+    ],
+    [
+      ["A", 0, "or", 0],
+      ["B", 0, "or", 1],
+      ["A", 0, "nand", 0],
+      ["B", 0, "nand", 1],
+      ["or", 0, "and", 0],
+      ["nand", 0, "and", 1],
+      ["and", 0, "Y", 0],
+    ],
+  ),
+];
+
+/** The definition a placed gate opens to, or nothing for parts that are not such a gate. */
+export function builtinFor(kind: PartKind): Component | undefined {
+  return BUILTIN_GATES.find((c) => c.id === BUILTIN_PREFIX + kind);
 }
