@@ -127,6 +127,10 @@ export interface Translations {
     canvasSaved: string;
     canvasesTitle: string;
     newCanvas: string;
+    toolsLabel: string;
+    toolSelect: string;
+    toolPan: string;
+    toolPanHint: string;
     newComponent: string;
     confirmNewCanvas: string;
     canvasNameLabel: string;
@@ -398,6 +402,11 @@ export const translations: Record<Language, Translations> = {
       canvasSaved: "Canvas saved in this browser",
       canvasesTitle: "Canvases",
       newCanvas: "New canvas",
+      toolsLabel: "Canvas tools",
+      toolSelect: "Select",
+      toolPan: "Pan",
+      toolPanHint:
+        "Drag the canvas to move around. Holding Space or the middle button does the same.",
       newComponent: "New component",
       confirmNewCanvas:
         "Start a new canvas? What is on the canvas now is not saved and will be lost.",
@@ -675,6 +684,11 @@ export const translations: Record<Language, Translations> = {
       canvasSaved: "Lienzo guardado en este navegador",
       canvasesTitle: "Lienzos",
       newCanvas: "Nuevo lienzo",
+      toolsLabel: "Herramientas del lienzo",
+      toolSelect: "Seleccionar",
+      toolPan: "Mover",
+      toolPanHint:
+        "Arrastra el lienzo para recorrerlo. Mantener Espacio o el botón central hace lo mismo.",
       newComponent: "Nuevo componente",
       confirmNewCanvas:
         "¿Empezar un lienzo nuevo? Lo que hay ahora en el lienzo no está guardado y se perderá.",
