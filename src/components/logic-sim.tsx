@@ -39,6 +39,8 @@ const FIRST_SIZE = { w: 960, h: 560 };
 /** Empty room kept around the parts when the canvas has to grow to hold them. */
 const EDGE = 40;
 const EMPTY: Circuit = { parts: [], wires: [] };
+/** Id of the main canvas tab. Component tabs use the component's id. */
+const MAIN = "main";
 
 /** Several parts can be selected together; a wire is selected on its own. */
 interface Selection {
@@ -50,12 +52,6 @@ const NOTHING: Selection = { parts: [], wire: null };
 
 /** Kinds that have a name in the translations. */
 type Named = Exclude<PartKind, "custom" | "buffer">;
-
-/** The component being edited, and the canvas that was open before, to come back to. */
-interface Editing {
-  id: string;
-  stash: Circuit;
-}
 
 type Drag =
   | {
@@ -94,35 +90,59 @@ type Drag =
 let counter = 0;
 const newId = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
 
-function parseSaved(raw: string | null): {
-  circuit: Circuit;
-  editing: Editing | null;
-} {
-  if (!raw) return { circuit: EMPTY, editing: null };
+interface Saved {
+  main: Circuit;
+  /** Components open in their own tab, with the edits not saved yet. */
+  tabs: { id: string; circuit: Circuit }[];
+  active: string;
+}
+
+/** Reads what the page saved last time. Older saves had one canvas that was either the main
+ * circuit or a component being edited, with the main circuit set aside. */
+function parseSaved(raw: string | null): Saved {
+  const none: Saved = { main: EMPTY, tabs: [], active: MAIN };
+  if (!raw) return none;
   try {
     const data = JSON.parse(raw);
-    if (data && typeof data === "object" && "circuit" in data) {
-      const e = data.editing;
+    if (!data || typeof data !== "object") return none;
+    if ("main" in data) {
+      const tabs = (Array.isArray(data.tabs) ? data.tabs : [])
+        .filter((x: { id?: unknown }) => typeof x?.id === "string")
+        .map((x: { id: string; circuit: unknown }) => ({
+          id: x.id,
+          circuit: parseCircuit(x.circuit),
+        }));
       return {
-        circuit: parseCircuit(data.circuit),
-        editing:
-          e && typeof e.id === "string"
-            ? { id: e.id, stash: parseCircuit(e.stash) }
-            : null,
+        main: parseCircuit(data.main),
+        tabs,
+        active: typeof data.active === "string" ? data.active : MAIN,
       };
     }
-    return { circuit: parseCircuit(data), editing: null };
+    if ("circuit" in data) {
+      const e = data.editing;
+      if (e && typeof e.id === "string") {
+        return {
+          main: parseCircuit(e.stash),
+          tabs: [{ id: e.id, circuit: parseCircuit(data.circuit) }],
+          active: e.id,
+        };
+      }
+      return { ...none, main: parseCircuit(data.circuit) };
+    }
+    return { ...none, main: parseCircuit(data) };
   } catch {
-    return { circuit: EMPTY, editing: null };
+    return none;
   }
 }
 
 export default function LogicSim() {
   const lang = useLang();
   const t = translations[lang].logicSim;
-  const [circuit, setCircuit] = useState<Circuit>(EMPTY);
+  const [main, setMain] = useState<Circuit>(EMPTY);
   const [components, setComponents] = useState<Component[]>([]);
-  const [editing, setEditing] = useState<Editing | null>(null);
+  const [edits, setEdits] = useState<Record<string, Circuit>>({});
+  const [openTabs, setOpenTabs] = useState<string[]>([]);
+  const [active, setActive] = useState(MAIN);
   const [naming, setNaming] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [running, setRunning] = useState(true);
@@ -138,6 +158,24 @@ export default function LogicSim() {
   const loaded = useRef(false);
 
   const lib = useMemo(() => libraryOf(components), [components]);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+
+  /** What is on screen: the main canvas, or the component of the open tab. */
+  const circuit = active === MAIN ? main : (edits[active] ?? EMPTY);
+
+  /** Changes the circuit of the open tab. Handlers that outlive a render still reach the right tab. */
+  const setCircuit = (update: Circuit | ((c: Circuit) => Circuit)) => {
+    const id = activeRef.current;
+    const apply = (c: Circuit) =>
+      typeof update === "function" ? update(c) : update;
+    if (id === MAIN) {
+      setMain(apply);
+    } else {
+      setEdits((all) => (all[id] ? { ...all, [id]: apply(all[id]) } : all));
+    }
+  };
+
   const circuitRef = useRef(circuit);
   const libRef = useRef(lib);
   circuitRef.current = circuit;
@@ -183,15 +221,25 @@ export default function LogicSim() {
   // Load once on the client, then keep the canvas and the components saved.
   useEffect(() => {
     const saved = parseSaved(localStorage.getItem(STORAGE_KEY));
-    setComponents(parseComponents(localStorage.getItem(COMPONENTS_KEY)));
-    setCircuit(saved.circuit);
-    setEditing(saved.editing);
+    const list = parseComponents(localStorage.getItem(COMPONENTS_KEY));
+    const known = new Set(list.map((c) => c.id));
+    const tabs = saved.tabs.filter((x) => known.has(x.id));
+    setComponents(list);
+    setMain(saved.main);
+    setOpenTabs(tabs.map((x) => x.id));
+    setEdits(Object.fromEntries(tabs.map((x) => [x.id, x.circuit])));
+    setActive(tabs.some((x) => x.id === saved.active) ? saved.active : MAIN);
     loaded.current = true;
   }, []);
   useEffect(() => {
-    if (loaded.current)
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ circuit, editing }));
-  }, [circuit, editing]);
+    if (!loaded.current) return;
+    const saved: Saved = {
+      main,
+      tabs: openTabs.map((id) => ({ id, circuit: edits[id] ?? EMPTY })),
+      active,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+  }, [main, edits, openTabs, active]);
   useEffect(() => {
     if (loaded.current)
       localStorage.setItem(COMPONENTS_KEY, JSON.stringify(components));
@@ -590,37 +638,65 @@ export default function LogicSim() {
     setMessage("");
   };
 
-  /** Opens a component on the canvas. The canvas that was open waits until the edit ends. */
-  const startEdit = (component: Component) => {
-    if (editing) return;
-    setEditing({ id: component.id, stash: circuit });
-    setCircuit(component.circuit);
+  /** True when the tab holds edits that are not saved into the component yet. */
+  const isDirty = (id: string) => {
+    const saved = lib.get(id)?.circuit;
+    return !!edits[id] && JSON.stringify(edits[id]) !== JSON.stringify(saved);
+  };
+
+  const switchTab = (id: string) => {
+    if (id === active) return;
+    setActive(id);
     setSelected(NOTHING);
     setNaming(null);
     setMessage("");
   };
 
-  const finishEdit = (save: boolean) => {
-    if (!editing) return;
-    if (save) {
-      if (usesComponent(circuit, lib, editing.id)) {
-        setMessage(t.cycle);
-        return;
-      }
-      // Boxes of this component may now have other ports: drop the wires that no longer fit.
-      const next = components.map((c) =>
-        c.id === editing.id ? { ...c, circuit } : c,
-      );
-      const nextLib = libraryOf(next);
-      setComponents(
-        next.map((c) => ({ ...c, circuit: pruneWires(c.circuit, nextLib) })),
-      );
-      setCircuit(pruneWires(editing.stash, nextLib));
-    } else {
-      setCircuit(editing.stash);
+  /** Opens a component in its own tab, or goes to the tab if it is already open. */
+  const startEdit = (component: Component) => {
+    if (!openTabs.includes(component.id)) {
+      setOpenTabs((tabs) => [...tabs, component.id]);
+      setEdits((all) => ({ ...all, [component.id]: component.circuit }));
     }
-    setEditing(null);
-    setSelected(NOTHING);
+    switchTab(component.id);
+  };
+
+  const closeTab = (id: string, ask = true) => {
+    if (ask && isDirty(id) && !confirm(t.confirmDiscard)) return;
+    setOpenTabs((tabs) => tabs.filter((x) => x !== id));
+    setEdits((all) => {
+      const { [id]: _gone, ...rest } = all;
+      return rest;
+    });
+    if (activeRef.current === id) {
+      setActive(MAIN);
+      setSelected(NOTHING);
+    }
+    setMessage("");
+  };
+
+  /** Writes the tab's circuit into its component, so every copy of it updates. */
+  const saveTab = (id: string) => {
+    const edited = edits[id];
+    if (!edited) return;
+    if (usesComponent(edited, lib, id)) {
+      setMessage(t.cycle);
+      return;
+    }
+    // The boxes of this component may now be other ports: drop the wires that no longer fit.
+    const next = components.map((c) =>
+      c.id === id ? { ...c, circuit: edited } : c,
+    );
+    const nextLib = libraryOf(next);
+    setComponents(
+      next.map((c) => ({ ...c, circuit: pruneWires(c.circuit, nextLib) })),
+    );
+    setMain((m) => pruneWires(m, nextLib));
+    setEdits((all) =>
+      Object.fromEntries(
+        Object.entries(all).map(([k, v]) => [k, pruneWires(v, nextLib)]),
+      ),
+    );
     setMessage("");
   };
 
@@ -634,14 +710,21 @@ export default function LogicSim() {
           circuit: removeComponentInstances(c.circuit, component.id),
         })),
     );
-    setCircuit((c) => removeComponentInstances(c, component.id));
+    setMain((m) => removeComponentInstances(m, component.id));
+    setEdits((all) =>
+      Object.fromEntries(
+        Object.entries(all)
+          .filter(([k]) => k !== component.id)
+          .map(([k, v]) => [k, removeComponentInstances(v, component.id)]),
+      ),
+    );
+    setOpenTabs((tabs) => tabs.filter((x) => x !== component.id));
+    if (activeRef.current === component.id) setActive(MAIN);
     setSelected(NOTHING);
   };
 
-  const editedName = editing
-    ? (components.find((c) => c.id === editing.id)?.name ?? "")
-    : "";
-  const listed = components.filter((c) => c.id !== editing?.id);
+  // A component cannot be placed inside itself, so its own tab does not offer it.
+  const listed = components.filter((c) => c.id !== active);
 
   const wirePath = (x1: number, y1: number, x2: number, y2: number) => {
     const dx = Math.max(40, Math.abs(x2 - x1) / 2);
@@ -654,10 +737,17 @@ export default function LogicSim() {
     <div class="ls">
       <header class="ls-header">
         <div class="ls-bar ls-appbar">
-          <a class="ls-back" href="/tools/">
-            ← {t.back}
-          </a>
           <strong class="ls-title">{t.title}</strong>
+          {active !== MAIN && (
+            <button
+              type="button"
+              class="ls-run"
+              disabled={!isDirty(active)}
+              onClick={() => saveTab(active)}
+            >
+              {t.saveChanges}
+            </button>
+          )}
           <button
             type="button"
             class={`ls-run${running ? " ls-running" : ""}`}
@@ -708,7 +798,7 @@ export default function LogicSim() {
               }}
             />
           )}
-          {!editing && naming === null && (
+          {naming === null && (
             <button
               type="button"
               class="ls-btn"
@@ -723,7 +813,7 @@ export default function LogicSim() {
           {running && !sim.stable && <span class="ls-warn">{t.unstable}</span>}
         </div>
 
-        {!editing && naming !== null && (
+        {naming !== null && (
           <form
             class="ls-bar ls-name"
             onSubmit={(e) => {
@@ -757,33 +847,50 @@ export default function LogicSim() {
           </form>
         )}
 
-        {editing && (
-          <div class="ls-bar ls-editing" role="status">
-            <span class="ls-editing-title">
-              {t.editing} <strong>{editedName}</strong>
-            </span>
-            <button
-              type="button"
-              class="ls-run"
-              onClick={() => finishEdit(true)}
-            >
-              {t.saveChanges}
-            </button>
-            <button
-              type="button"
-              class="ls-btn"
-              onClick={() => finishEdit(false)}
-            >
-              {t.cancel}
-            </button>
-          </div>
-        )}
-
         {message && (
           <p class="ls-warn" role="alert">
             {message}
           </p>
         )}
+
+        <div class="ls-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            class="ls-tab"
+            aria-selected={active === MAIN}
+            onClick={() => switchTab(MAIN)}
+          >
+            {t.canvasTab}
+          </button>
+          {openTabs.map((id) => {
+            const name = components.find((c) => c.id === id)?.name ?? "?";
+            return (
+              <div class="ls-tab-wrap" key={id}>
+                <button
+                  type="button"
+                  role="tab"
+                  class="ls-tab"
+                  aria-selected={active === id}
+                  title={name}
+                  onClick={() => switchTab(id)}
+                >
+                  {name}
+                  {isDirty(id) ? " •" : ""}
+                </button>
+                <button
+                  type="button"
+                  class="ls-tab-close"
+                  aria-label={`${t.closeTab} ${name}`}
+                  title={t.closeTab}
+                  onClick={() => closeTab(id)}
+                >
+                  ×
+                </button>
+              </div>
+            );
+          })}
+        </div>
       </header>
 
       <div class="ls-palette" role="group" aria-label={t.palette}>
@@ -818,7 +925,6 @@ export default function LogicSim() {
             <button
               type="button"
               class="ls-mini"
-              disabled={!!editing}
               aria-label={`${t.edit} ${component.name}`}
               title={t.edit}
               onClick={() => startEdit(component)}
@@ -828,7 +934,6 @@ export default function LogicSim() {
             <button
               type="button"
               class="ls-mini"
-              disabled={!!editing}
               aria-label={`${t.deleteComponent} ${component.name}`}
               title={t.deleteComponent}
               onClick={() => deleteComponent(component)}
