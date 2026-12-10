@@ -8,11 +8,11 @@
   inset: 0;
   z-index: 90;
   display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-columns: 15rem minmax(0, 1fr) 16rem;
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas:
-    "header header"
-    "side stage";
+    "header header header"
+    "side stage inspector";
   background: var(--surface-solid, var(--surface));
   color: inherit;
 }
@@ -66,11 +66,6 @@
   font-weight: 600;
   border-color: var(--accent);
   color: var(--accent);
-}
-
-.ls-run.ls-running {
-  background: var(--accent);
-  color: var(--surface);
 }
 
 .ls-btn:disabled {
@@ -291,10 +286,6 @@
   pointer-events: none;
 }
 
-.ls-rename {
-  min-width: 11rem;
-}
-
 .ls-help {
   margin-top: 0.5rem;
   font-size: 0.85rem;
@@ -319,11 +310,12 @@
 @media (max-width: 720px) {
   .ls {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
       "header"
       "side"
-      "stage";
+      "stage"
+      "inspector";
   }
   .ls-palette {
     grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
@@ -389,4 +381,102 @@
   color: var(--accent);
   font-weight: 600;
   border-color: var(--accent);
+}
+
+/* Properties: the options of whatever is selected, on the right. */
+.ls-inspector {
+  grid-area: inspector;
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+  padding: 0.75rem;
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  background: var(--surface-solid, var(--surface));
+}
+
+.ls-muted {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted, inherit);
+}
+
+.ls-field {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.ls-field .ls-input {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 12px;
+}
+
+.ls-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ls-ports {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.ls-ports dt {
+  font-weight: 600;
+}
+
+.ls-ports dd {
+  margin: 0 0 0.4rem;
+  color: var(--muted, inherit);
+  overflow-wrap: anywhere;
+}
+
+/* Names written beside the ports of a placed component. */
+.ls-pin {
+  font-size: 12px;
+  dominant-baseline: central;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+.ls-pin-in {
+  text-anchor: start;
+}
+
+.ls-pin-out {
+  text-anchor: end;
+}
+
+.ls-title-text {
+  text-anchor: start;
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .ls-inspector {
+    max-height: 9rem;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* A name two boxes share: the field and the boxes turn red. */
+.ls-error {
+  color: #dc2626;
+  font-size: 0.85rem;
+}
+
+.ls-input[aria-invalid="true"] {
+  border-color: #dc2626;
+}
+
+.ls-node.ls-error {
+  stroke: #dc2626;
+  stroke-width: 3;
 }
