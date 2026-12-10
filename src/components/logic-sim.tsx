@@ -50,7 +50,7 @@ export default function LogicSim() {
   const lang = useLang();
   const t = translations[lang].logicSim;
   const [circuit, setCircuit] = useState<Circuit>({ parts: [], wires: [] });
-  const [running, setRunning] = useState(false);
+  const [running, setRunning] = useState(true);
   const [selected, setSelected] = useState<Selection>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
