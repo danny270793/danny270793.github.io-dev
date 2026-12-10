@@ -470,3 +470,18 @@
     border-top: 1px solid var(--border);
   }
 }
+
+/* A name two boxes share: the field and the boxes turn red. */
+.ls-error {
+  color: #dc2626;
+  font-size: 0.85rem;
+}
+
+.ls-input[aria-invalid="true"] {
+  border-color: #dc2626;
+}
+
+.ls-node.ls-error {
+  stroke: #dc2626;
+  stroke-width: 3;
+}
