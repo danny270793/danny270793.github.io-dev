@@ -677,3 +677,12 @@
   opacity: 0.7;
   pointer-events: none;
 }
+
+/* The supply triangle on a transistor with nothing wired to its supply pin. */
+.gs-supply {
+  fill: #facc15;
+  stroke: #a16207;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
