@@ -279,9 +279,9 @@ export default function LogicSim() {
   const [active, setActive] = useState(MAIN);
   const [naming, setNaming] = useState<string | null>(null);
   /** What the name dialog is asking a name for. */
-  const [namingFor, setNamingFor] = useState<"component" | "canvas">(
-    "component",
-  );
+  const [namingFor, setNamingFor] = useState<
+    "component" | "canvas" | "newComponent"
+  >("component");
   /** Canvases saved in the browser, by name, next to the components. */
   const [canvases, setCanvases] = useState<Component[]>([]);
   /** The name the canvas on screen was last saved or opened under. */
@@ -938,6 +938,48 @@ export default function LogicSim() {
     setMessage("");
   };
 
+  /** Starts an empty canvas. It asks first when what is on the canvas would be lost: something that is not
+   * saved in the browser as it is. */
+  const newCanvas = () => {
+    setOpenMenu(null);
+    const saved = canvases.find((c) => c.name === canvasName);
+    const kept =
+      saved && JSON.stringify(saved.circuit) === JSON.stringify(main);
+    if (main.parts.length > 0 && !kept && !confirm(t.confirmNewCanvas)) return;
+    setMain(EMPTY);
+    setActive(MAIN);
+    setSelected(NOTHING);
+    setCanvasName("");
+    setMessage("");
+    setNotice("");
+  };
+
+  /** Asks for the name of a new, empty component. */
+  const askForNewComponent = () => {
+    setOpenMenu(null);
+    setNamingFor("newComponent");
+    setNaming("");
+    setMessage("");
+  };
+
+  /** Makes the empty component and opens it in a tab, ready to be built. */
+  const createComponent = () => {
+    const name = (naming ?? "").trim().slice(0, 40);
+    if (!name) {
+      setMessage(t.nameRequired);
+      return;
+    }
+    const id = newId();
+    setComponents((list) => [...list, { id, name, circuit: EMPTY }]);
+    setEdits((all) => ({ ...all, [id]: EMPTY }));
+    setOpenTabs((tabs) => [...tabs, id]);
+    setActive(id);
+    setSelected(NOTHING);
+    setNaming(null);
+    setMessage("");
+    setNotice("");
+  };
+
   /** Saves the canvas in the browser under a name, like a component. A name already used is overwritten. */
   const saveCanvas = () => {
     const name = (naming ?? "").trim().slice(0, 40);
@@ -1196,6 +1238,23 @@ export default function LogicSim() {
                     type="button"
                     role="menuitem"
                     class="ls-menu-item"
+                    onClick={newCanvas}
+                  >
+                    {t.newCanvas}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="ls-menu-item"
+                    onClick={askForNewComponent}
+                  >
+                    {t.newComponent}
+                  </button>
+                  <div class="ls-menu-sep" role="separator" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="ls-menu-item"
                     disabled={
                       active === MAIN
                         ? circuit.parts.length === 0
@@ -1315,6 +1374,7 @@ export default function LogicSim() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (namingFor === "canvas") saveCanvas();
+                else if (namingFor === "newComponent") createComponent();
                 else saveAsComponent();
               }}
               onKeyDown={(e) => {
