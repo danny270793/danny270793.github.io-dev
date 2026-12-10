@@ -127,6 +127,8 @@ export interface Translations {
     canvasSaved: string;
     canvasesTitle: string;
     newCanvas: string;
+    showInternals: string;
+    internalsNote: string;
     toolsLabel: string;
     toolSelect: string;
     toolPan: string;
@@ -402,6 +404,9 @@ export const translations: Record<Language, Translations> = {
       canvasSaved: "Canvas saved in this browser",
       canvasesTitle: "Canvases",
       newCanvas: "New canvas",
+      showInternals: "Show internals",
+      internalsNote:
+        "Every box is opened up to its transistors, to see how much is inside. This is only a view: turn the check off to edit. The input switches still work.",
       toolsLabel: "Canvas tools",
       toolSelect: "Select",
       toolPan: "Pan",
@@ -684,6 +689,9 @@ export const translations: Record<Language, Translations> = {
       canvasSaved: "Lienzo guardado en este navegador",
       canvasesTitle: "Lienzos",
       newCanvas: "Nuevo lienzo",
+      showInternals: "Ver por dentro",
+      internalsNote:
+        "Cada caja se abre hasta sus transistores, para ver cuánto hay adentro. Es solo una vista: quita la marca para editar. Los interruptores de entrada siguen funcionando.",
       toolsLabel: "Herramientas del lienzo",
       toolSelect: "Seleccionar",
       toolPan: "Mover",
