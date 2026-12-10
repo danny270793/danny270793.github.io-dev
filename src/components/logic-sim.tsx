@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { translations } from "../i18n/translations";
 import {
+  NUMBER_MAX,
   PART_HEADER,
+  numberValue,
   PART_KINDS,
   autoLayout,
   clampShift,
@@ -42,6 +44,9 @@ const COMPONENTS_KEY = "logic-sim-components";
 const FIRST_SIZE = { w: 960, h: 560 };
 /** Empty room kept around the parts when the canvas has to grow to hold them. */
 const EDGE = 40;
+/** What each bit of a number part is worth, highest first. */
+const NUMBER_WEIGHTS = ["8", "4", "2", "1"];
+
 const EMPTY: Circuit = { parts: [], wires: [] };
 /** Id of the main canvas tab. Component tabs use the component's id. */
 const MAIN = "main";
@@ -148,6 +153,8 @@ export default function LogicSim() {
   const [openTabs, setOpenTabs] = useState<string[]>([]);
   const [active, setActive] = useState(MAIN);
   const [naming, setNaming] = useState<string | null>(null);
+  /** The component name being typed, so an empty field can show its error without losing the name. */
+  const [renameDraft, setRenameDraft] = useState<string | null>(null);
   /** What is being typed in the name field, kept apart while it clashes with another box. */
   const [nameDraft, setNameDraft] = useState<{
     id: string;
@@ -166,7 +173,10 @@ export default function LogicSim() {
   const loaded = useRef(false);
 
   // A name being typed belongs to the box it was typed for: drop it when the selection moves.
-  useEffect(() => setNameDraft(null), [selected.parts.join(","), active]);
+  useEffect(() => {
+    setNameDraft(null);
+    setRenameDraft(null);
+  }, [selected.parts.join(","), active]);
 
   const lib = useMemo(() => libraryOf(components), [components]);
   const activeRef = useRef(active);
@@ -555,12 +565,29 @@ export default function LogicSim() {
     nameTaken(circuit, pinKind, typedName, nameable.id);
   const duplicateIds = new Set(duplicatePins(circuit).map((p) => p.id));
 
+  /** Sets the number a `number` part shows, kept to 0 to 15. */
+  const setNumber = (id: string, value: number) =>
+    updatePart(id, {
+      value: Number.isFinite(value)
+        ? Math.min(NUMBER_MAX, Math.max(0, Math.round(value)))
+        : 0,
+    });
+
   /** Changes one part's own settings: its name, or the position of a switch. */
   const updatePart = (id: string, change: Partial<Part>) =>
     setCircuit((c) => ({
       ...c,
       parts: c.parts.map((p) => (p.id === id ? { ...p, ...change } : p)),
     }));
+
+  /** The component whose tab is open, or nothing on the main canvas. */
+  const activeComponent =
+    active === MAIN ? undefined : components.find((c) => c.id === active);
+
+  const renameComponent = (id: string, name: string) =>
+    setComponents((list) =>
+      list.map((c) => (c.id === id ? { ...c, name: name.slice(0, 40) } : c)),
+    );
 
   const deleteSelected = () => {
     const sel = selectedRef.current;
@@ -942,10 +969,6 @@ export default function LogicSim() {
             </button>
           </div>
         ))}
-        <details class="ls-help">
-          <summary>{t.help}</summary>
-          <p>{t.hint}</p>
-        </details>
       </div>
 
       <div class="ls-stage" ref={stageRef}>
@@ -1023,7 +1046,79 @@ export default function LogicSim() {
                     rx={10}
                     class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}`}
                   />
-                  {part.kind === "custom" && def ? (
+                  {part.kind === "number" ? (
+                    <>
+                      <foreignObject
+                        x={part.x + 8}
+                        y={part.y + 6}
+                        width={w - 16}
+                        height={30}
+                        onPointerDown={(e) => e.stopPropagation()}
+                      >
+                        <div class="ls-num">
+                          <button
+                            type="button"
+                            class="ls-num-btn"
+                            aria-label={t.up}
+                            onClick={() =>
+                              setNumber(part.id, numberValue(part) + 1)
+                            }
+                          >
+                            ▲
+                          </button>
+                          <input
+                            class="ls-num-input"
+                            type="number"
+                            min={0}
+                            max={NUMBER_MAX}
+                            aria-label={t.numberValue}
+                            value={numberValue(part)}
+                            onInput={(e) => {
+                              const field = e.target as HTMLInputElement;
+                              if (field.value.trim() === "") return;
+                              const n = Number(field.value);
+                              if (
+                                Number.isInteger(n) &&
+                                n >= 0 &&
+                                n <= NUMBER_MAX
+                              ) {
+                                setNumber(part.id, n);
+                              } else {
+                                // Out of range: show the last valid number again.
+                                field.value = String(numberValue(part));
+                              }
+                            }}
+                            onChange={(e) =>
+                              setNumber(
+                                part.id,
+                                Number((e.target as HTMLInputElement).value),
+                              )
+                            }
+                          />
+                          <button
+                            type="button"
+                            class="ls-num-btn"
+                            aria-label={t.down}
+                            onClick={() =>
+                              setNumber(part.id, numberValue(part) - 1)
+                            }
+                          >
+                            ▼
+                          </button>
+                        </div>
+                      </foreignObject>
+                      {outputPorts(part, lib).map((p, bit) => (
+                        <text
+                          key={`bit${bit}`}
+                          x={p.x - 14}
+                          y={p.y}
+                          class="ls-pin ls-pin-out"
+                        >
+                          {NUMBER_WEIGHTS[bit]}
+                        </text>
+                      ))}
+                    </>
+                  ) : part.kind === "custom" && def ? (
                     <>
                       <text
                         x={part.x + 12}
@@ -1123,7 +1218,61 @@ export default function LogicSim() {
 
       <aside class="ls-inspector" aria-label={t.properties}>
         <span class="ls-palette-title">{t.properties}</span>
-        {!hasSelection && <p class="ls-muted">{t.nothingSelected}</p>}
+        {!hasSelection && (
+          <>
+            <strong>
+              {activeComponent ? t.componentSettings : t.canvasSettings}
+            </strong>
+            {activeComponent && (
+              <label class="ls-field">
+                <span>{t.nameField}</span>
+                <input
+                  class="ls-input"
+                  type="text"
+                  maxLength={40}
+                  value={renameDraft ?? activeComponent.name}
+                  aria-invalid={renameDraft !== null && !renameDraft.trim()}
+                  onInput={(e) => {
+                    const value = (e.target as HTMLInputElement).value;
+                    setRenameDraft(value);
+                    // A component always keeps a name: an empty field is not applied.
+                    if (value.trim())
+                      renameComponent(activeComponent.id, value);
+                  }}
+                  onBlur={() => setRenameDraft(null)}
+                />
+                {renameDraft !== null && !renameDraft.trim() && (
+                  <span class="ls-error" role="alert">
+                    {t.nameRequired}
+                  </span>
+                )}
+              </label>
+            )}
+            <dl class="ls-ports">
+              <dt>{t.partsCount}</dt>
+              <dd>{circuit.parts.length}</dd>
+              <dt>{t.wiresCount}</dt>
+              <dd>{circuit.wires.length}</dd>
+              {activeComponent && (
+                <>
+                  <dt>{t.inputsLabel}</dt>
+                  <dd>
+                    {pinsIn(circuit)
+                      .map((pin, i) => pinText(pin, i))
+                      .join(", ") || "—"}
+                  </dd>
+                  <dt>{t.outputsLabel}</dt>
+                  <dd>
+                    {pinsOut(circuit)
+                      .map((pin, i) => pinText(pin, i))
+                      .join(", ") || "—"}
+                  </dd>
+                </>
+              )}
+            </dl>
+            <p class="ls-muted">{t.nothingSelected}</p>
+          </>
+        )}
         {selected.wire && (
           <>
             <strong>{t.wireSelected}</strong>
