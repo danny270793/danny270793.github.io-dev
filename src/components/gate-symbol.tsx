@@ -123,34 +123,46 @@ export function PieceSymbol({
     );
   }
 
-  // A transistor: current comes in on top, the control from below, and the output leaves on the right.
+  // A transistor with its own power (VDD, on top) and ground (GND, below). The control comes in from the
+  // left and the output leaves on the right. The inverting one has a bubble on its output.
   const inverse = kind === "transistorInv";
+  const top = y + 22; // VDD port
+  const bottom = y + h - 14; // where the ground sign sits
   return (
     <g class={cls}>
       <path
         class="gs-lead"
         d={
-          `M${x} ${y + 22} H${cx - 30} V${cy} H${cx - 16}` +
-          ` M${cx + 16} ${cy} H${x + NODE_WIDTH}` +
-          ` M${x} ${y + 50} H${cx} V${cy + (inverse ? 22 : 16)}`
+          `M${x} ${top} H${cx} V${cy - 16}` + // VDD down into the switch
+          ` M${cx} ${cy + 16} V${bottom - 4}` + // switch down to ground
+          ` M${x} ${y + 50} H${cx - 26} V${cy} H${cx - 16}` + // control
+          ` M${cx + 16} ${cy} H${x + NODE_WIDTH - (inverse ? 4 : 0)}`
         }
       />
       <circle class="gs-body" cx={cx} cy={cy} r={16} />
-      {/* the switch inside: shut when there is current at the output, lifted when there is not */}
+      {/* the blade: straight when the switch is shut (current goes through), bent when it is open */}
       <path
         class="gs-line"
         d={
           on
-            ? `M${cx - 10} ${cy} H${cx + 10}`
-            : `M${cx - 10} ${cy} L${cx + 8} ${cy - 9}`
+            ? `M${cx} ${cy - 10} V${cy + 10}`
+            : `M${cx - 6} ${cy - 10} L${cx + 6} ${cy + 10}`
         }
       />
-      {inverse && <circle class="gs-bubble" cx={cx} cy={cy + 19} r={3} />}
-      <text class="gs-tag" x={x + 6} y={y + 16}>
-        in
+      {inverse && <circle class="gs-bubble" cx={cx + 20} cy={cy} r={3} />}
+      {/* ground sign */}
+      <path
+        class="gs-line"
+        d={`M${cx - 8} ${bottom} H${cx + 8} M${cx - 5} ${bottom + 4} H${cx + 5} M${cx - 2} ${bottom + 8} H${cx + 2}`}
+      />
+      <text class="gs-tag" x={x + 4} y={top - 4}>
+        VDD
       </text>
-      <text class="gs-tag" x={x + 6} y={y + 44}>
+      <text class="gs-tag" x={x + 4} y={y + 46}>
         ctrl
+      </text>
+      <text class="gs-tag" x={cx + 12} y={bottom + 4}>
+        GND
       </text>
     </g>
   );
