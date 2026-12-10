@@ -167,22 +167,9 @@ function GateInfo({ gate, onOpen }: { gate: GateName; onOpen: () => void }) {
 /** Names of the four bits, highest first: A3 is worth 8, A0 is worth 1. */
 const BIT_NAMES = ["A3", "A2", "A1", "A0"];
 
-/** What the Parts list offers: the input and the output first, then everything else. The old
- * switch and light are no longer offered; saves that have them still open. */
-const PARTS_LIST: PartKind[] = [
-  "pinIn",
-  "pinOut",
-  ...PART_KINDS.filter(
-    (kind) =>
-      kind !== "pinIn" &&
-      kind !== "pinOut" &&
-      kind !== "input" &&
-      kind !== "output" &&
-      // The first loose pieces: old circuits keep them, the palette no longer offers them.
-      kind !== "transistor" &&
-      kind !== "transistorInv",
-  ),
-];
+/** What the Parts list offers: the input, the output, the power supply and the transistor. Everything
+ * else (gates, number and display) is built by the user from these, and saved as a component. */
+const PARTS_LIST: PartKind[] = ["pinIn", "pinOut", "power", "bjt"];
 
 const EMPTY: Circuit = { parts: [], wires: [] };
 /** Id of the main canvas tab. Component tabs use the component's id. */
