@@ -6,26 +6,34 @@ import {
   clampShift,
   connect,
   copyParts,
-  hasOutput,
   inputPorts,
-  outputPort,
+  libraryOf,
+  outputKey,
+  outputPorts,
   parseCircuit,
+  parseComponents,
   partHeight,
   partsInRect,
   pasteParts,
+  pruneWires,
+  removeComponentInstances,
   removeParts,
   removeWire,
   simulate,
+  usesComponent,
   type Circuit,
   type Clip,
+  type Component,
   type Part,
   type PartKind,
 } from "../libraries/logic-circuit";
 import { useLang } from "./use-lang";
 
 const STORAGE_KEY = "logic-sim-circuit";
+const COMPONENTS_KEY = "logic-sim-components";
 const CANVAS_W = 960;
 const CANVAS_H = 560;
+const EMPTY: Circuit = { parts: [], wires: [] };
 
 /** Several parts can be selected together; a wire is selected on its own. */
 interface Selection {
@@ -36,10 +44,21 @@ interface Selection {
 const NOTHING: Selection = { parts: [], wire: null };
 const BOUNDS = { width: CANVAS_W, height: CANVAS_H };
 
+/** Kinds that have a name in the translations. */
+type Named = Exclude<PartKind, "custom" | "buffer">;
+
+/** The component being edited, and the canvas that was open before, to come back to. */
+interface Editing {
+  id: string;
+  stash: Circuit;
+}
+
 type Drag =
   | {
       type: "palette";
       kind: PartKind;
+      component?: string;
+      label: string;
       clientX: number;
       clientY: number;
       moved: boolean;
@@ -56,7 +75,7 @@ type Drag =
       startY: number;
       additive: boolean;
     }
-  | { type: "wire"; from: string; x: number; y: number }
+  | { type: "wire"; from: string; fromPort: number; x: number; y: number }
   | {
       type: "box";
       x1: number;
@@ -71,36 +90,84 @@ type Drag =
 let counter = 0;
 const newId = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
 
+function parseSaved(raw: string | null): {
+  circuit: Circuit;
+  editing: Editing | null;
+} {
+  if (!raw) return { circuit: EMPTY, editing: null };
+  try {
+    const data = JSON.parse(raw);
+    if (data && typeof data === "object" && "circuit" in data) {
+      const e = data.editing;
+      return {
+        circuit: parseCircuit(data.circuit),
+        editing:
+          e && typeof e.id === "string"
+            ? { id: e.id, stash: parseCircuit(e.stash) }
+            : null,
+      };
+    }
+    return { circuit: parseCircuit(data), editing: null };
+  } catch {
+    return { circuit: EMPTY, editing: null };
+  }
+}
+
 export default function LogicSim() {
   const lang = useLang();
   const t = translations[lang].logicSim;
-  const [circuit, setCircuit] = useState<Circuit>({ parts: [], wires: [] });
+  const [circuit, setCircuit] = useState<Circuit>(EMPTY);
+  const [components, setComponents] = useState<Component[]>([]);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [naming, setNaming] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
   const [running, setRunning] = useState(true);
   const [selected, setSelectedState] = useState<Selection>(NOTHING);
   const [drag, setDrag] = useState<Drag | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const circuitRef = useRef(circuit);
   const dragRef = useRef<Drag | null>(null);
   const selectedRef = useRef<Selection>(NOTHING);
   const clipRef = useRef<Clip | null>(null);
   const pasteCount = useRef(0);
   const loaded = useRef(false);
-  circuitRef.current = circuit;
 
-  // Load once on the client, then keep the circuit saved.
+  const lib = useMemo(() => libraryOf(components), [components]);
+  const circuitRef = useRef(circuit);
+  const libRef = useRef(lib);
+  circuitRef.current = circuit;
+  libRef.current = lib;
+
+  // Load once on the client, then keep the canvas and the components saved.
   useEffect(() => {
-    setCircuit(parseCircuit(localStorage.getItem(STORAGE_KEY)));
+    const saved = parseSaved(localStorage.getItem(STORAGE_KEY));
+    setComponents(parseComponents(localStorage.getItem(COMPONENTS_KEY)));
+    setCircuit(saved.circuit);
+    setEditing(saved.editing);
     loaded.current = true;
   }, []);
   useEffect(() => {
     if (loaded.current)
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(circuit));
-  }, [circuit]);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ circuit, editing }));
+  }, [circuit, editing]);
+  useEffect(() => {
+    if (loaded.current)
+      localStorage.setItem(COMPONENTS_KEY, JSON.stringify(components));
+  }, [components]);
 
-  const sim = useMemo(() => simulate(circuit), [circuit]);
+  const sim = useMemo(() => simulate(circuit, lib), [circuit, lib]);
   const live = running ? sim : null;
 
-  const label = (kind: PartKind): string => t[kind];
+  const kindLabel = (kind: Named): string => t[kind];
+  const componentName = (part: Part): string =>
+    lib.get(part.component ?? "")?.name ?? "?";
+  const labelOf = (part: Part): string => {
+    if (part.kind === "custom") return componentName(part);
+    if (part.kind === "buffer") return "";
+    const base = kindLabel(part.kind);
+    return part.kind === "input" || part.kind === "pinIn"
+      ? `${base} ${part.on ? 1 : 0}`
+      : base;
+  };
 
   /** Client pixels to circuit coordinates. */
   const toCircuit = (clientX: number, clientY: number) => {
@@ -124,13 +191,23 @@ export default function LogicSim() {
     setDrag(d);
   };
 
-  const addPart = (kind: PartKind, x: number, y: number) => {
+  const addPart = (
+    kind: PartKind,
+    x: number,
+    y: number,
+    component?: string,
+  ) => {
+    const shape = { kind, component };
     const part: Part = {
       id: newId(),
       kind,
       x: Math.max(0, Math.min(CANVAS_W - NODE_WIDTH, Math.round(x))),
-      y: Math.max(0, Math.min(CANVAS_H - partHeight(kind), Math.round(y))),
-      ...(kind === "input" ? { on: false } : {}),
+      y: Math.max(
+        0,
+        Math.min(CANVAS_H - partHeight(shape, libRef.current), Math.round(y)),
+      ),
+      ...(kind === "input" || kind === "pinIn" ? { on: false } : {}),
+      ...(component ? { component } : {}),
     };
     setCircuit((c) => ({ ...c, parts: [...c.parts, part] }));
     setSelected({ parts: [part.id], wire: null });
@@ -154,15 +231,12 @@ export default function LogicSim() {
         const moved =
           d.moved || Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 4;
         if (moved) {
-          const origins = Object.entries(d.origins);
+          const dragged = circuitRef.current.parts
+            .filter((part) => d.origins[part.id])
+            .map((part) => ({ ...part, ...d.origins[part.id] }));
           const { dx, dy } = clampShift(
-            origins.map(([id, o]) => ({
-              kind:
-                circuitRef.current.parts.find((q) => q.id === id)?.kind ??
-                "and",
-              x: o.x,
-              y: o.y,
-            })),
+            dragged,
+            libRef.current,
             p.x - d.startCX,
             p.y - d.startCY,
             BOUNDS,
@@ -181,7 +255,7 @@ export default function LogicSim() {
       } else if (d.type === "box") {
         const p = toCircuit(e.clientX, e.clientY);
         const next = { ...d, x2: p.x, y2: p.y, moved: true };
-        const inside = partsInRect(circuitRef.current, next);
+        const inside = partsInRect(circuitRef.current, libRef.current, next);
         setSelected({
           parts: [...new Set([...d.base, ...inside])],
           wire: null,
@@ -207,13 +281,17 @@ export default function LogicSim() {
           e.clientX <= rect.right &&
           e.clientY >= rect.top &&
           e.clientY <= rect.bottom;
+        const height = partHeight(
+          { kind: d.kind, component: d.component },
+          libRef.current,
+        );
         if (d.moved && inside) {
           const p = toCircuit(e.clientX, e.clientY);
-          addPart(d.kind, p.x - NODE_WIDTH / 2, p.y - partHeight(d.kind) / 2);
+          addPart(d.kind, p.x - NODE_WIDTH / 2, p.y - height / 2, d.component);
         } else if (!d.moved) {
           // A tap adds the part in a free spot, for touch screens and keyboards.
           const n = circuitRef.current.parts.length;
-          addPart(d.kind, 40 + (n % 6) * 24, 40 + (n % 6) * 24);
+          addPart(d.kind, 40 + (n % 6) * 24, 40 + (n % 6) * 24, d.component);
         }
       } else if (d.type === "move") {
         if (!d.moved && !d.additive) {
@@ -222,7 +300,7 @@ export default function LogicSim() {
             setSelected({ parts: [d.id], wire: null });
           }
           const part = circuitRef.current.parts.find((p) => p.id === d.id);
-          if (part?.kind === "input") {
+          if (part?.kind === "input" || part?.kind === "pinIn") {
             setCircuit((c) => ({
               ...c,
               parts: c.parts.map((p) =>
@@ -238,7 +316,17 @@ export default function LogicSim() {
         const spec = target?.getAttribute("data-in");
         if (spec) {
           const [to, port] = spec.split(":");
-          setCircuit((c) => connect(c, d.from, to, Number(port), newId()));
+          setCircuit((c) =>
+            connect(
+              c,
+              libRef.current,
+              d.from,
+              d.fromPort,
+              to,
+              Number(port),
+              newId(),
+            ),
+          );
         }
       }
     };
@@ -247,16 +335,20 @@ export default function LogicSim() {
     window.addEventListener("pointercancel", up);
   };
 
-  const onPalettePointerDown = (kind: PartKind) => (e: PointerEvent) => {
-    e.preventDefault();
-    track({
-      type: "palette",
-      kind,
-      clientX: e.clientX,
-      clientY: e.clientY,
-      moved: false,
-    });
-  };
+  const onPalettePointerDown =
+    (kind: PartKind, label: string, component?: string) =>
+    (e: PointerEvent) => {
+      e.preventDefault();
+      track({
+        type: "palette",
+        kind,
+        component,
+        label,
+        clientX: e.clientX,
+        clientY: e.clientY,
+        moved: false,
+      });
+    };
 
   const onPartPointerDown = (part: Part) => (e: PointerEvent) => {
     e.preventDefault();
@@ -309,12 +401,20 @@ export default function LogicSim() {
     });
   };
 
-  const onOutputPointerDown = (part: Part) => (e: PointerEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const port = outputPort(part);
-    if (port) track({ type: "wire", from: part.id, x: port.x, y: port.y });
-  };
+  const onOutputPointerDown =
+    (part: Part, port: number) => (e: PointerEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const spot = outputPorts(part, libRef.current)[port];
+      if (spot)
+        track({
+          type: "wire",
+          from: part.id,
+          fromPort: port,
+          x: spot.x,
+          y: spot.y,
+        });
+    };
 
   const hasSelection = selected.parts.length > 0 || selected.wire !== null;
 
@@ -344,6 +444,7 @@ export default function LogicSim() {
     const step = 30 * pasteCount.current;
     const result = pasteParts(
       circuitRef.current,
+      libRef.current,
       clip,
       step,
       step,
@@ -392,10 +493,77 @@ export default function LogicSim() {
 
   const clear = () => {
     if (circuit.parts.length === 0 || confirm(t.confirmClear)) {
-      setCircuit({ parts: [], wires: [] });
+      setCircuit(EMPTY);
       setSelected(NOTHING);
     }
   };
+
+  // ── Components ──
+
+  /** Saves the canvas under a name. It shows up in the palette as one box. */
+  const saveAsComponent = () => {
+    const name = (naming ?? "").trim().slice(0, 40);
+    if (!name) {
+      setMessage(t.nameRequired);
+      return;
+    }
+    setComponents((list) => [...list, { id: newId(), name, circuit }]);
+    setNaming(null);
+    setMessage("");
+  };
+
+  /** Opens a component on the canvas. The canvas that was open waits until the edit ends. */
+  const startEdit = (component: Component) => {
+    if (editing) return;
+    setEditing({ id: component.id, stash: circuit });
+    setCircuit(component.circuit);
+    setSelected(NOTHING);
+    setNaming(null);
+    setMessage("");
+  };
+
+  const finishEdit = (save: boolean) => {
+    if (!editing) return;
+    if (save) {
+      if (usesComponent(circuit, lib, editing.id)) {
+        setMessage(t.cycle);
+        return;
+      }
+      // Boxes of this component may now have other ports: drop the wires that no longer fit.
+      const next = components.map((c) =>
+        c.id === editing.id ? { ...c, circuit } : c,
+      );
+      const nextLib = libraryOf(next);
+      setComponents(
+        next.map((c) => ({ ...c, circuit: pruneWires(c.circuit, nextLib) })),
+      );
+      setCircuit(pruneWires(editing.stash, nextLib));
+    } else {
+      setCircuit(editing.stash);
+    }
+    setEditing(null);
+    setSelected(NOTHING);
+    setMessage("");
+  };
+
+  const deleteComponent = (component: Component) => {
+    if (!confirm(t.confirmDeleteComponent)) return;
+    setComponents((list) =>
+      list
+        .filter((c) => c.id !== component.id)
+        .map((c) => ({
+          ...c,
+          circuit: removeComponentInstances(c.circuit, component.id),
+        })),
+    );
+    setCircuit((c) => removeComponentInstances(c, component.id));
+    setSelected(NOTHING);
+  };
+
+  const editedName = editing
+    ? (components.find((c) => c.id === editing.id)?.name ?? "")
+    : "";
+  const listed = components.filter((c) => c.id !== editing?.id);
 
   const wirePath = (x1: number, y1: number, x2: number, y2: number) => {
     const dx = Math.max(40, Math.abs(x2 - x1) / 2);
@@ -426,8 +594,74 @@ export default function LogicSim() {
         <button type="button" class="ls-btn" onClick={clear}>
           {t.clear}
         </button>
+        {!editing && naming === null && (
+          <button
+            type="button"
+            class="ls-btn"
+            onClick={() => {
+              setNaming("");
+              setMessage("");
+            }}
+          >
+            {t.saveAsComponent}
+          </button>
+        )}
         {running && !sim.stable && <span class="ls-warn">{t.unstable}</span>}
       </div>
+
+      {!editing && naming !== null && (
+        <form
+          class="ls-bar ls-name"
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveAsComponent();
+          }}
+        >
+          <input
+            class="ls-input"
+            type="text"
+            maxLength={40}
+            placeholder={t.nameLabel}
+            aria-label={t.nameLabel}
+            value={naming}
+            autoFocus
+            onInput={(e) => setNaming((e.target as HTMLInputElement).value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setNaming(null);
+            }}
+          />
+          <button type="submit" class="ls-run">
+            {t.save}
+          </button>
+          <button type="button" class="ls-btn" onClick={() => setNaming(null)}>
+            {t.cancel}
+          </button>
+        </form>
+      )}
+
+      {editing && (
+        <div class="ls-bar ls-editing" role="status">
+          <span class="ls-editing-title">
+            {t.editing} <strong>{editedName}</strong>
+          </span>
+          <button type="button" class="ls-run" onClick={() => finishEdit(true)}>
+            {t.saveChanges}
+          </button>
+          <button
+            type="button"
+            class="ls-btn"
+            onClick={() => finishEdit(false)}
+          >
+            {t.cancel}
+          </button>
+        </div>
+      )}
+
+      {message && (
+        <p class="ls-warn" role="alert">
+          {message}
+        </p>
+      )}
 
       <div class="ls-body">
         <div class="ls-palette" role="group" aria-label={t.palette}>
@@ -437,10 +671,52 @@ export default function LogicSim() {
               type="button"
               class="ls-chip"
               key={kind}
-              onPointerDown={onPalettePointerDown(kind)}
+              onPointerDown={onPalettePointerDown(
+                kind,
+                kindLabel(kind as Named),
+              )}
             >
-              {label(kind)}
+              {kindLabel(kind as Named)}
             </button>
+          ))}
+          {listed.length > 0 && (
+            <span class="ls-palette-title">{t.componentsTitle}</span>
+          )}
+          {listed.map((component) => (
+            <div class="ls-component" key={component.id}>
+              <button
+                type="button"
+                class="ls-chip ls-chip-custom"
+                title={component.name}
+                onPointerDown={onPalettePointerDown(
+                  "custom",
+                  component.name,
+                  component.id,
+                )}
+              >
+                {component.name}
+              </button>
+              <button
+                type="button"
+                class="ls-mini"
+                disabled={!!editing}
+                aria-label={`${t.edit} ${component.name}`}
+                title={t.edit}
+                onClick={() => startEdit(component)}
+              >
+                ✎
+              </button>
+              <button
+                type="button"
+                class="ls-mini"
+                disabled={!!editing}
+                aria-label={`${t.deleteComponent} ${component.name}`}
+                title={t.deleteComponent}
+                onClick={() => deleteComponent(component)}
+              >
+                ×
+              </button>
+            </div>
           ))}
         </div>
 
@@ -453,10 +729,11 @@ export default function LogicSim() {
           {circuit.wires.map((w) => {
             const from = partById(w.from);
             const to = partById(w.to);
-            const a = from && outputPort(from);
-            const b = to && inputPorts(to)[w.toPort];
-            if (!a || !b) return null;
-            const on = live?.values.get(w.from) === true;
+            const a = from && outputPorts(from, lib)[w.fromPort ?? 0];
+            const b = to && inputPorts(to, lib)[w.toPort];
+            if (!from || !a || !b) return null;
+            const key = outputKey(from, w.fromPort ?? 0, lib);
+            const on = key !== null && live?.values.get(key) === true;
             const isSelected = selected.wire === w.id;
             const d = wirePath(a.x, a.y, b.x, b.y);
             return (
@@ -480,7 +757,7 @@ export default function LogicSim() {
           {drag?.type === "wire" &&
             (() => {
               const from = partById(drag.from);
-              const a = from && outputPort(from);
+              const a = from && outputPorts(from, lib)[drag.fromPort];
               return a ? (
                 <path
                   d={wirePath(a.x, a.y, drag.x, drag.y)}
@@ -490,14 +767,13 @@ export default function LogicSim() {
             })()}
 
           {circuit.parts.map((part) => {
-            const h = partHeight(part.kind);
+            const h = partHeight(part, lib);
             const value = live?.values.get(part.id) === true;
             const isSelected = selected.parts.includes(part.id);
-            const out = outputPort(part);
             const showsValue =
-              part.kind === "input"
+              part.kind === "input" || part.kind === "pinIn"
                 ? part.on === true
-                : part.kind === "output"
+                : part.kind === "output" || part.kind === "pinOut"
                   ? value
                   : false;
             return (
@@ -516,12 +792,10 @@ export default function LogicSim() {
                     y={part.y + h / 2}
                     class="ls-label"
                   >
-                    {part.kind === "input"
-                      ? `${label("input")} ${part.on ? 1 : 0}`
-                      : label(part.kind)}
+                    {labelOf(part).slice(0, 14)}
                   </text>
                 </g>
-                {inputPorts(part).map((p, i) => (
+                {inputPorts(part, lib).map((p, i) => (
                   <circle
                     key={i}
                     cx={p.x}
@@ -531,14 +805,42 @@ export default function LogicSim() {
                     data-in={`${part.id}:${i}`}
                   />
                 ))}
-                {out && hasOutput(part.kind) && (
-                  <circle
-                    cx={out.x}
-                    cy={out.y}
-                    r={7}
-                    class={`ls-port ls-out${live?.values.get(part.id) === true ? " ls-on" : ""}`}
-                    onPointerDown={onOutputPointerDown(part)}
-                  />
+                {outputPorts(part, lib).map((p, i) => {
+                  const key = outputKey(part, i, lib);
+                  const on = key !== null && live?.values.get(key) === true;
+                  return (
+                    <circle
+                      key={i}
+                      cx={p.x}
+                      cy={p.y}
+                      r={7}
+                      class={`ls-port ls-out${on ? " ls-on" : ""}`}
+                      onPointerDown={onOutputPointerDown(part, i)}
+                    />
+                  );
+                })}
+                {part.kind === "custom" && (
+                  <g
+                    class="ls-edit"
+                    role="button"
+                    aria-label={`${t.edit} ${componentName(part)}`}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const def = lib.get(part.component ?? "");
+                      if (def) startEdit(def);
+                    }}
+                  >
+                    <title>{t.edit}</title>
+                    <circle
+                      cx={part.x + NODE_WIDTH - 16}
+                      cy={part.y + 14}
+                      r={9}
+                    />
+                    <text x={part.x + NODE_WIDTH - 16} y={part.y + 14}>
+                      ✎
+                    </text>
+                  </g>
                 )}
               </g>
             );
@@ -563,7 +865,7 @@ export default function LogicSim() {
           class="ls-ghost"
           style={{ left: `${drag.clientX}px`, top: `${drag.clientY}px` }}
         >
-          {label(drag.kind)}
+          {drag.label}
         </div>
       )}
     </div>

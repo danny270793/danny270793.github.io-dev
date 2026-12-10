@@ -111,6 +111,20 @@ export interface Translations {
     xor: string;
     nand: string;
     nor: string;
+    pinIn: string;
+    pinOut: string;
+    saveAsComponent: string;
+    nameLabel: string;
+    save: string;
+    cancel: string;
+    edit: string;
+    editing: string;
+    saveChanges: string;
+    deleteComponent: string;
+    confirmDeleteComponent: string;
+    componentsTitle: string;
+    nameRequired: string;
+    cycle: string;
   };
   base64: {
     label: string;
@@ -304,7 +318,7 @@ export const translations: Record<Language, Translations> = {
       clear: "Clear",
       confirmClear: "Remove everything from the canvas?",
       palette: "Parts",
-      hint: "Drag parts from the list onto the canvas (or tap one to add it). Drag from a filled dot on the right of a part to an empty dot on the left of another to wire them. Click a switch to flip it. Drag on empty space (or hold Shift) to select several parts, move them together, and use Ctrl+C, Ctrl+X and Ctrl+V (⌘ on Mac) to copy, cut and paste. Delete removes the selection.",
+      hint: "Drag parts from the list onto the canvas (or tap one to add it). Drag from a filled dot on the right of a part to an empty dot on the left of another to wire them. Click a switch to flip it. Drag on empty space (or hold Shift) to select several parts, move them together, and use Ctrl+C, Ctrl+X and Ctrl+V (⌘ on Mac) to copy, cut and paste. Delete removes the selection. To build your own part, add input and output boxes, wire the circuit between them and press 'Save canvas as component': it joins the list as one box, with a pencil to edit it.",
       unstable: "This circuit never settles: it keeps changing.",
       input: "Switch",
       output: "Light",
@@ -314,6 +328,20 @@ export const translations: Record<Language, Translations> = {
       xor: "XOR",
       nand: "NAND",
       nor: "NOR",
+      pinIn: "Input box",
+      pinOut: "Output box",
+      saveAsComponent: "Save canvas as component",
+      nameLabel: "Component name",
+      save: "Save",
+      cancel: "Cancel",
+      edit: "Edit",
+      editing: "Editing component:",
+      saveChanges: "Save changes",
+      deleteComponent: "Delete",
+      confirmDeleteComponent: "Delete this component? Every copy of it is removed too.",
+      componentsTitle: "Components",
+      nameRequired: "Give the component a name.",
+      cycle: "A component cannot contain itself.",
     },
     base64: {
       label: "Tool",
@@ -508,7 +536,7 @@ export const translations: Record<Language, Translations> = {
       clear: "Limpiar",
       confirmClear: "¿Quitar todo del lienzo?",
       palette: "Piezas",
-      hint: "Arrastra piezas de la lista al lienzo (o toca una para agregarla). Arrastra desde el punto lleno a la derecha de una pieza hasta el punto vacío a la izquierda de otra para conectarlas. Haz clic en un interruptor para cambiarlo. Arrastra sobre un espacio vacío (o mantén Shift) para seleccionar varias piezas, muévelas juntas y usa Ctrl+C, Ctrl+X y Ctrl+V (⌘ en Mac) para copiar, cortar y pegar. Suprimir borra la selección.",
+      hint: "Arrastra piezas de la lista al lienzo (o toca una para agregarla). Arrastra desde el punto lleno a la derecha de una pieza hasta el punto vacío a la izquierda de otra para conectarlas. Haz clic en un interruptor para cambiarlo. Arrastra sobre un espacio vacío (o mantén Shift) para seleccionar varias piezas, muévelas juntas y usa Ctrl+C, Ctrl+X y Ctrl+V (⌘ en Mac) para copiar, cortar y pegar. Suprimir borra la selección. Para crear tu propia pieza, agrega cajas de entrada y de salida, conecta el circuito entre ellas y pulsa 'Guardar lienzo como componente': aparece en la lista como una sola caja, con un lápiz para editarla.",
       unstable: "Este circuito nunca se estabiliza: sigue cambiando.",
       input: "Interruptor",
       output: "Luz",
@@ -518,6 +546,20 @@ export const translations: Record<Language, Translations> = {
       xor: "XOR",
       nand: "NAND",
       nor: "NOR",
+      pinIn: "Caja de entrada",
+      pinOut: "Caja de salida",
+      saveAsComponent: "Guardar lienzo como componente",
+      nameLabel: "Nombre del componente",
+      save: "Guardar",
+      cancel: "Cancelar",
+      edit: "Editar",
+      editing: "Editando componente:",
+      saveChanges: "Guardar cambios",
+      deleteComponent: "Borrar",
+      confirmDeleteComponent: "¿Borrar este componente? También se quitan todas sus copias.",
+      componentsTitle: "Componentes",
+      nameRequired: "Ponle un nombre al componente.",
+      cycle: "Un componente no puede contenerse a sí mismo.",
     },
     base64: {
       label: "Herramienta",
