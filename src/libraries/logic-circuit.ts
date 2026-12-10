@@ -78,7 +78,11 @@ export function libraryOf(components: Component[]): Library {
 }
 
 export const NODE_WIDTH = 120;
+/** Space above the ports of a placed component, where its name goes. */
+export const PART_HEADER = 20;
 const ROW = 28;
+/** Rough width of one character of the port names, at the font size the simulator uses. */
+const CHAR = 7;
 const MAX_DEPTH = 24;
 
 type Located = { x: number; y: number };
@@ -135,8 +139,33 @@ export function hasOutput(part: Typed, lib: Library): boolean {
   return outputCount(part, lib) > 0;
 }
 
+function headerOf(part: Typed): number {
+  return part.kind === "custom" ? PART_HEADER : 0;
+}
+
+/** Name of pin `index` as the simulator shows it: its own name, or its number. */
+export function pinText(pin: Part | undefined, index: number): string {
+  return pin?.name?.trim() || `#${index + 1}`;
+}
+
 export function partHeight(part: Typed, lib: Library): number {
-  return Math.max(inputCount(part, lib), outputCount(part, lib), 1) * ROW + 16;
+  return (
+    Math.max(inputCount(part, lib), outputCount(part, lib), 1) * ROW +
+    16 +
+    headerOf(part)
+  );
+}
+
+/** Width of a part. A placed component is as wide as its longest input and output names need. */
+export function partWidth(part: Typed, lib: Library): number {
+  if (part.kind !== "custom") return NODE_WIDTH;
+  const def = part.component ? lib.get(part.component) : undefined;
+  if (!def) return NODE_WIDTH;
+  const longest = (pins: Part[]) =>
+    Math.max(0, ...pins.map((p, i) => pinText(p, i).length));
+  const left = longest(pinsIn(def.circuit));
+  const right = longest(pinsOut(def.circuit));
+  return Math.max(NODE_WIDTH, Math.ceil(left * CHAR + right * CHAR + 48));
 }
 
 /** Port centres, in circuit coordinates. Inputs stack from the top; a lone output sits in the middle. */
@@ -144,9 +173,10 @@ export function inputPorts(
   part: Part,
   lib: Library,
 ): { x: number; y: number }[] {
+  const top = part.y + headerOf(part) + 22;
   return Array.from({ length: inputCount(part, lib) }, (_, i) => ({
     x: part.x,
-    y: part.y + 22 + i * ROW,
+    y: top + i * ROW,
   }));
 }
 
@@ -155,9 +185,10 @@ export function outputPorts(
   lib: Library,
 ): { x: number; y: number }[] {
   const n = outputCount(part, lib);
-  const x = part.x + NODE_WIDTH;
+  const x = part.x + partWidth(part, lib);
   if (n === 1) return [{ x, y: part.y + partHeight(part, lib) / 2 }];
-  return Array.from({ length: n }, (_, i) => ({ x, y: part.y + 22 + i * ROW }));
+  const top = part.y + headerOf(part) + 22;
+  return Array.from({ length: n }, (_, i) => ({ x, y: top + i * ROW }));
 }
 
 export function applyGate(kind: PartKind, ins: boolean[]): boolean {
@@ -442,7 +473,7 @@ export function clampShift(
   if (parts.length === 0) return { dx, dy };
   const minX = Math.min(...parts.map((p) => p.x));
   const minY = Math.min(...parts.map((p) => p.y));
-  const maxX = Math.max(...parts.map((p) => p.x + NODE_WIDTH));
+  const maxX = Math.max(...parts.map((p) => p.x + partWidth(p, lib)));
   const maxY = Math.max(...parts.map((p) => p.y + partHeight(p, lib)));
   return {
     dx: clamp(dx, -minX, bounds.width - maxX),
@@ -505,7 +536,7 @@ export function partsInRect(
     .filter(
       (p) =>
         p.x < right &&
-        p.x + NODE_WIDTH > left &&
+        p.x + partWidth(p, lib) > left &&
         p.y < bottom &&
         p.y + partHeight(p, lib) > top,
     )
@@ -543,16 +574,26 @@ export function autoLayout(
     columns.set(d, [...(columns.get(d) ?? []), p]);
   }
   const count = Math.max(...columns.keys()) + 1;
+  const widths = Array.from({ length: count }, (_, d) =>
+    Math.max(
+      NODE_WIDTH,
+      ...(columns.get(d) ?? []).map((p) => partWidth(p, lib)),
+    ),
+  );
   const gapX =
     count > 1
       ? Math.max(
           24,
           Math.min(
             90,
-            (bounds.width - margin * 2 - NODE_WIDTH * count) / (count - 1),
+            (bounds.width - margin * 2 - widths.reduce((a, b) => a + b, 0)) /
+              (count - 1),
           ),
         )
       : 0;
+  const lefts = widths.map((_, d) =>
+    widths.slice(0, d).reduce((a, b) => a + b + gapX, margin),
+  );
 
   const placed = new Map<string, { x: number; y: number }>();
   for (let d = 0; d < count; d++) {
@@ -582,10 +623,7 @@ export function autoLayout(
         : 0;
     const total = sum + gapY * (ordered.length - 1);
     let y = Math.max(margin, (bounds.height - total) / 2);
-    const x = Math.min(
-      bounds.width - NODE_WIDTH,
-      margin + d * (NODE_WIDTH + gapX),
-    );
+    const x = Math.min(bounds.width - widths[d], lefts[d]);
     ordered.forEach(({ p }, i) => {
       placed.set(p.id, {
         x: Math.round(x),
