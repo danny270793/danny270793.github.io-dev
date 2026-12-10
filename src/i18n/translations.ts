@@ -127,6 +127,8 @@ export interface Translations {
     cycle: string;
     autoAlign: string;
     boxName: string;
+    back: string;
+    help: string;
   };
   base64: {
     label: string;
@@ -346,6 +348,8 @@ export const translations: Record<Language, Translations> = {
       cycle: "A component cannot contain itself.",
       autoAlign: "Auto-align",
       boxName: "Name of the selected box",
+      back: "Tools",
+      help: "Help",
     },
     base64: {
       label: "Tool",
@@ -566,6 +570,8 @@ export const translations: Record<Language, Translations> = {
       cycle: "Un componente no puede contenerse a sí mismo.",
       autoAlign: "Alinear automáticamente",
       boxName: "Nombre de la caja seleccionada",
+      back: "Herramientas",
+      help: "Ayuda",
     },
     base64: {
       label: "Herramienta",
