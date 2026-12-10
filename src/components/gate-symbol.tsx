@@ -72,3 +72,86 @@ export function GateSymbol({
     </g>
   );
 }
+
+/** The simple pieces gates are made of, drawn like the switches of a school diagram. */
+export type PieceKind = "power" | "transistor" | "transistorInv" | "join";
+
+/** A power source, a transistor (a switch worked by its control), the same switch turned around, and a
+ * join of two wires. `on` says there is current at the output. The node is `NODE_WIDTH` wide and `h` high. */
+export function PieceSymbol({
+  kind,
+  x,
+  y,
+  h,
+  selected,
+  on,
+}: {
+  kind: PieceKind;
+  x: number;
+  y: number;
+  h: number;
+  selected: boolean;
+  on: boolean;
+}) {
+  const cy = y + h / 2;
+  const cx = x + NODE_WIDTH / 2;
+  const cls = `gs${selected ? " gs-selected" : ""}${on ? " gs-on" : ""}`;
+
+  if (kind === "power") {
+    return (
+      <g class={cls}>
+        <path class="gs-lead" d={`M${cx + 14} ${cy} H${x + NODE_WIDTH}`} />
+        <circle class="gs-body gs-power" cx={cx} cy={cy} r={14} />
+        <path
+          class="gs-line"
+          d={`M${cx - 6} ${cy} H${cx + 6} M${cx} ${cy - 6} V${cy + 6}`}
+        />
+      </g>
+    );
+  }
+
+  if (kind === "join") {
+    const jx = x + 50;
+    return (
+      <g class={cls}>
+        <path
+          class="gs-lead"
+          d={`M${x} ${y + 22} H${jx} V${cy} M${x} ${y + 50} H${jx} V${cy} M${jx} ${cy} H${x + NODE_WIDTH}`}
+        />
+        <circle class="gs-dot" cx={jx} cy={cy} r={4} />
+      </g>
+    );
+  }
+
+  // A transistor: current comes in on top, the control from below, and the output leaves on the right.
+  const inverse = kind === "transistorInv";
+  return (
+    <g class={cls}>
+      <path
+        class="gs-lead"
+        d={
+          `M${x} ${y + 22} H${cx - 30} V${cy} H${cx - 16}` +
+          ` M${cx + 16} ${cy} H${x + NODE_WIDTH}` +
+          ` M${x} ${y + 50} H${cx} V${cy + (inverse ? 22 : 16)}`
+        }
+      />
+      <circle class="gs-body" cx={cx} cy={cy} r={16} />
+      {/* the switch inside: shut when there is current at the output, lifted when there is not */}
+      <path
+        class="gs-line"
+        d={
+          on
+            ? `M${cx - 10} ${cy} H${cx + 10}`
+            : `M${cx - 10} ${cy} L${cx + 8} ${cy - 9}`
+        }
+      />
+      {inverse && <circle class="gs-bubble" cx={cx} cy={cy + 19} r={3} />}
+      <text class="gs-tag" x={x + 6} y={y + 16}>
+        in
+      </text>
+      <text class="gs-tag" x={x + 6} y={y + 44}>
+        ctrl
+      </text>
+    </g>
+  );
+}
