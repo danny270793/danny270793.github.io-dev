@@ -289,3 +289,7 @@
   fill: currentColor;
   pointer-events: none;
 }
+
+.ls-rename {
+  min-width: 11rem;
+}
