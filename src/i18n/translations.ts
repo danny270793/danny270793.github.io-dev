@@ -422,7 +422,7 @@ export const translations: Record<Language, Translations> = {
       openInside: "Open inside",
       builtinNote:
         "This is how the gate is built. Flip the switches to see the current go through. It cannot be changed here: use Save as new component to make a copy of your own.",
-      power: "Power",
+      power: "Power supply",
       bjt: "Transistor",
       invertedOut: "inverted",
       plainOut: "not inverted",
@@ -692,7 +692,7 @@ export const translations: Record<Language, Translations> = {
       openInside: "Abrir por dentro",
       builtinNote:
         "Así está hecha la compuerta. Cambia los interruptores para ver pasar la corriente. Aquí no se puede modificar: usa Guardar como componente nuevo para hacerte una copia propia.",
-      power: "Fuente de corriente",
+      power: "Fuente de alimentación",
       bjt: "Transistor",
       invertedOut: "invertida",
       plainOut: "sin invertir",
