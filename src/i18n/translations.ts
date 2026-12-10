@@ -97,7 +97,7 @@ export interface Translations {
     sub: string;
     start: string;
     stop: string;
-    deleteSelected: string;
+    delete: string;
     clear: string;
     confirmClear: string;
     palette: string;
@@ -329,7 +329,7 @@ export const translations: Record<Language, Translations> = {
       sub: "Drag logic gates onto the canvas, wire them, see the result live.",
       start: "Resume",
       stop: "Pause",
-      deleteSelected: "Delete selected",
+      delete: "Delete",
       clear: "Clear",
       confirmClear: "Remove everything from the canvas?",
       palette: "Parts",
@@ -562,7 +562,7 @@ export const translations: Record<Language, Translations> = {
       sub: "Arrastra compuertas lógicas al lienzo, conéctalas, mira el resultado en vivo.",
       start: "Reanudar",
       stop: "Pausar",
-      deleteSelected: "Borrar selección",
+      delete: "Borrar",
       clear: "Limpiar",
       confirmClear: "¿Quitar todo del lienzo?",
       palette: "Piezas",
