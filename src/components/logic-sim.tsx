@@ -210,6 +210,8 @@ type Drag =
       additive: boolean;
     }
   | { type: "wire"; from: string; fromPort: number; x: number; y: number }
+  /** Moving the view: where the press began and where the canvas was scrolled to. */
+  | { type: "pan"; startX: number; startY: number; left: number; top: number }
   | {
       type: "box";
       x1: number;
@@ -352,6 +354,12 @@ export default function LogicSim() {
   const readOnlyRef = useRef(false);
   readOnlyRef.current = readOnly;
   const lastTap = useRef({ id: "", at: 0 });
+  /** The hand tool, for moving around by dragging. Holding Space does the same while it is held. */
+  const [panTool, setPanTool] = useState(false);
+  const [spaceDown, setSpaceDown] = useState(false);
+  const panning = panTool || spaceDown;
+  const panningRef = useRef(false);
+  panningRef.current = panning;
   const activeRef = useRef(active);
   activeRef.current = active;
 
@@ -579,6 +587,12 @@ export default function LogicSim() {
           wire: null,
         });
         setDragState(next);
+      } else if (d.type === "pan") {
+        const el = stageRef.current;
+        if (el) {
+          el.scrollLeft = d.left - (e.clientX - d.startX);
+          el.scrollTop = d.top - (e.clientY - d.startY);
+        }
       } else {
         const p = toCircuit(e.clientX, e.clientY);
         setDragState({ ...d, x: p.x, y: p.y });
@@ -679,9 +693,26 @@ export default function LogicSim() {
     return true;
   };
 
+  /** Starts moving the view: dragging scrolls the canvas. */
+  const startPan = (e: PointerEvent) => {
+    const el = stageRef.current;
+    if (!el) return;
+    track({
+      type: "pan",
+      startX: e.clientX,
+      startY: e.clientY,
+      left: el.scrollLeft,
+      top: el.scrollTop,
+    });
+  };
+
   const onPartPointerDown = (part: Part) => (e: PointerEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (panningRef.current || e.button === 1) {
+      startPan(e);
+      return;
+    }
     // Two presses on the same part in quick succession go inside it.
     const now = performance.now();
     const before = lastTap.current;
@@ -729,6 +760,10 @@ export default function LogicSim() {
   /** Pressing on empty canvas starts a selection box (and clears, unless Shift/Ctrl/⌘ is held). */
   const onCanvasPointerDown = (e: PointerEvent) => {
     e.preventDefault();
+    if (panningRef.current || e.button === 1) {
+      startPan(e);
+      return;
+    }
     const additive = e.shiftKey || e.metaKey || e.ctrlKey;
     const base = additive ? selectedRef.current.parts : [];
     setSelected({ parts: base, wire: null });
@@ -748,6 +783,10 @@ export default function LogicSim() {
     (part: Part, port: number) => (e: PointerEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      if (panningRef.current || e.button === 1) {
+        startPan(e);
+        return;
+      }
       if (readOnlyRef.current) return;
       const spot = outputPorts(part, libRef.current)[port];
       if (spot)
@@ -883,6 +922,30 @@ export default function LogicSim() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  // Holding Space turns the pointer into the hand until it is let go.
+  useEffect(() => {
+    const typing = (e: KeyboardEvent) =>
+      e.target instanceof HTMLElement &&
+      /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName);
+    const down = (e: KeyboardEvent) => {
+      if (e.key !== " " || typing(e)) return;
+      e.preventDefault();
+      setSpaceDown(true);
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.key === " ") setSpaceDown(false);
+    };
+    const reset = () => setSpaceDown(false);
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", reset);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", reset);
+    };
+  }, []);
 
   const clear = () => {
     if (readOnly) return;
@@ -1545,294 +1608,332 @@ export default function LogicSim() {
         ))}
       </div>
 
-      <div class="ls-stage" ref={stageRef}>
-        <svg
-          ref={svgRef}
-          class="ls-canvas"
-          width={svgW}
-          height={svgH}
-          viewBox={`0 0 ${svgW} ${svgH}`}
-          onPointerDown={onCanvasPointerDown}
+      <div class="ls-stage-wrap">
+        <div class="ls-tools" role="group" aria-label={t.toolsLabel}>
+          <button
+            type="button"
+            class="ls-tool"
+            aria-pressed={!panTool}
+            title={t.toolSelect}
+            onClick={(e) => {
+              setPanTool(false);
+              // Let go of the button, so Space moves the view instead of pressing it again.
+              (e.currentTarget as HTMLElement).blur();
+            }}
+          >
+            ↖ {t.toolSelect}
+          </button>
+          <button
+            type="button"
+            class="ls-tool"
+            aria-pressed={panTool}
+            title={t.toolPanHint}
+            onClick={(e) => {
+              setPanTool(true);
+              (e.currentTarget as HTMLElement).blur();
+            }}
+          >
+            ✋ {t.toolPan}
+          </button>
+        </div>
+        <div
+          class={`ls-stage${panning ? " ls-pan" : ""}${drag?.type === "pan" ? " ls-panning" : ""}`}
+          ref={stageRef}
+          data-lenis-prevent
         >
-          {circuit.wires.map((w) => {
-            const from = partById(w.from);
-            const to = partById(w.to);
-            const a = from && outputPorts(from, lib)[w.fromPort ?? 0];
-            const b = to && inputPorts(to, lib)[w.toPort];
-            if (!from || !a || !b) return null;
-            const key = outputKey(from, w.fromPort ?? 0, lib);
-            const on = key !== null && live?.values.get(key) === true;
-            const isSelected = selected.wire === w.id;
-            const d = wirePath(a.x, a.y, b.x, b.y);
-            return (
-              <g key={w.id}>
-                <path
-                  d={d}
-                  class={`ls-wire${on ? " ls-on" : ""}${isSelected ? " ls-selected" : ""}`}
-                />
-                <path
-                  d={d}
-                  class="ls-wire-hit"
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    setSelected({ parts: [], wire: w.id });
-                  }}
-                />
-              </g>
-            );
-          })}
-
-          {drag?.type === "wire" &&
-            (() => {
-              const from = partById(drag.from);
-              const a = from && outputPorts(from, lib)[drag.fromPort];
-              return a ? (
-                <path
-                  d={wirePath(a.x, a.y, drag.x, drag.y)}
-                  class="ls-wire ls-draft"
-                />
-              ) : null;
-            })()}
-
-          {circuit.parts.map((part) => {
-            const h = partHeight(part, lib);
-            const w = partWidth(part, lib);
-            const def =
-              part.kind === "custom"
-                ? lib.get(part.component ?? "")
-                : undefined;
-            const value = live?.values.get(part.id) === true;
-            const isSelected = selected.parts.includes(part.id);
-            const showsValue =
-              part.kind === "input" || part.kind === "pinIn"
-                ? part.on === true
-                : part.kind === "output" || part.kind === "pinOut"
-                  ? value
-                  : false;
-            return (
-              <g key={part.id}>
-                <g onPointerDown={onPartPointerDown(part)} class="ls-part">
-                  <rect
-                    x={part.x}
-                    y={part.y}
-                    width={w}
-                    height={h}
-                    rx={10}
-                    class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}${GATE_KINDS.includes(part.kind) || PIECE_KINDS.includes(part.kind) || part.kind === "bjt" ? " ls-gate-hit" : ""}`}
+          <svg
+            ref={svgRef}
+            class="ls-canvas"
+            width={svgW}
+            height={svgH}
+            viewBox={`0 0 ${svgW} ${svgH}`}
+            onPointerDown={onCanvasPointerDown}
+          >
+            {circuit.wires.map((w) => {
+              const from = partById(w.from);
+              const to = partById(w.to);
+              const a = from && outputPorts(from, lib)[w.fromPort ?? 0];
+              const b = to && inputPorts(to, lib)[w.toPort];
+              if (!from || !a || !b) return null;
+              const key = outputKey(from, w.fromPort ?? 0, lib);
+              const on = key !== null && live?.values.get(key) === true;
+              const isSelected = selected.wire === w.id;
+              const d = wirePath(a.x, a.y, b.x, b.y);
+              return (
+                <g key={w.id}>
+                  <path
+                    d={d}
+                    class={`ls-wire${on ? " ls-on" : ""}${isSelected ? " ls-selected" : ""}`}
                   />
-                  {part.kind === "display" ? (
-                    <>
-                      {inputPorts(part, lib).map((p, bit) => (
-                        <text
-                          key={`bit${bit}`}
-                          x={p.x + 14}
-                          y={p.y}
-                          class="ls-pin ls-pin-in"
-                        >
-                          {BIT_NAMES[bit]}
-                        </text>
-                      ))}
-                      <text
-                        x={part.x + w / 2 + 12}
-                        y={part.y + h / 2}
-                        class="ls-display-value"
-                      >
-                        {sim.numbers.get(part.id) ?? 0}
-                      </text>
-                    </>
-                  ) : part.kind === "number" ? (
-                    <>
-                      <foreignObject
-                        x={part.x + 8}
-                        y={part.y + 6}
-                        width={w - 16}
-                        height={30}
-                        onPointerDown={(e) => e.stopPropagation()}
-                      >
-                        <div class="ls-num">
-                          <button
-                            type="button"
-                            class="ls-num-btn"
-                            aria-label={t.up}
-                            onClick={() =>
-                              setNumber(part.id, numberValue(part) + 1)
-                            }
-                          >
-                            ▲
-                          </button>
-                          <input
-                            class="ls-num-input"
-                            type="number"
-                            min={0}
-                            max={NUMBER_MAX}
-                            aria-label={t.numberValue}
-                            value={numberValue(part)}
-                            onInput={(e) => {
-                              const field = e.target as HTMLInputElement;
-                              if (field.value.trim() === "") return;
-                              const n = Number(field.value);
-                              if (
-                                Number.isInteger(n) &&
-                                n >= 0 &&
-                                n <= NUMBER_MAX
-                              ) {
-                                setNumber(part.id, n);
-                              } else {
-                                // Out of range: show the last valid number again.
-                                field.value = String(numberValue(part));
-                              }
-                            }}
-                            onChange={(e) =>
-                              setNumber(
-                                part.id,
-                                Number((e.target as HTMLInputElement).value),
-                              )
-                            }
-                          />
-                          <button
-                            type="button"
-                            class="ls-num-btn"
-                            aria-label={t.down}
-                            onClick={() =>
-                              setNumber(part.id, numberValue(part) - 1)
-                            }
-                          >
-                            ▼
-                          </button>
-                        </div>
-                      </foreignObject>
-                      {outputPorts(part, lib).map((p, bit) => (
-                        <text
-                          key={`bit${bit}`}
-                          x={p.x - 14}
-                          y={p.y}
-                          class="ls-pin ls-pin-out"
-                        >
-                          {BIT_NAMES[bit]}
-                        </text>
-                      ))}
-                    </>
-                  ) : part.kind === "custom" && def ? (
-                    <>
-                      <text
-                        x={part.x + 12}
-                        y={part.y + PART_HEADER / 2 + 1}
-                        class="ls-label ls-title-text"
-                      >
-                        {def.name.slice(0, 22)}
-                      </text>
-                      {inputPorts(part, lib).map((p, i) => (
-                        <text
-                          key={`in${i}`}
-                          x={p.x + 14}
-                          y={p.y}
-                          class="ls-pin ls-pin-in"
-                        >
-                          {pinText(pinsIn(def.circuit)[i], i)}
-                        </text>
-                      ))}
-                      {outputPorts(part, lib).map((p, i) => (
-                        <text
-                          key={`out${i}`}
-                          x={p.x - 14}
-                          y={p.y}
-                          class="ls-pin ls-pin-out"
-                        >
-                          {pinText(pinsOut(def.circuit)[i], i)}
-                        </text>
-                      ))}
-                    </>
-                  ) : part.kind === "bjt" ? (
-                    <BjtSymbol
-                      x={part.x}
-                      y={part.y}
-                      selected={isSelected}
-                      supplied={wiredInputs.has(`${part.id}:1`)}
-                    />
-                  ) : PIECE_KINDS.includes(part.kind) ? (
-                    <PieceSymbol
-                      kind={part.kind as PieceKind}
-                      x={part.x}
-                      y={part.y}
-                      h={h}
-                      selected={isSelected}
-                      on={value}
-                    />
-                  ) : GATE_KINDS.includes(part.kind) ? (
-                    <GateSymbol
-                      kind={part.kind as SymbolKind}
-                      x={part.x}
-                      y={part.y}
-                      h={h}
-                      selected={isSelected}
-                      on={value}
-                    />
-                  ) : (
-                    <text
-                      x={part.x + w / 2}
-                      y={part.y + h / 2}
-                      class="ls-label"
-                    >
-                      {labelOf(part).slice(0, 14)}
-                    </text>
-                  )}
+                  <path
+                    d={d}
+                    class="ls-wire-hit"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      if (panningRef.current || e.button === 1) {
+                        e.preventDefault();
+                        startPan(e);
+                        return;
+                      }
+                      setSelected({ parts: [], wire: w.id });
+                    }}
+                  />
                 </g>
-                {inputPorts(part, lib).map((p, i) => (
-                  <circle
-                    key={i}
-                    cx={p.x}
-                    cy={p.y}
-                    r={7}
-                    class="ls-port"
-                    data-in={`${part.id}:${i}`}
+              );
+            })}
+
+            {drag?.type === "wire" &&
+              (() => {
+                const from = partById(drag.from);
+                const a = from && outputPorts(from, lib)[drag.fromPort];
+                return a ? (
+                  <path
+                    d={wirePath(a.x, a.y, drag.x, drag.y)}
+                    class="ls-wire ls-draft"
                   />
-                ))}
-                {outputPorts(part, lib).map((p, i) => {
-                  const key = outputKey(part, i, lib);
-                  const on = key !== null && live?.values.get(key) === true;
-                  return (
+                ) : null;
+              })()}
+
+            {circuit.parts.map((part) => {
+              const h = partHeight(part, lib);
+              const w = partWidth(part, lib);
+              const def =
+                part.kind === "custom"
+                  ? lib.get(part.component ?? "")
+                  : undefined;
+              const value = live?.values.get(part.id) === true;
+              const isSelected = selected.parts.includes(part.id);
+              const showsValue =
+                part.kind === "input" || part.kind === "pinIn"
+                  ? part.on === true
+                  : part.kind === "output" || part.kind === "pinOut"
+                    ? value
+                    : false;
+              return (
+                <g key={part.id}>
+                  <g onPointerDown={onPartPointerDown(part)} class="ls-part">
+                    <rect
+                      x={part.x}
+                      y={part.y}
+                      width={w}
+                      height={h}
+                      rx={10}
+                      class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}${GATE_KINDS.includes(part.kind) || PIECE_KINDS.includes(part.kind) || part.kind === "bjt" ? " ls-gate-hit" : ""}`}
+                    />
+                    {part.kind === "display" ? (
+                      <>
+                        {inputPorts(part, lib).map((p, bit) => (
+                          <text
+                            key={`bit${bit}`}
+                            x={p.x + 14}
+                            y={p.y}
+                            class="ls-pin ls-pin-in"
+                          >
+                            {BIT_NAMES[bit]}
+                          </text>
+                        ))}
+                        <text
+                          x={part.x + w / 2 + 12}
+                          y={part.y + h / 2}
+                          class="ls-display-value"
+                        >
+                          {sim.numbers.get(part.id) ?? 0}
+                        </text>
+                      </>
+                    ) : part.kind === "number" ? (
+                      <>
+                        <foreignObject
+                          x={part.x + 8}
+                          y={part.y + 6}
+                          width={w - 16}
+                          height={30}
+                          onPointerDown={(e) => e.stopPropagation()}
+                        >
+                          <div class="ls-num">
+                            <button
+                              type="button"
+                              class="ls-num-btn"
+                              aria-label={t.up}
+                              onClick={() =>
+                                setNumber(part.id, numberValue(part) + 1)
+                              }
+                            >
+                              ▲
+                            </button>
+                            <input
+                              class="ls-num-input"
+                              type="number"
+                              min={0}
+                              max={NUMBER_MAX}
+                              aria-label={t.numberValue}
+                              value={numberValue(part)}
+                              onInput={(e) => {
+                                const field = e.target as HTMLInputElement;
+                                if (field.value.trim() === "") return;
+                                const n = Number(field.value);
+                                if (
+                                  Number.isInteger(n) &&
+                                  n >= 0 &&
+                                  n <= NUMBER_MAX
+                                ) {
+                                  setNumber(part.id, n);
+                                } else {
+                                  // Out of range: show the last valid number again.
+                                  field.value = String(numberValue(part));
+                                }
+                              }}
+                              onChange={(e) =>
+                                setNumber(
+                                  part.id,
+                                  Number((e.target as HTMLInputElement).value),
+                                )
+                              }
+                            />
+                            <button
+                              type="button"
+                              class="ls-num-btn"
+                              aria-label={t.down}
+                              onClick={() =>
+                                setNumber(part.id, numberValue(part) - 1)
+                              }
+                            >
+                              ▼
+                            </button>
+                          </div>
+                        </foreignObject>
+                        {outputPorts(part, lib).map((p, bit) => (
+                          <text
+                            key={`bit${bit}`}
+                            x={p.x - 14}
+                            y={p.y}
+                            class="ls-pin ls-pin-out"
+                          >
+                            {BIT_NAMES[bit]}
+                          </text>
+                        ))}
+                      </>
+                    ) : part.kind === "custom" && def ? (
+                      <>
+                        <text
+                          x={part.x + 12}
+                          y={part.y + PART_HEADER / 2 + 1}
+                          class="ls-label ls-title-text"
+                        >
+                          {def.name.slice(0, 22)}
+                        </text>
+                        {inputPorts(part, lib).map((p, i) => (
+                          <text
+                            key={`in${i}`}
+                            x={p.x + 14}
+                            y={p.y}
+                            class="ls-pin ls-pin-in"
+                          >
+                            {pinText(pinsIn(def.circuit)[i], i)}
+                          </text>
+                        ))}
+                        {outputPorts(part, lib).map((p, i) => (
+                          <text
+                            key={`out${i}`}
+                            x={p.x - 14}
+                            y={p.y}
+                            class="ls-pin ls-pin-out"
+                          >
+                            {pinText(pinsOut(def.circuit)[i], i)}
+                          </text>
+                        ))}
+                      </>
+                    ) : part.kind === "bjt" ? (
+                      <BjtSymbol
+                        x={part.x}
+                        y={part.y}
+                        selected={isSelected}
+                        supplied={wiredInputs.has(`${part.id}:1`)}
+                      />
+                    ) : PIECE_KINDS.includes(part.kind) ? (
+                      <PieceSymbol
+                        kind={part.kind as PieceKind}
+                        x={part.x}
+                        y={part.y}
+                        h={h}
+                        selected={isSelected}
+                        on={value}
+                      />
+                    ) : GATE_KINDS.includes(part.kind) ? (
+                      <GateSymbol
+                        kind={part.kind as SymbolKind}
+                        x={part.x}
+                        y={part.y}
+                        h={h}
+                        selected={isSelected}
+                        on={value}
+                      />
+                    ) : (
+                      <text
+                        x={part.x + w / 2}
+                        y={part.y + h / 2}
+                        class="ls-label"
+                      >
+                        {labelOf(part).slice(0, 14)}
+                      </text>
+                    )}
+                  </g>
+                  {inputPorts(part, lib).map((p, i) => (
                     <circle
                       key={i}
                       cx={p.x}
                       cy={p.y}
                       r={7}
-                      class={`ls-port ls-out${on ? " ls-on" : ""}`}
-                      onPointerDown={onOutputPointerDown(part, i)}
+                      class="ls-port"
+                      data-in={`${part.id}:${i}`}
                     />
-                  );
-                })}
-                {part.kind === "custom" && (
-                  <g
-                    class="ls-edit"
-                    role="button"
-                    aria-label={`${t.edit} ${componentName(part)}`}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      if (def) startEdit(def);
-                    }}
-                  >
-                    <title>{t.edit}</title>
-                    <circle cx={part.x + w - 16} cy={part.y + 11} r={8} />
-                    <text x={part.x + w - 16} y={part.y + 11}>
-                      ✎
-                    </text>
-                  </g>
-                )}
-              </g>
-            );
-          })}
+                  ))}
+                  {outputPorts(part, lib).map((p, i) => {
+                    const key = outputKey(part, i, lib);
+                    const on = key !== null && live?.values.get(key) === true;
+                    return (
+                      <circle
+                        key={i}
+                        cx={p.x}
+                        cy={p.y}
+                        r={7}
+                        class={`ls-port ls-out${on ? " ls-on" : ""}`}
+                        onPointerDown={onOutputPointerDown(part, i)}
+                      />
+                    );
+                  })}
+                  {part.kind === "custom" && (
+                    <g
+                      class="ls-edit"
+                      role="button"
+                      aria-label={`${t.edit} ${componentName(part)}`}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (def) startEdit(def);
+                      }}
+                    >
+                      <title>{t.edit}</title>
+                      <circle cx={part.x + w - 16} cy={part.y + 11} r={8} />
+                      <text x={part.x + w - 16} y={part.y + 11}>
+                        ✎
+                      </text>
+                    </g>
+                  )}
+                </g>
+              );
+            })}
 
-          {drag?.type === "box" && drag.moved && (
-            <rect
-              x={Math.min(drag.x1, drag.x2)}
-              y={Math.min(drag.y1, drag.y2)}
-              width={Math.abs(drag.x2 - drag.x1)}
-              height={Math.abs(drag.y2 - drag.y1)}
-              class="ls-box"
-            />
-          )}
-        </svg>
+            {drag?.type === "box" && drag.moved && (
+              <rect
+                x={Math.min(drag.x1, drag.x2)}
+                y={Math.min(drag.y1, drag.y2)}
+                width={Math.abs(drag.x2 - drag.x1)}
+                height={Math.abs(drag.y2 - drag.y1)}
+                class="ls-box"
+              />
+            )}
+          </svg>
+        </div>
       </div>
 
       <aside class="ls-inspector" aria-label={t.properties} data-lenis-prevent>
