@@ -157,6 +157,9 @@ export interface Translations {
     openInside: string;
     builtinNote: string;
     power: string;
+    bjt: string;
+    invertedOut: string;
+    plainOut: string;
     transistor: string;
     transistorInv: string;
     join: string;
@@ -420,6 +423,9 @@ export const translations: Record<Language, Translations> = {
       builtinNote:
         "This is how the gate is built. Flip the switches to see the current go through. It cannot be changed here: use Save as new component to make a copy of your own.",
       power: "Power",
+      bjt: "Transistor",
+      invertedOut: "inverted",
+      plainOut: "not inverted",
       transistor: "Transistor",
       transistorInv: "Inverting transistor",
       join: "Join",
@@ -687,6 +693,9 @@ export const translations: Record<Language, Translations> = {
       builtinNote:
         "Así está hecha la compuerta. Cambia los interruptores para ver pasar la corriente. Aquí no se puede modificar: usa Guardar como componente nuevo para hacerte una copia propia.",
       power: "Fuente de corriente",
+      bjt: "Transistor",
+      invertedOut: "invertida",
+      plainOut: "sin invertir",
       transistor: "Transistor",
       transistorInv: "Transistor inverso",
       join: "Unión",
