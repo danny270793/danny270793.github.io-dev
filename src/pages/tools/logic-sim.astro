@@ -5,23 +5,5 @@ import "../../css/logic-sim.css";
 ---
 
 <Base title="Logic simulator · Danny Vaca" anchors={false} navbar={false}>
-  <section class="page-hero jv-hero">
-    <div class="container">
-      <div class="section-head reveal reveal-blur">
-        <span class="section-label" data-i18n="logicSim.label">Tool</span>
-        <h1 class="section-title" data-i18n="logicSim.title">
-          Logic simulator
-        </h1>
-        <p class="section-sub" data-i18n="logicSim.sub">
-          Drag logic gates onto the canvas, wire them, see the result live.
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <section class="section jv-section">
-    <div class="container">
-      <LogicSim client:load />
-    </div>
-  </section>
+  <LogicSim client:load />
 </Base>
