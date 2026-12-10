@@ -526,23 +526,6 @@
   font-size: 0.9rem;
 }
 
-/* Save: a button with a menu of more ways to save. */
-.ls-split {
-  position: relative;
-  display: inline-flex;
-}
-
-.ls-split-main {
-  border-radius: 999px 0 0 999px;
-  border-right-width: 0;
-}
-
-.ls-split-toggle {
-  border-radius: 0 999px 999px 0;
-  padding-left: 0.6rem;
-  padding-right: 0.7rem;
-}
-
 .ls-run:disabled {
   opacity: 0.45;
   cursor: default;
@@ -580,4 +563,138 @@
 .ls-menu-item:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* Gate drawings in the Properties panel. */
+.ls-gate {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.gd {
+  width: 100%;
+  height: auto;
+  color: var(--text, currentColor);
+}
+
+.gd-wire {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.gd-rail {
+  stroke: currentColor;
+}
+
+.gd-bubble {
+  fill: var(--surface-solid, var(--surface));
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.gd-dot {
+  fill: currentColor;
+}
+
+.gd-label,
+.gd-input {
+  font:
+    600 13px system-ui,
+    sans-serif;
+  fill: currentColor;
+  dominant-baseline: central;
+}
+
+.gd-input {
+  font-size: 12px;
+}
+
+.ls-truth {
+  border-collapse: collapse;
+  justify-self: start;
+  font-size: 0.85rem;
+}
+
+.ls-truth th,
+.ls-truth td {
+  padding: 0.2rem 0.7rem;
+  text-align: center;
+  border: 1px solid var(--border);
+}
+
+/* Menu bar, like a desktop app: File and Components. */
+.ls-menubar {
+  display: flex;
+  gap: 0.15rem;
+  align-items: center;
+}
+
+.ls-menu-wrap {
+  position: relative;
+}
+
+.ls-menu-btn {
+  font: inherit;
+  cursor: pointer;
+  padding: 0.3rem 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+
+.ls-menu-btn:hover,
+.ls-menu-btn[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.ls-menu-sep {
+  height: 1px;
+  margin: 0.3rem 0.4rem;
+  background: var(--border);
+}
+
+/* Gates on the canvas are drawn with their symbol; the box only catches the pointer. */
+.ls-node.ls-gate-hit,
+.ls-node.ls-gate-hit.ls-selected,
+.ls-node.ls-gate-hit.ls-error {
+  fill: transparent;
+  stroke: none;
+}
+
+.gs-body {
+  fill: var(--surface-solid, var(--surface));
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.gs-lead,
+.gs-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.gs-bubble {
+  fill: var(--surface-solid, var(--surface));
+  stroke: currentColor;
+  stroke-width: 2.2;
+  pointer-events: none;
+}
+
+.gs-selected .gs-body,
+.gs-selected .gs-lead,
+.gs-selected .gs-line,
+.gs-selected .gs-bubble {
+  stroke: var(--accent);
+}
+
+.gs-on .gs-body {
+  fill: color-mix(in srgb, #22c55e 28%, var(--surface-solid, var(--surface)));
 }
