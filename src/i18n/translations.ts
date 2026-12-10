@@ -122,7 +122,8 @@ export interface Translations {
     edit: string;
     saveCanvas: string;
     saveAsNew: string;
-    saveOptions: string;
+    menuFile: string;
+    menuComponents: string;
     canvasSaved: string;
     canvasLoaded: string;
     confirmReplaceCanvas: string;
@@ -141,6 +142,7 @@ export interface Translations {
     canvasSettings: string;
     componentSettings: string;
     partsCount: string;
+    transistorsCount: string;
     wiresCount: string;
     wireSelected: string;
     partsSelected: string;
@@ -151,6 +153,8 @@ export interface Translations {
     duplicateInput: string;
     duplicateOutput: string;
     exportComponents: string;
+    transistors: string;
+    xorNote: string;
     importComponents: string;
     exportedCount: string;
     importedCount: string;
@@ -374,7 +378,8 @@ export const translations: Record<Language, Translations> = {
       edit: "Edit",
       saveCanvas: "Save canvas to a file",
       saveAsNew: "Save as new component…",
-      saveOptions: "More ways to save",
+      menuFile: "File",
+      menuComponents: "Components",
       canvasSaved: "Canvas saved to a file",
       canvasLoaded: "canvas loaded",
       confirmReplaceCanvas: "Replace the canvas with the one in the file?",
@@ -393,7 +398,8 @@ export const translations: Record<Language, Translations> = {
       nothingSelected: "Select a part or a wire to change its options.",
       canvasSettings: "Canvas",
       componentSettings: "Component",
-      partsCount: "Parts",
+      partsCount: "Gates",
+      transistorsCount: "Transistors",
       wiresCount: "Wires",
       wireSelected: "Wire",
       partsSelected: "parts selected",
@@ -404,6 +410,9 @@ export const translations: Record<Language, Translations> = {
       duplicateInput: "Two input boxes cannot have the same name.",
       duplicateOutput: "Two output boxes cannot have the same name.",
       exportComponents: "Export components",
+      transistors: "Transistors",
+      xorNote:
+        "Ā and B̄ come from two NOT gates, which are counted in the 12 transistors.",
       importComponents: "Import",
       exportedCount: "components exported",
       importedCount: "components imported",
@@ -630,7 +639,8 @@ export const translations: Record<Language, Translations> = {
       edit: "Editar",
       saveCanvas: "Guardar el lienzo en un archivo",
       saveAsNew: "Guardar como componente nuevo…",
-      saveOptions: "Más formas de guardar",
+      menuFile: "Archivo",
+      menuComponents: "Componentes",
       canvasSaved: "Lienzo guardado en un archivo",
       canvasLoaded: "lienzo cargado",
       confirmReplaceCanvas: "¿Reemplazar el lienzo por el del archivo?",
@@ -650,7 +660,8 @@ export const translations: Record<Language, Translations> = {
         "Selecciona una pieza o un cable para cambiar sus opciones.",
       canvasSettings: "Lienzo",
       componentSettings: "Componente",
-      partsCount: "Piezas",
+      partsCount: "Compuertas",
+      transistorsCount: "Transistores",
       wiresCount: "Cables",
       wireSelected: "Cable",
       partsSelected: "piezas seleccionadas",
@@ -661,6 +672,9 @@ export const translations: Record<Language, Translations> = {
       duplicateInput: "Dos cajas de entrada no pueden tener el mismo nombre.",
       duplicateOutput: "Dos cajas de salida no pueden tener el mismo nombre.",
       exportComponents: "Exportar componentes",
+      transistors: "Transistores",
+      xorNote:
+        "Ā y B̄ salen de dos compuertas NOT, que están contadas en los 12 transistores.",
       importComponents: "Importar",
       exportedCount: "componentes exportados",
       importedCount: "componentes importados",
