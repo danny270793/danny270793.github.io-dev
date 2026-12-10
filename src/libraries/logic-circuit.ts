@@ -795,40 +795,206 @@ export function parseCircuitJson(raw: string | null): Circuit {
 }
 
 /** Parses the saved list of components. Placed components that point at a missing one are dropped. */
+/** Cleans a list of components read from a save or a file: anything that is not a component is
+ * dropped, ids are kept once, and placed components that point at a missing one are removed. */
+function sanitizeComponents(data: unknown): Component[] {
+  if (!Array.isArray(data)) return [];
+  const seen = new Set<string>();
+  const list: Component[] = [];
+  for (const c of data) {
+    if (
+      typeof c !== "object" ||
+      c === null ||
+      typeof c.id !== "string" ||
+      !c.id ||
+      typeof c.name !== "string" ||
+      seen.has(c.id)
+    )
+      continue;
+    seen.add(c.id);
+    list.push({ id: c.id, name: c.name, circuit: parseCircuit(c.circuit) });
+  }
+  const lib = libraryOf(list);
+  return list.map((c) => ({
+    ...c,
+    circuit: pruneWires(
+      {
+        ...c.circuit,
+        parts: c.circuit.parts.filter(
+          (p) =>
+            p.kind !== "custom" ||
+            (p.component !== undefined && lib.has(p.component)),
+        ),
+      },
+      lib,
+    ),
+  }));
+}
+
+/** Parses the saved list of components. Placed components that point at a missing one are dropped. */
 export function parseComponents(raw: string | null): Component[] {
   if (!raw) return [];
   try {
-    const data: unknown = JSON.parse(raw);
-    if (!Array.isArray(data)) return [];
-    const list: Component[] = data
-      .filter(
-        (c): c is { id: string; name: string; circuit: unknown } =>
-          typeof c === "object" &&
-          c !== null &&
-          typeof c.id === "string" &&
-          typeof c.name === "string",
-      )
-      .map((c) => ({
-        id: c.id,
-        name: c.name,
-        circuit: parseCircuit(c.circuit),
-      }));
-    const lib = libraryOf(list);
-    return list.map((c) => ({
-      ...c,
-      circuit: pruneWires(
-        {
-          ...c.circuit,
-          parts: c.circuit.parts.filter(
-            (p) =>
-              p.kind !== "custom" ||
-              (p.component !== undefined && lib.has(p.component)),
-          ),
-        },
-        lib,
-      ),
-    }));
+    return sanitizeComponents(JSON.parse(raw));
   } catch {
     return [];
   }
+}
+
+// ── Sharing components as a file ──
+
+/** Name written in every export, so a file from somewhere else is not mistaken for one. */
+export const EXPORT_FORMAT = "logic-sim-components";
+/** Version of the file layout. Raise it when the layout changes, and teach `upgradeExport` to read the old one. */
+export const EXPORT_VERSION = 1;
+
+/** All the components as a JSON file's text. */
+export function exportComponents(
+  components: Component[],
+  now: Date = new Date(),
+): string {
+  return JSON.stringify(
+    {
+      format: EXPORT_FORMAT,
+      version: EXPORT_VERSION,
+      exportedAt: now.toISOString(),
+      components,
+    },
+    null,
+    2,
+  );
+}
+
+/** Brings the components of an older file layout to the current one. Version 1 is the only one so far;
+ * when version 2 exists, add a step here that turns a version 1 list into a version 2 list, and so on. */
+function upgradeExport(version: number, components: unknown): unknown {
+  return components;
+}
+
+export type ImportResult =
+  | {
+      ok: true;
+      /** The whole library after the import: what was there, then what came in. */
+      components: Component[];
+      added: number;
+      /** Components that were already there, identical. */
+      skipped: number;
+      /** Components left out because they contain themselves. */
+      dropped: number;
+    }
+  | { ok: false; error: "invalid" | "newer" | "empty" };
+
+/** Largest file the importer reads, in characters. */
+export const IMPORT_MAX_SIZE = 2_000_000;
+
+/** Merges an exported file into the library.
+ * - A component already there, identical, is skipped.
+ * - One with the same id but different content comes in as a new component with a new id.
+ * - Placed components inside the new ones follow those new ids, and a name already taken gets a number.
+ * - A component that would contain itself is left out. */
+export function importComponents(
+  text: string,
+  existing: Component[],
+  nextId: () => string,
+): ImportResult {
+  if (text.length > IMPORT_MAX_SIZE) return { ok: false, error: "invalid" };
+  let data: { format?: unknown; version?: unknown; components?: unknown };
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "invalid" };
+  }
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    data.format !== EXPORT_FORMAT ||
+    typeof data.version !== "number" ||
+    !Number.isInteger(data.version) ||
+    data.version < 1
+  )
+    return { ok: false, error: "invalid" };
+  if (data.version > EXPORT_VERSION) return { ok: false, error: "newer" };
+
+  const incoming = sanitizeComponents(
+    upgradeExport(data.version, data.components),
+  );
+  if (incoming.length === 0) return { ok: false, error: "empty" };
+
+  const byId = new Map(existing.map((c) => [c.id, c]));
+  const idMap = new Map<string, string>();
+  let skipped = 0;
+  let toAdd: Component[] = [];
+  for (const c of incoming) {
+    const same = byId.get(c.id);
+    if (
+      same &&
+      same.name === c.name &&
+      JSON.stringify(same.circuit) === JSON.stringify(c.circuit)
+    ) {
+      idMap.set(c.id, c.id);
+      skipped++;
+      continue;
+    }
+    const id = same ? nextId() : c.id;
+    idMap.set(c.id, id);
+    toAdd.push({ ...c, id });
+  }
+
+  // Placed components inside the new ones follow the ids they ended up with.
+  toAdd = toAdd.map((c) => ({
+    ...c,
+    circuit: {
+      ...c.circuit,
+      parts: c.circuit.parts.map((p) =>
+        p.kind === "custom" && p.component && idMap.has(p.component)
+          ? { ...p, component: idMap.get(p.component) }
+          : p,
+      ),
+    },
+  }));
+
+  // A component that contains itself, directly or through others, is left out, and so is anything
+  // that placed it.
+  let dropped = 0;
+  for (;;) {
+    const lib = libraryOf([...existing, ...toAdd]);
+    const bad = toAdd.filter((c) => usesComponent(c.circuit, lib, c.id));
+    if (bad.length === 0) break;
+    dropped += bad.length;
+    const gone = new Set(bad.map((c) => c.id));
+    toAdd = toAdd
+      .filter((c) => !gone.has(c.id))
+      .map((c) => ({
+        ...c,
+        circuit: {
+          parts: c.circuit.parts.filter(
+            (p) =>
+              !(p.kind === "custom" && p.component && gone.has(p.component)),
+          ),
+          wires: c.circuit.wires,
+        },
+      }))
+      .map((c) => ({
+        ...c,
+        circuit: pruneWires(c.circuit, libraryOf([...existing, ...toAdd])),
+      }));
+  }
+
+  // A name that is already in use gets a number, so two components are never told apart by id alone.
+  const taken = new Set(existing.map((c) => c.name.trim().toLowerCase()));
+  toAdd = toAdd.map((c) => {
+    let name = c.name.trim() || "Component";
+    for (let n = 2; taken.has(name.toLowerCase()); n++)
+      name = `${c.name.trim() || "Component"} (${n})`;
+    taken.add(name.toLowerCase());
+    return { ...c, name };
+  });
+
+  return {
+    ok: true,
+    components: [...existing, ...toAdd],
+    added: toAdd.length,
+    skipped,
+    dropped,
+  };
 }
