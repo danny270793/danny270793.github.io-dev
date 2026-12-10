@@ -179,7 +179,6 @@ const PARTS_LIST: PartKind[] = [
       kind !== "input" &&
       kind !== "output" &&
       // The first loose pieces: old circuits keep them, the palette no longer offers them.
-      kind !== "power" &&
       kind !== "transistor" &&
       kind !== "transistorInv",
   ),
@@ -355,6 +354,11 @@ export default function LogicSim() {
 
   /** What is on screen: the main canvas, or the component of the open tab. */
   const circuit = active === MAIN ? main : (edits[active] ?? EMPTY);
+  /** Inputs that have at least one wire, as "id:port". */
+  const wiredInputs = useMemo(
+    () => new Set(circuit.wires.map((w) => `${w.to}:${w.toPort}`)),
+    [circuit],
+  );
 
   /** Changes the circuit of the open tab. Handlers that outlive a render still reach the right tab. */
   const setCircuit = (update: Circuit | ((c: Circuit) => Circuit)) => {
@@ -1575,7 +1579,12 @@ export default function LogicSim() {
                       ))}
                     </>
                   ) : part.kind === "bjt" ? (
-                    <BjtSymbol x={part.x} y={part.y} selected={isSelected} />
+                    <BjtSymbol
+                      x={part.x}
+                      y={part.y}
+                      selected={isSelected}
+                      supplied={wiredInputs.has(`${part.id}:1`)}
+                    />
                   ) : PIECE_KINDS.includes(part.kind) ? (
                     <PieceSymbol
                       kind={part.kind as PieceKind}
