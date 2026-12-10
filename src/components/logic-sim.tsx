@@ -165,8 +165,19 @@ function GateInfo({ gate, onOpen }: { gate: GateName; onOpen: () => void }) {
 /** Names of the four bits, highest first: A3 is worth 8, A0 is worth 1. */
 const BIT_NAMES = ["A3", "A2", "A1", "A0"];
 
-/** Boxes that mark the ports of a component, listed with the saved components in the sidebar. */
-const COMPONENT_BOXES: PartKind[] = ["pinIn", "pinOut"];
+/** What the Parts list offers: the input and the output first, then everything else. The old
+ * switch and light are no longer offered; saves that have them still open. */
+const PARTS_LIST: PartKind[] = [
+  "pinIn",
+  "pinOut",
+  ...PART_KINDS.filter(
+    (kind) =>
+      kind !== "pinIn" &&
+      kind !== "pinOut" &&
+      kind !== "input" &&
+      kind !== "output",
+  ),
+];
 
 const EMPTY: Circuit = { parts: [], wires: [] };
 /** Id of the main canvas tab. Component tabs use the component's id. */
@@ -1311,12 +1322,7 @@ export default function LogicSim() {
         data-lenis-prevent
       >
         <span class="ls-palette-title">{t.palette}</span>
-        {PART_KINDS.filter(
-          (kind) =>
-            !COMPONENT_BOXES.includes(kind) &&
-            kind !== "input" &&
-            kind !== "output",
-        ).map((kind) => (
+        {PARTS_LIST.map((kind) => (
           <button
             type="button"
             class="ls-chip"
@@ -1326,17 +1332,9 @@ export default function LogicSim() {
             {kindLabel(kind as Named)}
           </button>
         ))}
-        <span class="ls-palette-title">{t.componentsTitle}</span>
-        {COMPONENT_BOXES.map((kind) => (
-          <button
-            type="button"
-            class="ls-chip"
-            key={kind}
-            onPointerDown={onPalettePointerDown(kind, kindLabel(kind as Named))}
-          >
-            {kindLabel(kind as Named)}
-          </button>
-        ))}
+        {listed.length > 0 && (
+          <span class="ls-palette-title">{t.componentsTitle}</span>
+        )}
         {listed.map((component) => (
           <div class="ls-component" key={component.id}>
             <button
