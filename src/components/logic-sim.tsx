@@ -785,14 +785,6 @@ export default function LogicSim() {
           >
             {running ? t.stop : t.start}
           </button>
-          <button
-            type="button"
-            class="ls-btn"
-            disabled={!hasSelection}
-            onClick={deleteSelected}
-          >
-            {t.deleteSelected}
-          </button>
           <button type="button" class="ls-btn" onClick={clear}>
             {t.clear}
           </button>
@@ -1136,7 +1128,7 @@ export default function LogicSim() {
           <>
             <strong>{t.wireSelected}</strong>
             <button type="button" class="ls-btn" onClick={deleteSelected}>
-              {t.deleteSelected}
+              {t.delete}
             </button>
           </>
         )}
@@ -1146,7 +1138,7 @@ export default function LogicSim() {
               {selected.parts.length} {t.partsSelected}
             </strong>
             <button type="button" class="ls-btn" onClick={deleteSelected}>
-              {t.deleteSelected}
+              {t.delete}
             </button>
           </>
         )}
@@ -1237,7 +1229,7 @@ export default function LogicSim() {
                   </>
                 )}
                 <button type="button" class="ls-btn" onClick={deleteSelected}>
-                  {t.deleteSelected}
+                  {t.delete}
                 </button>
               </>
             );
