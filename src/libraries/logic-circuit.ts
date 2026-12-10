@@ -19,6 +19,9 @@ export type PartKind =
   | "number"
   /** Four inputs, highest bit first, shown as the number they make. */
   | "display"
+  /** A transistor with its resistors, power and ground as one fixed diagram: one input and two outputs,
+   * the inverted one (from the collector) and the one that is not (from the emitter). */
+  | "bjt"
   /** Always gives current. */
   | "power"
   /** A switch: current goes through when its control is on. Inputs: current, control. */
@@ -44,6 +47,7 @@ export const PART_KINDS: PartKind[] = [
   "nor",
   "number",
   "display",
+  "bjt",
   "power",
   "transistor",
   "transistorInv",
@@ -147,6 +151,8 @@ export function inputCount(part: Typed, lib: Library): number {
       return 1;
     case "display":
       return NUMBER_BITS;
+    case "bjt":
+      return 1;
     case "custom": {
       const def = part.component ? lib.get(part.component) : undefined;
       return def ? pinsIn(def.circuit).length : 0;
@@ -165,6 +171,8 @@ export function outputCount(part: Typed, lib: Library): number {
       return 0;
     case "number":
       return NUMBER_BITS;
+    case "bjt":
+      return 2;
     case "custom": {
       const def = part.component ? lib.get(part.component) : undefined;
       return def ? pinsOut(def.circuit).length : 0;
@@ -198,7 +206,15 @@ export function pinText(pin: Part | undefined, index: number): string {
   return pin?.name?.trim() || `#${index + 1}`;
 }
 
+/** The drawing of a transistor is fixed, and bigger than a gate. */
+const BJT_WIDTH = 180;
+const BJT_HEIGHT = 120;
+/** Rows (from the top of the part) where a transistor's input and its two outputs sit. */
+const BJT_INPUT_Y = 60;
+const BJT_OUTPUT_Y = [34, 86];
+
 export function partHeight(part: Typed, lib: Library): number {
+  if (part.kind === "bjt") return BJT_HEIGHT;
   return (
     Math.max(inputCount(part, lib), outputCount(part, lib), 1) * ROW +
     16 +
@@ -209,6 +225,7 @@ export function partHeight(part: Typed, lib: Library): number {
 /** Width of a part. A placed component is as wide as its longest input and output names need. */
 export function partWidth(part: Typed, lib: Library): number {
   if (part.kind === "number") return NUMBER_WIDTH;
+  if (part.kind === "bjt") return BJT_WIDTH;
   if (part.kind !== "custom") return NODE_WIDTH;
   const def = part.component ? lib.get(part.component) : undefined;
   if (!def) return NODE_WIDTH;
@@ -224,6 +241,7 @@ export function inputPorts(
   part: Part,
   lib: Library,
 ): { x: number; y: number }[] {
+  if (part.kind === "bjt") return [{ x: part.x, y: part.y + BJT_INPUT_Y }];
   const top = part.y + headerOf(part) + 22;
   const n = inputCount(part, lib);
   return Array.from({ length: n }, (_, i) => ({
@@ -238,6 +256,8 @@ export function outputPorts(
 ): { x: number; y: number }[] {
   const n = outputCount(part, lib);
   const x = part.x + partWidth(part, lib);
+  if (part.kind === "bjt")
+    return BJT_OUTPUT_Y.map((dy) => ({ x, y: part.y + dy }));
   if (n === 1) return [{ x, y: part.y + partHeight(part, lib) / 2 }];
   const top = part.y + headerOf(part) + 22;
   return Array.from({ length: n }, (_, i) => ({
@@ -282,6 +302,8 @@ export function outputKey(
 ): string | null {
   if (part.kind === "number")
     return port >= 0 && port < NUMBER_BITS ? `${part.id}:${port}` : null;
+  if (part.kind === "bjt")
+    return port === 0 || port === 1 ? `${part.id}:${port}` : null;
   if (part.kind !== "custom")
     return port === 0 && hasOutput(part, lib) ? part.id : null;
   const def = part.component ? lib.get(part.component) : undefined;
@@ -339,6 +361,9 @@ export function flatten(
     } else if (source.kind === "number") {
       const bit = w.fromPort ?? 0;
       from = bit < NUMBER_BITS ? `${prefix}${source.id}:${bit}` : null;
+    } else if (source.kind === "bjt") {
+      const out = w.fromPort ?? 0;
+      from = out < 2 ? `${prefix}${source.id}:${out}` : null;
     } else {
       from =
         (w.fromPort ?? 0) === 0 && hasOutput(source, lib)
@@ -426,6 +451,20 @@ export function simulate(
   for (let round = 0; round < rounds; round++) {
     let changed = false;
     for (const p of flat.parts) {
+      if (p.kind === "bjt") {
+        // Output 0 is the inverted one (the collector); output 1 is the same as the input (the emitter).
+        const high = anyHigh(`${p.id}:0`);
+        for (const [out, v] of [
+          [0, !high],
+          [1, high],
+        ] as const) {
+          if (values.get(`${p.id}:${out}`) !== v) {
+            values.set(`${p.id}:${out}`, v);
+            changed = true;
+          }
+        }
+        continue;
+      }
       if (
         p.kind === "input" ||
         p.kind === "number" ||
@@ -1208,10 +1247,12 @@ const TRANSISTORS = new Set<PartKind>(["transistor", "transistorInv"]);
 export const GATE_TRANSISTORS: Partial<Record<PartKind, number>> = {
   not: 1,
   nand: 2,
-  nor: 2,
-  and: 2,
   or: 2,
-  xor: 6,
+  and: 3,
+  nor: 3,
+  xor: 7,
+  bjt: 1,
+  // The first loose pieces, kept so old circuits still count.
   transistor: 1,
   transistorInv: 1,
 };
@@ -1289,69 +1330,75 @@ const piece = (id: string, kind: PartKind, x: number, y: number): Part => ({
   y,
 });
 
-/** Current goes through two switches one after the other: it reaches the output only if both
- * are closed. `kind` says whether a switch closes when its control is on or off. */
-function inSeries(key: string, name: string, kind: PartKind): Component {
+/** Two transistors, one for each input, with the chosen output of both wired to the same point. */
+function twoTransistors(key: string, name: string, output: 0 | 1): Component {
   return definition(
     key,
     name,
     [
-      piece("t1", kind, 300, 90),
-      piece("t2", kind, 520, 90),
-      box("A", "pinIn", 60, 230, "A"),
-      box("B", "pinIn", 60, 320, "B"),
-      box("Y", "pinOut", 760, 100, "Y"),
+      piece("t1", "bjt", 300, 40),
+      piece("t2", "bjt", 300, 300),
+      box("A", "pinIn", 60, 80, "A"),
+      box("B", "pinIn", 60, 340, "B"),
+      box("Y", "pinOut", 660, 200, "Y"),
     ],
     [
-      ["A", 0, "t1", 1],
-      ["t1", 0, "t2", 0],
-      ["B", 0, "t2", 1],
-      ["t2", 0, "Y", 0],
+      ["A", 0, "t1", 0],
+      ["B", 0, "t2", 0],
+      ["t1", output, "Y", 0],
+      ["t2", output, "Y", 0],
     ],
   );
 }
 
-/** Current has two ways to the output, one through each switch: it arrives if either is closed. */
-function inParallel(key: string, name: string, kind: PartKind): Component {
+/** The two transistors of `twoTransistors` followed by a third that inverts what they give. */
+function threeTransistors(key: string, name: string, output: 0 | 1): Component {
   return definition(
     key,
     name,
     [
-      piece("t1", kind, 320, 70),
-      piece("t2", kind, 320, 290),
-      box("A", "pinIn", 60, 40, "A"),
-      box("B", "pinIn", 60, 380, "B"),
-      box("Y", "pinOut", 800, 200, "Y"),
+      piece("t1", "bjt", 240, 40),
+      piece("t2", "bjt", 240, 300),
+      piece("t3", "bjt", 500, 170),
+      box("A", "pinIn", 40, 80, "A"),
+      box("B", "pinIn", 40, 340, "B"),
+      box("Y", "pinOut", 780, 190, "Y"),
     ],
     [
-      ["A", 0, "t1", 1],
-      ["B", 0, "t2", 1],
-      ["t1", 0, "Y", 0],
-      ["t2", 0, "Y", 0],
+      ["A", 0, "t1", 0],
+      ["B", 0, "t2", 0],
+      ["t1", output, "t3", 0],
+      ["t2", output, "t3", 0],
+      ["t3", 0, "Y", 0],
     ],
   );
 }
 
-/** The gates made of simpler things. NOT, AND, OR, NAND and NOR are made of switches (transistors);
- * XOR is made of other gates. Placed gates open to these. */
+/** The gates made of simpler things. NOT, NAND, OR, AND and NOR are made of transistors, each one a fixed
+ * diagram with an input and two outputs; XOR is made of other gates. Placed gates open to these. */
 export const BUILTIN_GATES: Component[] = [
+  // One transistor: its inverted output is the NOT.
   definition(
     "not",
     "NOT",
     [
-      piece("t", "transistorInv", 340, 90),
-      box("A", "pinIn", 60, 230, "A"),
-      box("Y", "pinOut", 620, 100, "Y"),
+      piece("t", "bjt", 300, 140),
+      box("A", "pinIn", 60, 180, "A"),
+      box("Y", "pinOut", 620, 160, "Y"),
     ],
     [
-      ["A", 0, "t", 1],
+      ["A", 0, "t", 0],
       ["t", 0, "Y", 0],
     ],
   ),
-  inSeries("and", "AND", "transistor"),
-  inParallel("or", "OR", "transistor"),
-  inParallel("nand", "NAND", "transistorInv"),
-  inSeries("nor", "NOR", "transistorInv"),
+  // Both inverted outputs on one point: it is 1 when either input is 0.
+  twoTransistors("nand", "NAND", 0),
+  // Both plain outputs on one point: it is 1 when either input is 1.
+  twoTransistors("or", "OR", 1),
+  // A NAND followed by a NOT.
+  threeTransistors("and", "AND", 0),
+  // An OR followed by a NOT.
+  threeTransistors("nor", "NOR", 1),
   definition(
     "xor",
     "XOR",
