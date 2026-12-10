@@ -35,12 +35,17 @@
   white-space: nowrap;
 }
 
-.ls-stage {
+.ls-stage-wrap {
   grid-area: stage;
   position: relative;
-  overflow: auto;
   min-width: 0;
   min-height: 0;
+}
+
+.ls-stage {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
 }
 .ls-bar {
   display: flex;
@@ -735,4 +740,48 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   border-color: #0ea5e9;
+}
+
+/* The hand and select tools, over the corner of the canvas. */
+.ls-tools {
+  position: absolute;
+  top: 0.6rem;
+  right: 1rem;
+  z-index: 5;
+  display: inline-flex;
+  padding: 0.2rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-solid, var(--surface));
+}
+
+.ls-tool {
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0.25rem 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+}
+
+.ls-tool[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* With the hand, everything on the canvas drags the view. */
+.ls-stage.ls-pan,
+.ls-stage.ls-pan .ls-canvas,
+.ls-stage.ls-pan .ls-part,
+.ls-stage.ls-pan .ls-port,
+.ls-stage.ls-pan .ls-wire-hit {
+  cursor: grab;
+}
+
+.ls-stage.ls-panning,
+.ls-stage.ls-panning * {
+  cursor: grabbing !important;
 }
