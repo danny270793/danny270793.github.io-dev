@@ -1161,3 +1161,39 @@ export function importAny(
     ? importCanvas(text, existing, nextId)
     : importComponents(text, existing, nextId);
 }
+
+/** CMOS transistors each gate is built from. */
+export const GATE_TRANSISTORS: Partial<Record<PartKind, number>> = {
+  not: 2,
+  nand: 4,
+  nor: 4,
+  and: 6,
+  or: 6,
+  xor: 12,
+};
+
+/** Parts that are wiring for the user, not gates: switches, lights and the input/output boxes. */
+const IO_KINDS: PartKind[] = ["input", "output", "pinIn", "pinOut"];
+
+/** Transistors in a circuit: every gate counts its own, and every placed component counts what it
+ * is built from, through any components inside it. */
+export function transistorCount(
+  circuit: Circuit,
+  lib: Library,
+  depth = 0,
+): number {
+  if (depth > MAX_DEPTH) return 0;
+  return circuit.parts.reduce((sum, p) => {
+    if (p.kind === "custom") {
+      const def = p.component ? lib.get(p.component) : undefined;
+      return sum + (def ? transistorCount(def.circuit, lib, depth + 1) : 0);
+    }
+    return sum + (GATE_TRANSISTORS[p.kind] ?? 0);
+  }, 0);
+}
+
+/** Gates on the circuit, not counting switches, lights and the input/output boxes. A placed
+ * component counts as one part. */
+export function partCount(circuit: Circuit): number {
+  return circuit.parts.filter((p) => !IO_KINDS.includes(p.kind)).length;
+}
