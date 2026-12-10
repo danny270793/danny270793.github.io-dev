@@ -17,6 +17,8 @@ export type PartKind =
   | "custom"
   /** A number from 0 to 15, set on the part, with its four bits as outputs. */
   | "number"
+  /** Four inputs, highest bit first, shown as the number they make. */
+  | "display"
   /** Only appears after flattening: what a pin becomes inside a placed component. */
   | "buffer";
 
@@ -33,6 +35,7 @@ export const PART_KINDS: PartKind[] = [
   "nand",
   "nor",
   "number",
+  "display",
 ];
 
 const SAVED_KINDS: PartKind[] = [...PART_KINDS, "custom"];
@@ -130,6 +133,8 @@ export function inputCount(part: Typed, lib: Library): number {
     case "not":
     case "buffer":
       return 1;
+    case "display":
+      return NUMBER_BITS;
     case "custom": {
       const def = part.component ? lib.get(part.component) : undefined;
       return def ? pinsIn(def.circuit).length : 0;
@@ -144,6 +149,7 @@ export function outputCount(part: Typed, lib: Library): number {
   switch (part.kind) {
     case "output":
     case "pinOut":
+    case "display":
       return 0;
     case "number":
       return NUMBER_BITS;
@@ -336,6 +342,8 @@ function outputKeyIn(
 export interface SimResult {
   /** Value of every flattened part's output, by id. Unconnected inputs read as 0. */
   values: Map<string, boolean>;
+  /** The number each display part reads from its four inputs, by id. */
+  numbers: Map<string, number>;
   /** False when the values never settle, for example a ring of NOT gates. */
   stable: boolean;
 }
@@ -361,11 +369,27 @@ export function simulate(
   const sourceOf = new Map<string, string>();
   for (const w of flat.wires) sourceOf.set(`${w.to}:${w.toPort}`, w.from);
 
+  // What each display shows: its four inputs read as a binary number, highest bit first.
+  const readDisplays = () => {
+    const numbers = new Map<string, number>();
+    for (const p of flat.parts) {
+      if (p.kind !== "display") continue;
+      let n = 0;
+      for (let bit = 0; bit < NUMBER_BITS; bit++) {
+        const src = sourceOf.get(`${p.id}:${bit}`);
+        n = n * 2 + (src !== undefined && values.get(src) === true ? 1 : 0);
+      }
+      numbers.set(p.id, n);
+    }
+    return numbers;
+  };
+
   const rounds = flat.parts.length + 2;
   for (let round = 0; round < rounds; round++) {
     let changed = false;
     for (const p of flat.parts) {
-      if (p.kind === "input" || p.kind === "number") continue;
+      if (p.kind === "input" || p.kind === "number" || p.kind === "display")
+        continue;
       const ins = Array.from({ length: inputCount(p, lib) }, (_, i) => {
         const src = sourceOf.get(`${p.id}:${i}`);
         return src !== undefined && values.get(src) === true;
@@ -379,9 +403,9 @@ export function simulate(
         changed = true;
       }
     }
-    if (!changed) return { values, stable: true };
+    if (!changed) return { values, numbers: readDisplays(), stable: true };
   }
-  return { values, stable: false };
+  return { values, numbers: readDisplays(), stable: false };
 }
 
 /** Connects output `fromPort` of `from` to input `toPort` of `to`. An input takes one wire,
