@@ -34,8 +34,10 @@ import { useLang } from "./use-lang";
 
 const STORAGE_KEY = "logic-sim-circuit";
 const COMPONENTS_KEY = "logic-sim-components";
-const CANVAS_W = 960;
-const CANVAS_H = 560;
+/** Canvas size before the page has been measured. */
+const FIRST_SIZE = { w: 960, h: 560 };
+/** Empty room kept around the parts when the canvas has to grow to hold them. */
+const EDGE = 40;
 const EMPTY: Circuit = { parts: [], wires: [] };
 
 /** Several parts can be selected together; a wire is selected on its own. */
@@ -45,7 +47,6 @@ interface Selection {
 }
 
 const NOTHING: Selection = { parts: [], wire: null };
-const BOUNDS = { width: CANVAS_W, height: CANVAS_H };
 
 /** Kinds that have a name in the translations. */
 type Named = Exclude<PartKind, "custom" | "buffer">;
@@ -128,6 +129,8 @@ export default function LogicSim() {
   const [selected, setSelectedState] = useState<Selection>(NOTHING);
   const [drag, setDrag] = useState<Drag | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [stage, setStage] = useState(FIRST_SIZE);
   const dragRef = useRef<Drag | null>(null);
   const selectedRef = useRef<Selection>(NOTHING);
   const clipRef = useRef<Clip | null>(null);
@@ -139,6 +142,43 @@ export default function LogicSim() {
   const libRef = useRef(lib);
   circuitRef.current = circuit;
   libRef.current = lib;
+
+  // The canvas fills the room the page gives it, and grows past that only to keep every part
+  // reachable. One drawing unit is one pixel, so the size doubles as the limit for moving parts.
+  const svgW = Math.max(
+    stage.w,
+    ...circuit.parts.map((p) => p.x + NODE_WIDTH + EDGE),
+  );
+  const svgH = Math.max(
+    stage.h,
+    ...circuit.parts.map((p) => p.y + partHeight(p, lib) + EDGE),
+  );
+  const boundsRef = useRef({ width: svgW, height: svgH });
+  boundsRef.current = { width: svgW, height: svgH };
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const measure = () =>
+      setStage({
+        w: Math.max(320, Math.floor(el.clientWidth)),
+        h: Math.max(240, Math.floor(el.clientHeight)),
+      });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // The tool is a full-screen workspace: keep the page behind it from scrolling.
+  useEffect(() => {
+    const html = document.documentElement;
+    const before = html.style.overflow;
+    html.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = before;
+    };
+  }, []);
 
   // Load once on the client, then keep the canvas and the components saved.
   useEffect(() => {
@@ -223,10 +263,16 @@ export default function LogicSim() {
     const part: Part = {
       id: newId(),
       kind,
-      x: Math.max(0, Math.min(CANVAS_W - NODE_WIDTH, Math.round(x))),
+      x: Math.max(
+        0,
+        Math.min(boundsRef.current.width - NODE_WIDTH, Math.round(x)),
+      ),
       y: Math.max(
         0,
-        Math.min(CANVAS_H - partHeight(shape, libRef.current), Math.round(y)),
+        Math.min(
+          boundsRef.current.height - partHeight(shape, libRef.current),
+          Math.round(y),
+        ),
       ),
       ...(kind === "input" || kind === "pinIn" ? { on: false } : {}),
       ...(component ? { component } : {}),
@@ -261,7 +307,7 @@ export default function LogicSim() {
             libRef.current,
             p.x - d.startCX,
             p.y - d.startCY,
-            BOUNDS,
+            boundsRef.current,
           );
           setCircuit((c) => ({
             ...c,
@@ -481,7 +527,7 @@ export default function LogicSim() {
       step,
       step,
       newId,
-      BOUNDS,
+      boundsRef.current,
     );
     setCircuit(result.circuit);
     setSelected({ parts: result.ids, wire: null });
@@ -606,183 +652,204 @@ export default function LogicSim() {
 
   return (
     <div class="ls">
-      <div class="ls-bar">
-        <button
-          type="button"
-          class={`ls-run${running ? " ls-running" : ""}`}
-          aria-pressed={running}
-          onClick={() => setRunning(!running)}
-        >
-          {running ? t.stop : t.start}
-        </button>
-        <button
-          type="button"
-          class="ls-btn"
-          disabled={!hasSelection}
-          onClick={deleteSelected}
-        >
-          {t.deleteSelected}
-        </button>
-        <button type="button" class="ls-btn" onClick={clear}>
-          {t.clear}
-        </button>
-        <button
-          type="button"
-          class="ls-btn"
-          disabled={circuit.parts.length < 2}
-          onClick={() => setCircuit((c) => autoLayout(c, lib, BOUNDS))}
-        >
-          {t.autoAlign}
-        </button>
-        {nameable && (
-          <input
-            class="ls-input ls-rename"
-            type="text"
-            maxLength={24}
-            placeholder={t.boxName}
-            aria-label={t.boxName}
-            value={nameable.name ?? ""}
-            onInput={(e) => {
-              const name = (e.target as HTMLInputElement).value;
-              setCircuit((c) => ({
-                ...c,
-                parts: c.parts.map((p) =>
-                  p.id === nameable.id ? { ...p, name: name || undefined } : p,
-                ),
-              }));
-            }}
-          />
-        )}
-        {!editing && naming === null && (
+      <header class="ls-header">
+        <div class="ls-bar ls-appbar">
+          <a class="ls-back" href="/tools/">
+            ← {t.back}
+          </a>
+          <strong class="ls-title">{t.title}</strong>
           <button
             type="button"
-            class="ls-btn"
-            onClick={() => {
-              setNaming("");
-              setMessage("");
-            }}
+            class={`ls-run${running ? " ls-running" : ""}`}
+            aria-pressed={running}
+            onClick={() => setRunning(!running)}
           >
-            {t.saveAsComponent}
-          </button>
-        )}
-        {running && !sim.stable && <span class="ls-warn">{t.unstable}</span>}
-      </div>
-
-      {!editing && naming !== null && (
-        <form
-          class="ls-bar ls-name"
-          onSubmit={(e) => {
-            e.preventDefault();
-            saveAsComponent();
-          }}
-        >
-          <input
-            class="ls-input"
-            type="text"
-            maxLength={40}
-            placeholder={t.nameLabel}
-            aria-label={t.nameLabel}
-            value={naming}
-            autoFocus
-            onInput={(e) => setNaming((e.target as HTMLInputElement).value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setNaming(null);
-            }}
-          />
-          <button type="submit" class="ls-run">
-            {t.save}
-          </button>
-          <button type="button" class="ls-btn" onClick={() => setNaming(null)}>
-            {t.cancel}
-          </button>
-        </form>
-      )}
-
-      {editing && (
-        <div class="ls-bar ls-editing" role="status">
-          <span class="ls-editing-title">
-            {t.editing} <strong>{editedName}</strong>
-          </span>
-          <button type="button" class="ls-run" onClick={() => finishEdit(true)}>
-            {t.saveChanges}
+            {running ? t.stop : t.start}
           </button>
           <button
             type="button"
             class="ls-btn"
-            onClick={() => finishEdit(false)}
+            disabled={!hasSelection}
+            onClick={deleteSelected}
           >
-            {t.cancel}
+            {t.deleteSelected}
           </button>
-        </div>
-      )}
-
-      {message && (
-        <p class="ls-warn" role="alert">
-          {message}
-        </p>
-      )}
-
-      <div class="ls-body">
-        <div class="ls-palette" role="group" aria-label={t.palette}>
-          <span class="ls-palette-title">{t.palette}</span>
-          {PART_KINDS.map((kind) => (
+          <button type="button" class="ls-btn" onClick={clear}>
+            {t.clear}
+          </button>
+          <button
+            type="button"
+            class="ls-btn"
+            disabled={circuit.parts.length < 2}
+            onClick={() =>
+              setCircuit((c) => autoLayout(c, lib, boundsRef.current))
+            }
+          >
+            {t.autoAlign}
+          </button>
+          {nameable && (
+            <input
+              class="ls-input ls-rename"
+              type="text"
+              maxLength={24}
+              placeholder={t.boxName}
+              aria-label={t.boxName}
+              value={nameable.name ?? ""}
+              onInput={(e) => {
+                const name = (e.target as HTMLInputElement).value;
+                setCircuit((c) => ({
+                  ...c,
+                  parts: c.parts.map((p) =>
+                    p.id === nameable.id
+                      ? { ...p, name: name || undefined }
+                      : p,
+                  ),
+                }));
+              }}
+            />
+          )}
+          {!editing && naming === null && (
             <button
               type="button"
-              class="ls-chip"
-              key={kind}
-              onPointerDown={onPalettePointerDown(
-                kind,
-                kindLabel(kind as Named),
-              )}
+              class="ls-btn"
+              onClick={() => {
+                setNaming("");
+                setMessage("");
+              }}
             >
-              {kindLabel(kind as Named)}
+              {t.saveAsComponent}
             </button>
-          ))}
-          {listed.length > 0 && (
-            <span class="ls-palette-title">{t.componentsTitle}</span>
           )}
-          {listed.map((component) => (
-            <div class="ls-component" key={component.id}>
-              <button
-                type="button"
-                class="ls-chip ls-chip-custom"
-                title={component.name}
-                onPointerDown={onPalettePointerDown(
-                  "custom",
-                  component.name,
-                  component.id,
-                )}
-              >
-                {component.name}
-              </button>
-              <button
-                type="button"
-                class="ls-mini"
-                disabled={!!editing}
-                aria-label={`${t.edit} ${component.name}`}
-                title={t.edit}
-                onClick={() => startEdit(component)}
-              >
-                ✎
-              </button>
-              <button
-                type="button"
-                class="ls-mini"
-                disabled={!!editing}
-                aria-label={`${t.deleteComponent} ${component.name}`}
-                title={t.deleteComponent}
-                onClick={() => deleteComponent(component)}
-              >
-                ×
-              </button>
-            </div>
-          ))}
+          {running && !sim.stable && <span class="ls-warn">{t.unstable}</span>}
         </div>
 
+        {!editing && naming !== null && (
+          <form
+            class="ls-bar ls-name"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveAsComponent();
+            }}
+          >
+            <input
+              class="ls-input"
+              type="text"
+              maxLength={40}
+              placeholder={t.nameLabel}
+              aria-label={t.nameLabel}
+              value={naming}
+              autoFocus
+              onInput={(e) => setNaming((e.target as HTMLInputElement).value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setNaming(null);
+              }}
+            />
+            <button type="submit" class="ls-run">
+              {t.save}
+            </button>
+            <button
+              type="button"
+              class="ls-btn"
+              onClick={() => setNaming(null)}
+            >
+              {t.cancel}
+            </button>
+          </form>
+        )}
+
+        {editing && (
+          <div class="ls-bar ls-editing" role="status">
+            <span class="ls-editing-title">
+              {t.editing} <strong>{editedName}</strong>
+            </span>
+            <button
+              type="button"
+              class="ls-run"
+              onClick={() => finishEdit(true)}
+            >
+              {t.saveChanges}
+            </button>
+            <button
+              type="button"
+              class="ls-btn"
+              onClick={() => finishEdit(false)}
+            >
+              {t.cancel}
+            </button>
+          </div>
+        )}
+
+        {message && (
+          <p class="ls-warn" role="alert">
+            {message}
+          </p>
+        )}
+      </header>
+
+      <div class="ls-palette" role="group" aria-label={t.palette}>
+        <span class="ls-palette-title">{t.palette}</span>
+        {PART_KINDS.map((kind) => (
+          <button
+            type="button"
+            class="ls-chip"
+            key={kind}
+            onPointerDown={onPalettePointerDown(kind, kindLabel(kind as Named))}
+          >
+            {kindLabel(kind as Named)}
+          </button>
+        ))}
+        {listed.length > 0 && (
+          <span class="ls-palette-title">{t.componentsTitle}</span>
+        )}
+        {listed.map((component) => (
+          <div class="ls-component" key={component.id}>
+            <button
+              type="button"
+              class="ls-chip ls-chip-custom"
+              title={component.name}
+              onPointerDown={onPalettePointerDown(
+                "custom",
+                component.name,
+                component.id,
+              )}
+            >
+              {component.name}
+            </button>
+            <button
+              type="button"
+              class="ls-mini"
+              disabled={!!editing}
+              aria-label={`${t.edit} ${component.name}`}
+              title={t.edit}
+              onClick={() => startEdit(component)}
+            >
+              ✎
+            </button>
+            <button
+              type="button"
+              class="ls-mini"
+              disabled={!!editing}
+              aria-label={`${t.deleteComponent} ${component.name}`}
+              title={t.deleteComponent}
+              onClick={() => deleteComponent(component)}
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        <details class="ls-help">
+          <summary>{t.help}</summary>
+          <p>{t.hint}</p>
+        </details>
+      </div>
+
+      <div class="ls-stage" ref={stageRef}>
         <svg
           ref={svgRef}
           class="ls-canvas"
-          viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`}
+          width={svgW}
+          height={svgH}
+          viewBox={`0 0 ${svgW} ${svgH}`}
           onPointerDown={onCanvasPointerDown}
         >
           {circuit.wires.map((w) => {
@@ -920,8 +987,6 @@ export default function LogicSim() {
           )}
         </svg>
       </div>
-
-      <p class="ls-hint">{t.hint}</p>
 
       {drag?.type === "palette" && drag.moved && (
         <div
