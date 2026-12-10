@@ -502,3 +502,19 @@
   text-align: center;
   border-color: var(--accent);
 }
+
+/* A display part: four inputs on the left, the number they make in the middle. */
+.ls-node.ls-display {
+  fill: color-mix(in srgb, #0ea5e9 10%, var(--surface));
+  stroke: #0ea5e9;
+}
+
+.ls-display-value {
+  font:
+    700 28px system-ui,
+    sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: currentColor;
+  pointer-events: none;
+}
