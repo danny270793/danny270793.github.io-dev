@@ -171,6 +171,8 @@ export interface Translations {
     builtinNote: string;
     power: string;
     bjt: string;
+    number8: string;
+    display8: string;
     invertedOut: string;
     plainOut: string;
     transistor: string;
@@ -389,7 +391,7 @@ export const translations: Record<Language, Translations> = {
       display: "4 bits display",
       up: "Up",
       down: "Down",
-      numberValue: "Number from 0 to 15",
+      numberValue: "Number",
       pinIn: "Input",
       pinOut: "Output",
       saveAsComponent: "Save as component…",
@@ -453,6 +455,8 @@ export const translations: Record<Language, Translations> = {
         "This is how the gate is built. Flip the switches to see the current go through. It cannot be changed here: use Save as new component to make a copy of your own.",
       power: "Power supply",
       bjt: "Transistor",
+      number8: "8 bits number",
+      display8: "8 bits display",
       invertedOut: "inverted",
       plainOut: "not inverted",
       transistor: "Transistor",
@@ -674,7 +678,7 @@ export const translations: Record<Language, Translations> = {
       display: "Visor de 4 bits",
       up: "Subir",
       down: "Bajar",
-      numberValue: "Número de 0 a 15",
+      numberValue: "Número",
       pinIn: "Entrada",
       pinOut: "Salida",
       saveAsComponent: "Guardar como componente…",
@@ -740,6 +744,8 @@ export const translations: Record<Language, Translations> = {
         "Así está hecha la compuerta. Cambia los interruptores para ver pasar la corriente. Aquí no se puede modificar: usa Guardar como componente nuevo para hacerte una copia propia.",
       power: "Fuente de alimentación",
       bjt: "Transistor",
+      number8: "Número de 8 bits",
+      display8: "Visor de 8 bits",
       invertedOut: "invertida",
       plainOut: "sin invertir",
       transistor: "Transistor",
