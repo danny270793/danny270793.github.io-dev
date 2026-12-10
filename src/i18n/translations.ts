@@ -126,6 +126,9 @@ export interface Translations {
     menuComponents: string;
     canvasSaved: string;
     canvasesTitle: string;
+    newCanvas: string;
+    newComponent: string;
+    confirmNewCanvas: string;
     canvasNameLabel: string;
     confirmOpenCanvas: string;
     confirmDeleteCanvas: string;
@@ -394,6 +397,10 @@ export const translations: Record<Language, Translations> = {
       menuComponents: "Components",
       canvasSaved: "Canvas saved in this browser",
       canvasesTitle: "Canvases",
+      newCanvas: "New canvas",
+      newComponent: "New component",
+      confirmNewCanvas:
+        "Start a new canvas? What is on the canvas now is not saved and will be lost.",
       canvasNameLabel: "Canvas name",
       confirmOpenCanvas: "Replace what is on the canvas with this saved one?",
       confirmDeleteCanvas: "Delete this saved canvas?",
@@ -667,6 +674,10 @@ export const translations: Record<Language, Translations> = {
       menuComponents: "Componentes",
       canvasSaved: "Lienzo guardado en este navegador",
       canvasesTitle: "Lienzos",
+      newCanvas: "Nuevo lienzo",
+      newComponent: "Nuevo componente",
+      confirmNewCanvas:
+        "¿Empezar un lienzo nuevo? Lo que hay ahora en el lienzo no está guardado y se perderá.",
       canvasNameLabel: "Nombre del lienzo",
       confirmOpenCanvas:
         "¿Reemplazar lo que hay en el lienzo por este guardado?",
