@@ -120,7 +120,12 @@ export interface Translations {
     save: string;
     cancel: string;
     edit: string;
-    saveChanges: string;
+    saveCanvas: string;
+    saveAsNew: string;
+    saveOptions: string;
+    canvasSaved: string;
+    canvasLoaded: string;
+    confirmReplaceCanvas: string;
     deleteComponent: string;
     confirmDeleteComponent: string;
     componentsTitle: string;
@@ -362,12 +367,17 @@ export const translations: Record<Language, Translations> = {
       numberValue: "Number from 0 to 15",
       pinIn: "Input box",
       pinOut: "Output box",
-      saveAsComponent: "Save canvas as component",
+      saveAsComponent: "Save as component…",
       nameLabel: "Component name",
       save: "Save",
       cancel: "Cancel",
       edit: "Edit",
-      saveChanges: "Save changes",
+      saveCanvas: "Save canvas to a file",
+      saveAsNew: "Save as new component…",
+      saveOptions: "More ways to save",
+      canvasSaved: "Canvas saved to a file",
+      canvasLoaded: "canvas loaded",
+      confirmReplaceCanvas: "Replace the canvas with the one in the file?",
       deleteComponent: "Delete",
       confirmDeleteComponent:
         "Delete this component? Every copy of it is removed too.",
@@ -394,7 +404,7 @@ export const translations: Record<Language, Translations> = {
       duplicateInput: "Two input boxes cannot have the same name.",
       duplicateOutput: "Two output boxes cannot have the same name.",
       exportComponents: "Export components",
-      importComponents: "Import components",
+      importComponents: "Import",
       exportedCount: "components exported",
       importedCount: "components imported",
       importedSkipped: "already there",
@@ -613,12 +623,17 @@ export const translations: Record<Language, Translations> = {
       numberValue: "Número de 0 a 15",
       pinIn: "Caja de entrada",
       pinOut: "Caja de salida",
-      saveAsComponent: "Guardar lienzo como componente",
+      saveAsComponent: "Guardar como componente…",
       nameLabel: "Nombre del componente",
       save: "Guardar",
       cancel: "Cancelar",
       edit: "Editar",
-      saveChanges: "Guardar cambios",
+      saveCanvas: "Guardar el lienzo en un archivo",
+      saveAsNew: "Guardar como componente nuevo…",
+      saveOptions: "Más formas de guardar",
+      canvasSaved: "Lienzo guardado en un archivo",
+      canvasLoaded: "lienzo cargado",
+      confirmReplaceCanvas: "¿Reemplazar el lienzo por el del archivo?",
       deleteComponent: "Borrar",
       confirmDeleteComponent:
         "¿Borrar este componente? También se quitan todas sus copias.",
@@ -646,7 +661,7 @@ export const translations: Record<Language, Translations> = {
       duplicateInput: "Dos cajas de entrada no pueden tener el mismo nombre.",
       duplicateOutput: "Dos cajas de salida no pueden tener el mismo nombre.",
       exportComponents: "Exportar componentes",
-      importComponents: "Importar componentes",
+      importComponents: "Importar",
       exportedCount: "componentes exportados",
       importedCount: "componentes importados",
       importedSkipped: "ya estaban",

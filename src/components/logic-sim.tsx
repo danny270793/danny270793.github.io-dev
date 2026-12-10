@@ -16,8 +16,9 @@ import {
   outputKey,
   outputPorts,
   parseCircuit,
+  exportCanvas,
   exportComponents,
-  importComponents,
+  importAny,
   IMPORT_MAX_SIZE,
   parseComponents,
   partHeight,
@@ -47,8 +48,8 @@ const COMPONENTS_KEY = "logic-sim-components";
 const FIRST_SIZE = { w: 960, h: 560 };
 /** Empty room kept around the parts when the canvas has to grow to hold them. */
 const EDGE = 40;
-/** What each bit of a number part is worth, highest first. */
-const NUMBER_WEIGHTS = ["8", "4", "2", "1"];
+/** Names of the four bits, highest first: A3 is worth 8, A0 is worth 1. */
+const BIT_NAMES = ["A3", "A2", "A1", "A0"];
 
 /** Boxes that mark the ports of a component, listed with the saved components in the sidebar. */
 const COMPONENT_BOXES: PartKind[] = ["pinIn", "pinOut"];
@@ -170,6 +171,8 @@ export default function LogicSim() {
   /** Good news for the user, such as what an import brought in. */
   const [notice, setNotice] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const saveMenuRef = useRef<HTMLDivElement>(null);
+  const [saveMenuOpen, setSaveMenuOpen] = useState(false);
   const [selected, setSelectedState] = useState<Selection>(NOTHING);
   const [drag, setDrag] = useState<Drag | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -186,6 +189,24 @@ export default function LogicSim() {
     setNameDraft(null);
     setRenameDraft(null);
   }, [selected.parts.join(","), active]);
+
+  // The Save menu closes on a press outside it, or Escape.
+  useEffect(() => {
+    if (!saveMenuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!saveMenuRef.current?.contains(e.target as Node))
+        setSaveMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSaveMenuOpen(false);
+    };
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [saveMenuOpen]);
 
   const lib = useMemo(() => libraryOf(components), [components]);
   const activeRef = useRef(active);
@@ -689,7 +710,9 @@ export default function LogicSim() {
     return true;
   };
 
-  /** Saves the canvas under a name. It shows up in the palette as one box, and its tab opens. */
+  /** Saves what is on screen as a new component under a name, and opens it in a tab of its own.
+   * From the canvas, the canvas is emptied for the next build. From a component's tab it makes a
+   * copy: the component being edited keeps what it had saved, and its tab closes. */
   const saveAsComponent = () => {
     const name = (naming ?? "").trim().slice(0, 40);
     if (!name) {
@@ -697,17 +720,28 @@ export default function LogicSim() {
       return;
     }
     if (refuseDuplicateNames(circuit)) return;
-    // The canvas becomes the component: it is emptied for the next build, and the component
-    // opens in a tab of its own, ready to be tuned.
+    const from = active;
     const id = newId();
     setComponents((list) => [...list, { id, name, circuit }]);
-    setEdits((all) => ({ ...all, [id]: circuit }));
-    setOpenTabs((tabs) => [...tabs, id]);
-    setMain(EMPTY);
+    setEdits((all) => {
+      const { [from]: _source, ...rest } = all;
+      return { ...rest, [id]: circuit };
+    });
+    setOpenTabs((tabs) => [...tabs.filter((x) => x !== from), id]);
+    if (from === MAIN) setMain(EMPTY);
     setActive(id);
     setSelected(NOTHING);
     setNaming(null);
     setMessage("");
+    setNotice("");
+  };
+
+  /** Asks for a name for a new component. A copy of a component starts from its own name. */
+  const askForName = () => {
+    const source = components.find((c) => c.id === active);
+    setNaming(source ? `${source.name} 2` : "");
+    setMessage("");
+    setSaveMenuOpen(false);
   };
 
   /** True when the tab holds edits that are not saved into the component yet. */
@@ -727,31 +761,53 @@ export default function LogicSim() {
 
   // ── Sharing ──
 
-  /** Downloads every component as one JSON file, with a version so later releases can still read it. */
-  const exportAll = () => {
-    const blob = new Blob([exportComponents(components)], {
-      type: "application/json",
-    });
+  /** Hands the browser a JSON file to download. */
+  const download = (text: string, name: string) => {
+    const blob = new Blob([text], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `logic-components-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = name;
     document.body.appendChild(link);
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+  };
+
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  /** Downloads every component as one JSON file, with a version so later releases can still read it. */
+  const exportAll = () => {
+    download(exportComponents(components), `logic-components-${today()}.json`);
     setMessage("");
     setNotice(`${components.length} ${t.exportedCount}`);
   };
 
-  /** Adds the components of a file to the library. Nothing is changed unless the whole file reads. */
+  /** Downloads the canvas as a JSON file, with the components it uses so it works on its own. */
+  const saveCanvasFile = () => {
+    setSaveMenuOpen(false);
+    if (circuit.parts.length === 0) return;
+    download(exportCanvas(circuit, components), `logic-canvas-${today()}.json`);
+    setMessage("");
+    setNotice(t.canvasSaved);
+  };
+
+  /** What the Save button does on its own: write the canvas to a file, or save the open component. */
+  const primarySave = () => {
+    setSaveMenuOpen(false);
+    if (active === MAIN) saveCanvasFile();
+    else saveTab(active);
+  };
+
+  /** Reads a components file or a canvas file. Nothing changes unless the whole file reads.
+   * A canvas file replaces the main canvas, so it asks first when there is something on it. */
   const importFile = async (file: File) => {
     setNotice("");
     if (file.size > IMPORT_MAX_SIZE) {
       setMessage(t.importInvalid);
       return;
     }
-    const result = importComponents(await file.text(), components, newId);
+    const result = importAny(await file.text(), components, newId);
     if (result.ok === false) {
       setMessage(
         result.error === "newer"
@@ -762,10 +818,23 @@ export default function LogicSim() {
       );
       return;
     }
+    if (
+      result.kind === "canvas" &&
+      main.parts.length > 0 &&
+      !confirm(t.confirmReplaceCanvas)
+    )
+      return;
     setComponents(result.components);
+    if (result.kind === "canvas") {
+      setMain(result.canvas);
+      setActive(MAIN);
+      setSelected(NOTHING);
+      setNaming(null);
+    }
     setMessage("");
     setNotice(
       [
+        result.kind === "canvas" ? t.canvasLoaded : "",
         `${result.added} ${t.importedCount}`,
         result.skipped > 0 ? `${result.skipped} ${t.importedSkipped}` : "",
         result.dropped > 0 ? `${result.dropped} ${t.importedDropped}` : "",
@@ -862,16 +931,53 @@ export default function LogicSim() {
       <header class="ls-header">
         <div class="ls-bar ls-appbar">
           <strong class="ls-title">{t.title}</strong>
-          {active !== MAIN && (
+          <div class="ls-split" ref={saveMenuRef}>
             <button
               type="button"
-              class="ls-run"
-              disabled={!isDirty(active)}
-              onClick={() => saveTab(active)}
+              class="ls-run ls-split-main"
+              disabled={
+                active === MAIN ? circuit.parts.length === 0 : !isDirty(active)
+              }
+              onClick={primarySave}
             >
-              {t.saveChanges}
+              {t.save}
             </button>
-          )}
+            <button
+              type="button"
+              class="ls-run ls-split-toggle"
+              aria-haspopup="menu"
+              aria-expanded={saveMenuOpen}
+              aria-label={t.saveOptions}
+              onClick={() => setSaveMenuOpen((open) => !open)}
+            >
+              ▾
+            </button>
+            {saveMenuOpen && (
+              <div class="ls-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="ls-menu-item"
+                  disabled={
+                    active === MAIN
+                      ? circuit.parts.length === 0
+                      : !isDirty(active)
+                  }
+                  onClick={primarySave}
+                >
+                  {active === MAIN ? t.saveCanvas : t.save}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="ls-menu-item"
+                  onClick={askForName}
+                >
+                  {active === MAIN ? t.saveAsComponent : t.saveAsNew}
+                </button>
+              </div>
+            )}
+          </div>
           <button type="button" class="ls-btn" onClick={clear}>
             {t.clear}
           </button>
@@ -885,18 +991,6 @@ export default function LogicSim() {
           >
             {t.autoAlign}
           </button>
-          {active === MAIN && naming === null && (
-            <button
-              type="button"
-              class="ls-btn"
-              onClick={() => {
-                setNaming("");
-                setMessage("");
-              }}
-            >
-              {t.saveAsComponent}
-            </button>
-          )}
           <button
             type="button"
             class="ls-btn"
@@ -928,7 +1022,7 @@ export default function LogicSim() {
           {!sim.stable && <span class="ls-warn">{t.unstable}</span>}
         </div>
 
-        {active === MAIN && naming !== null && (
+        {naming !== null && (
           <form
             class="ls-bar ls-name"
             onSubmit={(e) => {
@@ -1161,7 +1255,7 @@ export default function LogicSim() {
                           y={p.y}
                           class="ls-pin ls-pin-in"
                         >
-                          {NUMBER_WEIGHTS[bit]}
+                          {BIT_NAMES[bit]}
                         </text>
                       ))}
                       <text
@@ -1240,7 +1334,7 @@ export default function LogicSim() {
                           y={p.y}
                           class="ls-pin ls-pin-out"
                         >
-                          {NUMBER_WEIGHTS[bit]}
+                          {BIT_NAMES[bit]}
                         </text>
                       ))}
                     </>
