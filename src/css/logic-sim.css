@@ -83,6 +83,7 @@
 }
 .ls-palette {
   grid-area: side;
+  min-height: 0;
   display: grid;
   gap: 0.4rem;
   align-content: start;
@@ -286,22 +287,6 @@
   pointer-events: none;
 }
 
-.ls-help {
-  margin-top: 0.5rem;
-  font-size: 0.85rem;
-  color: var(--muted, inherit);
-}
-
-.ls-help summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.ls-help p {
-  margin: 0.5rem 0 0;
-  line-height: 1.45;
-}
-
 .ls-appbar + .ls-bar,
 .ls-header > p.ls-warn {
   margin: 0;
@@ -323,8 +308,7 @@
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
-  .ls-palette-title,
-  .ls-help {
+  .ls-palette-title {
     grid-column: 1 / -1;
   }
 }
@@ -386,6 +370,7 @@
 /* Properties: the options of whatever is selected, on the right. */
 .ls-inspector {
   grid-area: inspector;
+  min-height: 0;
   display: grid;
   gap: 0.6rem;
   align-content: start;
@@ -479,4 +464,57 @@
 .ls-node.ls-error {
   stroke: #dc2626;
   stroke-width: 3;
+}
+
+/* A number part: up button, number, down button. */
+.ls-node.ls-number {
+  fill: color-mix(in srgb, #f59e0b 12%, var(--surface));
+  stroke: #f59e0b;
+}
+
+.ls-num {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+}
+
+.ls-num-btn,
+.ls-num-input {
+  box-sizing: border-box;
+  height: 28px;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.ls-num-btn {
+  width: 30px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.ls-num-input {
+  min-width: 0;
+  flex: 1;
+  text-align: center;
+  border-color: var(--accent);
+}
+
+/* A display part: four inputs on the left, the number they make in the middle. */
+.ls-node.ls-display {
+  fill: color-mix(in srgb, #0ea5e9 10%, var(--surface));
+  stroke: #0ea5e9;
+}
+
+.ls-display-value {
+  font:
+    700 28px system-ui,
+    sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: currentColor;
+  pointer-events: none;
 }
