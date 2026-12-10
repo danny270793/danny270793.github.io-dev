@@ -565,50 +565,9 @@
   cursor: default;
 }
 
-/* Gate drawings in the Properties panel. */
 .ls-gate {
   display: grid;
   gap: 0.5rem;
-}
-
-.gd {
-  width: 100%;
-  height: auto;
-  color: var(--text, currentColor);
-}
-
-.gd-wire {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-}
-
-.gd-rail {
-  stroke: currentColor;
-}
-
-.gd-bubble {
-  fill: var(--surface-solid, var(--surface));
-  stroke: currentColor;
-  stroke-width: 1.5;
-}
-
-.gd-dot {
-  fill: currentColor;
-}
-
-.gd-label,
-.gd-input {
-  font:
-    600 13px system-ui,
-    sans-serif;
-  fill: currentColor;
-  dominant-baseline: central;
-}
-
-.gd-input {
-  font-size: 12px;
 }
 
 .ls-truth {
@@ -697,4 +656,24 @@
 
 .gs-on .gs-body {
   fill: color-mix(in srgb, #22c55e 28%, var(--surface-solid, var(--surface)));
+}
+
+/* The simple pieces gates are made of. */
+.gs-power {
+  fill: #facc15;
+  stroke: #a16207;
+}
+
+.gs-dot {
+  fill: currentColor;
+  pointer-events: none;
+}
+
+.gs-tag {
+  font:
+    10px system-ui,
+    sans-serif;
+  fill: currentColor;
+  opacity: 0.7;
+  pointer-events: none;
 }
