@@ -43,6 +43,8 @@ export interface Part {
   on?: boolean;
   /** Which saved component a `custom` part is an instance of. */
   component?: string;
+  /** Name given to a switch, light or input/output box. A placed component shows it on its port. */
+  name?: string;
 }
 
 export interface Wire {
@@ -510,6 +512,94 @@ export function partsInRect(
     .map((p) => p.id);
 }
 
+/** Tidies the layout: parts go in columns by how far they are from the inputs, so signals flow
+ * left to right, and each column is ordered to keep wires short. Only positions change. */
+export function autoLayout(
+  circuit: Circuit,
+  lib: Library,
+  bounds: { width: number; height: number },
+): Circuit {
+  const { parts, wires } = circuit;
+  if (parts.length === 0) return circuit;
+  const margin = 24;
+
+  // Column of a part: the longest chain of wires leading to it. The cap keeps loops finite.
+  const depth = new Map(parts.map((p) => [p.id, 0]));
+  for (let pass = 0; pass < parts.length; pass++) {
+    let changed = false;
+    for (const w of wires) {
+      const next = (depth.get(w.from) ?? 0) + 1;
+      if (next > (depth.get(w.to) ?? 0) && next < parts.length) {
+        depth.set(w.to, next);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+
+  const columns = new Map<number, Part[]>();
+  for (const p of parts) {
+    const d = depth.get(p.id) ?? 0;
+    columns.set(d, [...(columns.get(d) ?? []), p]);
+  }
+  const count = Math.max(...columns.keys()) + 1;
+  const gapX =
+    count > 1
+      ? Math.max(
+          24,
+          Math.min(
+            90,
+            (bounds.width - margin * 2 - NODE_WIDTH * count) / (count - 1),
+          ),
+        )
+      : 0;
+
+  const placed = new Map<string, { x: number; y: number }>();
+  for (let d = 0; d < count; d++) {
+    const column = columns.get(d) ?? [];
+    // Sit near the parts that feed this one; a part with no feeder keeps its current height.
+    const key = (p: Part) => {
+      const centres = wires
+        .filter((w) => w.to === p.id && placed.has(w.from))
+        .map((w) => {
+          const src = placed.get(w.from)!;
+          const source = parts.find((q) => q.id === w.from)!;
+          return src.y + partHeight(source, lib) / 2;
+        });
+      return centres.length > 0
+        ? centres.reduce((a, b) => a + b, 0) / centres.length
+        : p.y + partHeight(p, lib) / 2;
+    };
+    const ordered = column
+      .map((p) => ({ p, k: key(p) }))
+      .sort((a, b) => a.k - b.k || a.p.x - b.p.x);
+    const heights = ordered.map(({ p }) => partHeight(p, lib));
+    const sum = heights.reduce((a, b) => a + b, 0);
+    const room = bounds.height - margin * 2;
+    const gapY =
+      ordered.length > 1
+        ? Math.max(8, Math.min(28, (room - sum) / (ordered.length - 1)))
+        : 0;
+    const total = sum + gapY * (ordered.length - 1);
+    let y = Math.max(margin, (bounds.height - total) / 2);
+    const x = Math.min(
+      bounds.width - NODE_WIDTH,
+      margin + d * (NODE_WIDTH + gapX),
+    );
+    ordered.forEach(({ p }, i) => {
+      placed.set(p.id, {
+        x: Math.round(x),
+        y: Math.round(Math.min(y, bounds.height - heights[i])),
+      });
+      y += heights[i] + gapY;
+    });
+  }
+  return {
+    ...circuit,
+    parts: parts.map((p) => ({ ...p, ...placed.get(p.id)! })),
+  };
+}
+
 const isNumber = (n: unknown): n is number =>
   typeof n === "number" && Number.isFinite(n);
 
@@ -528,6 +618,7 @@ export function parseCircuit(raw: unknown): Circuit {
       isNumber(p.y) &&
       (p.kind !== "custom" || typeof p.component === "string"),
   );
+  for (const p of parts) if (typeof p.name !== "string") delete p.name;
   const ids = new Set(parts.map((p) => p.id));
   const wires = (Array.isArray(data.wires) ? data.wires : []).filter(
     (w): w is Wire =>
