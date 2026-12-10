@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { translations } from "../i18n/translations";
 import {
-  NUMBER_MAX,
+  numberLimit,
   PART_HEADER,
-  numberValue,
+  partNumber,
   PART_KINDS,
   autoLayout,
   expandView,
@@ -168,10 +168,23 @@ function GateInfo({ gate, onOpen }: { gate: GateName; onOpen: () => void }) {
 
 /** Names of the four bits, highest first: A3 is worth 8, A0 is worth 1. */
 const BIT_NAMES = ["A3", "A2", "A1", "A0"];
+/** Names of the eight bits of an 8 bits number or display, lowest first, top to bottom. */
+const BYTE_NAMES = ["A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7"];
+
+/** The bit names written beside the ports of a number or display part. */
+const bitNames = (kind: PartKind) =>
+  kind === "number8" || kind === "display8" ? BYTE_NAMES : BIT_NAMES;
 
 /** What the Parts list offers: the input, the output, the power supply and the transistor. Everything
  * else (gates, number and display) is built by the user from these, and saved as a component. */
-const PARTS_LIST: PartKind[] = ["pinIn", "pinOut", "power", "bjt"];
+const PARTS_LIST: PartKind[] = [
+  "pinIn",
+  "pinOut",
+  "power",
+  "bjt",
+  "number8",
+  "display8",
+];
 
 const EMPTY: Circuit = { parts: [], wires: [] };
 /** Id of the main canvas tab. Component tabs use the component's id. */
@@ -839,10 +852,10 @@ export default function LogicSim() {
   const duplicateIds = new Set(duplicatePins(circuit).map((p) => p.id));
 
   /** Sets the number a `number` part shows, kept to 0 to 15. */
-  const setNumber = (id: string, value: number) =>
+  const setNumber = (id: string, value: number, kind: PartKind) =>
     updatePart(id, {
       value: Number.isFinite(value)
-        ? Math.min(NUMBER_MAX, Math.max(0, Math.round(value)))
+        ? Math.min(numberLimit(kind), Math.max(0, Math.round(value)))
         : 0,
     });
 
@@ -1735,7 +1748,7 @@ export default function LogicSim() {
                       rx={10}
                       class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}${GATE_KINDS.includes(part.kind) || PIECE_KINDS.includes(part.kind) || part.kind === "bjt" ? " ls-gate-hit" : ""}`}
                     />
-                    {part.kind === "display" ? (
+                    {part.kind === "display" || part.kind === "display8" ? (
                       <>
                         {inputPorts(part, lib).map((p, bit) => (
                           <text
@@ -1744,7 +1757,7 @@ export default function LogicSim() {
                             y={p.y}
                             class="ls-pin ls-pin-in"
                           >
-                            {BIT_NAMES[bit]}
+                            {bitNames(part.kind)[bit]}
                           </text>
                         ))}
                         <text
@@ -1755,7 +1768,7 @@ export default function LogicSim() {
                           {sim.numbers.get(part.id) ?? 0}
                         </text>
                       </>
-                    ) : part.kind === "number" ? (
+                    ) : part.kind === "number" || part.kind === "number8" ? (
                       <>
                         <foreignObject
                           x={part.x + 8}
@@ -1770,7 +1783,11 @@ export default function LogicSim() {
                               class="ls-num-btn"
                               aria-label={t.up}
                               onClick={() =>
-                                setNumber(part.id, numberValue(part) + 1)
+                                setNumber(
+                                  part.id,
+                                  partNumber(part) + 1,
+                                  part.kind,
+                                )
                               }
                             >
                               ▲
@@ -1779,9 +1796,9 @@ export default function LogicSim() {
                               class="ls-num-input"
                               type="number"
                               min={0}
-                              max={NUMBER_MAX}
-                              aria-label={t.numberValue}
-                              value={numberValue(part)}
+                              max={numberLimit(part.kind)}
+                              aria-label={`${t.numberValue} (0–${numberLimit(part.kind)})`}
+                              value={partNumber(part)}
                               onInput={(e) => {
                                 const field = e.target as HTMLInputElement;
                                 if (field.value.trim() === "") return;
@@ -1789,18 +1806,19 @@ export default function LogicSim() {
                                 if (
                                   Number.isInteger(n) &&
                                   n >= 0 &&
-                                  n <= NUMBER_MAX
+                                  n <= numberLimit(part.kind)
                                 ) {
-                                  setNumber(part.id, n);
+                                  setNumber(part.id, n, part.kind);
                                 } else {
                                   // Out of range: show the last valid number again.
-                                  field.value = String(numberValue(part));
+                                  field.value = String(partNumber(part));
                                 }
                               }}
                               onChange={(e) =>
                                 setNumber(
                                   part.id,
                                   Number((e.target as HTMLInputElement).value),
+                                  part.kind,
                                 )
                               }
                             />
@@ -1809,7 +1827,11 @@ export default function LogicSim() {
                               class="ls-num-btn"
                               aria-label={t.down}
                               onClick={() =>
-                                setNumber(part.id, numberValue(part) - 1)
+                                setNumber(
+                                  part.id,
+                                  partNumber(part) - 1,
+                                  part.kind,
+                                )
                               }
                             >
                               ▼
@@ -1823,7 +1845,7 @@ export default function LogicSim() {
                             y={p.y}
                             class="ls-pin ls-pin-out"
                           >
-                            {BIT_NAMES[bit]}
+                            {bitNames(part.kind)[bit]}
                           </text>
                         ))}
                       </>
