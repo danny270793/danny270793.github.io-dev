@@ -262,10 +262,12 @@ export function applyGate(kind: PartKind, ins: boolean[]): boolean {
       return !(a && b);
     case "nor":
       return !(a || b);
+    // A transistor passes its power when its control is on, and gives ground when it is off.
     case "transistor":
-      return a && b;
+      return b ? a : false;
+    // The inverting one passes its power when its control is off.
     case "transistorInv":
-      return a && !b;
+      return b ? false : a;
     case "join":
       return a || b;
     default:
@@ -429,6 +431,9 @@ export function simulate(
         continue;
       const ins = Array.from({ length: inputCount(p, lib) }, (_, i) => {
         const src = sourceOf.get(`${p.id}:${i}`);
+        // A transistor with nothing on its power pin has its own VDD: it is 1.
+        if (src === undefined && i === 0 && TRANSISTORS.has(p.kind))
+          return true;
         return src !== undefined && values.get(src) === true;
       });
       const v =
@@ -1186,6 +1191,9 @@ export function importAny(
     : importComponents(text, existing, nextId);
 }
 
+/** Switch parts: their first input is their power (VDD when nothing is wired to it). */
+const TRANSISTORS = new Set<PartKind>(["transistor", "transistorInv"]);
+
 /** Transistors each gate is built from in the simplified version: a transistor is a switch.
  * They match the definitions in `BUILTIN_GATES`. */
 export const GATE_TRANSISTORS: Partial<Record<PartKind, number>> = {
@@ -1279,7 +1287,6 @@ function inSeries(key: string, name: string, kind: PartKind): Component {
     key,
     name,
     [
-      piece("power", "power", 60, 70),
       piece("t1", kind, 300, 90),
       piece("t2", kind, 520, 90),
       box("A", "pinIn", 60, 230, "A"),
@@ -1287,7 +1294,6 @@ function inSeries(key: string, name: string, kind: PartKind): Component {
       box("Y", "pinOut", 760, 100, "Y"),
     ],
     [
-      ["power", 0, "t1", 0],
       ["A", 0, "t1", 1],
       ["t1", 0, "t2", 0],
       ["B", 0, "t2", 1],
@@ -1302,7 +1308,6 @@ function inParallel(key: string, name: string, kind: PartKind): Component {
     key,
     name,
     [
-      piece("power", "power", 60, 200),
       piece("t1", kind, 320, 70),
       piece("t2", kind, 320, 290),
       piece("join", "join", 580, 180),
@@ -1311,8 +1316,6 @@ function inParallel(key: string, name: string, kind: PartKind): Component {
       box("Y", "pinOut", 800, 200, "Y"),
     ],
     [
-      ["power", 0, "t1", 0],
-      ["power", 0, "t2", 0],
       ["A", 0, "t1", 1],
       ["B", 0, "t2", 1],
       ["t1", 0, "join", 0],
@@ -1329,13 +1332,11 @@ export const BUILTIN_GATES: Component[] = [
     "not",
     "NOT",
     [
-      piece("power", "power", 60, 70),
       piece("t", "transistorInv", 340, 90),
       box("A", "pinIn", 60, 230, "A"),
       box("Y", "pinOut", 620, 100, "Y"),
     ],
     [
-      ["power", 0, "t", 0],
       ["A", 0, "t", 1],
       ["t", 0, "Y", 0],
     ],
