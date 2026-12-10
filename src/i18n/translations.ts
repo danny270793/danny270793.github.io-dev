@@ -409,7 +409,7 @@ export const translations: Record<Language, Translations> = {
       outputsLabel: "Outputs",
       duplicateInput: "Two input boxes cannot have the same name.",
       duplicateOutput: "Two output boxes cannot have the same name.",
-      exportComponents: "Export components",
+      exportComponents: "Export",
       transistors: "Transistors",
       xorNote:
         "Ā and B̄ come from two NOT gates, which are counted in the 12 transistors.",
@@ -671,7 +671,7 @@ export const translations: Record<Language, Translations> = {
       outputsLabel: "Salidas",
       duplicateInput: "Dos cajas de entrada no pueden tener el mismo nombre.",
       duplicateOutput: "Dos cajas de salida no pueden tener el mismo nombre.",
-      exportComponents: "Exportar componentes",
+      exportComponents: "Exportar",
       transistors: "Transistores",
       xorNote:
         "Ā y B̄ salen de dos compuertas NOT, que están contadas en los 12 transistores.",
