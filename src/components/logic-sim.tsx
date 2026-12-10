@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { translations } from "../i18n/translations";
 import {
-  NODE_WIDTH,
+  PART_HEADER,
   PART_KINDS,
   autoLayout,
   clampShift,
@@ -14,6 +14,8 @@ import {
   parseCircuit,
   parseComponents,
   partHeight,
+  partWidth,
+  pinText,
   partsInRect,
   pinsIn,
   pinsOut,
@@ -185,7 +187,7 @@ export default function LogicSim() {
   // reachable. One drawing unit is one pixel, so the size doubles as the limit for moving parts.
   const svgW = Math.max(
     stage.w,
-    ...circuit.parts.map((p) => p.x + NODE_WIDTH + EDGE),
+    ...circuit.parts.map((p) => p.x + partWidth(p, lib) + EDGE),
   );
   const svgH = Math.max(
     stage.h,
@@ -262,23 +264,6 @@ export default function LogicSim() {
       : base;
   };
 
-  /** Name shown when the pointer rests on a port of a placed component: the name given to the
-   * matching input or output box, or its position when it has none. */
-  const portTitle = (
-    part: Part,
-    dir: "in" | "out",
-    index: number,
-  ): string | null => {
-    if (part.kind !== "custom") return null;
-    const def = lib.get(part.component ?? "");
-    if (!def) return null;
-    const pin = (dir === "in" ? pinsIn(def.circuit) : pinsOut(def.circuit))[
-      index
-    ];
-    const fallback = `${dir === "in" ? t.pinIn : t.pinOut} ${index + 1}`;
-    return pin?.name?.trim() || fallback;
-  };
-
   /** Client pixels to circuit coordinates. */
   const toCircuit = (clientX: number, clientY: number) => {
     const svg = svgRef.current;
@@ -313,7 +298,10 @@ export default function LogicSim() {
       kind,
       x: Math.max(
         0,
-        Math.min(boundsRef.current.width - NODE_WIDTH, Math.round(x)),
+        Math.min(
+          boundsRef.current.width - partWidth(shape, libRef.current),
+          Math.round(x),
+        ),
       ),
       y: Math.max(
         0,
@@ -397,13 +385,12 @@ export default function LogicSim() {
           e.clientX <= rect.right &&
           e.clientY >= rect.top &&
           e.clientY <= rect.bottom;
-        const height = partHeight(
-          { kind: d.kind, component: d.component },
-          libRef.current,
-        );
+        const shape = { kind: d.kind, component: d.component };
+        const height = partHeight(shape, libRef.current);
+        const width = partWidth(shape, libRef.current);
         if (d.moved && inside) {
           const p = toCircuit(e.clientX, e.clientY);
-          addPart(d.kind, p.x - NODE_WIDTH / 2, p.y - height / 2, d.component);
+          addPart(d.kind, p.x - width / 2, p.y - height / 2, d.component);
         } else if (!d.moved) {
           // A tap adds the part in a free spot, for touch screens and keyboards.
           const n = circuitRef.current.parts.length;
@@ -543,6 +530,13 @@ export default function LogicSim() {
     only && ["input", "output", "pinIn", "pinOut"].includes(only.kind)
       ? only
       : undefined;
+
+  /** Changes one part's own settings: its name, or the position of a switch. */
+  const updatePart = (id: string, change: Partial<Part>) =>
+    setCircuit((c) => ({
+      ...c,
+      parts: c.parts.map((p) => (p.id === id ? { ...p, ...change } : p)),
+    }));
 
   const deleteSelected = () => {
     const sel = selectedRef.current;
@@ -777,27 +771,6 @@ export default function LogicSim() {
           >
             {t.autoAlign}
           </button>
-          {nameable && (
-            <input
-              class="ls-input ls-rename"
-              type="text"
-              maxLength={24}
-              placeholder={t.boxName}
-              aria-label={t.boxName}
-              value={nameable.name ?? ""}
-              onInput={(e) => {
-                const name = (e.target as HTMLInputElement).value;
-                setCircuit((c) => ({
-                  ...c,
-                  parts: c.parts.map((p) =>
-                    p.id === nameable.id
-                      ? { ...p, name: name || undefined }
-                      : p,
-                  ),
-                }));
-              }}
-            />
-          )}
           {naming === null && (
             <button
               type="button"
@@ -999,6 +972,11 @@ export default function LogicSim() {
 
           {circuit.parts.map((part) => {
             const h = partHeight(part, lib);
+            const w = partWidth(part, lib);
+            const def =
+              part.kind === "custom"
+                ? lib.get(part.component ?? "")
+                : undefined;
             const value = live?.values.get(part.id) === true;
             const isSelected = selected.parts.includes(part.id);
             const showsValue =
@@ -1013,18 +991,50 @@ export default function LogicSim() {
                   <rect
                     x={part.x}
                     y={part.y}
-                    width={NODE_WIDTH}
+                    width={w}
                     height={h}
                     rx={10}
                     class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}`}
                   />
-                  <text
-                    x={part.x + NODE_WIDTH / 2}
-                    y={part.y + h / 2}
-                    class="ls-label"
-                  >
-                    {labelOf(part).slice(0, 14)}
-                  </text>
+                  {part.kind === "custom" && def ? (
+                    <>
+                      <text
+                        x={part.x + 12}
+                        y={part.y + PART_HEADER / 2 + 1}
+                        class="ls-label ls-title-text"
+                      >
+                        {def.name.slice(0, 22)}
+                      </text>
+                      {inputPorts(part, lib).map((p, i) => (
+                        <text
+                          key={`in${i}`}
+                          x={p.x + 14}
+                          y={p.y}
+                          class="ls-pin ls-pin-in"
+                        >
+                          {pinText(pinsIn(def.circuit)[i], i)}
+                        </text>
+                      ))}
+                      {outputPorts(part, lib).map((p, i) => (
+                        <text
+                          key={`out${i}`}
+                          x={p.x - 14}
+                          y={p.y}
+                          class="ls-pin ls-pin-out"
+                        >
+                          {pinText(pinsOut(def.circuit)[i], i)}
+                        </text>
+                      ))}
+                    </>
+                  ) : (
+                    <text
+                      x={part.x + w / 2}
+                      y={part.y + h / 2}
+                      class="ls-label"
+                    >
+                      {labelOf(part).slice(0, 14)}
+                    </text>
+                  )}
                 </g>
                 {inputPorts(part, lib).map((p, i) => (
                   <circle
@@ -1034,9 +1044,7 @@ export default function LogicSim() {
                     r={7}
                     class="ls-port"
                     data-in={`${part.id}:${i}`}
-                  >
-                    <title>{portTitle(part, "in", i) ?? ""}</title>
-                  </circle>
+                  />
                 ))}
                 {outputPorts(part, lib).map((p, i) => {
                   const key = outputKey(part, i, lib);
@@ -1049,9 +1057,7 @@ export default function LogicSim() {
                       r={7}
                       class={`ls-port ls-out${on ? " ls-on" : ""}`}
                       onPointerDown={onOutputPointerDown(part, i)}
-                    >
-                      <title>{portTitle(part, "out", i) ?? ""}</title>
-                    </circle>
+                    />
                   );
                 })}
                 {part.kind === "custom" && (
@@ -1062,17 +1068,12 @@ export default function LogicSim() {
                     onPointerDown={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      const def = lib.get(part.component ?? "");
                       if (def) startEdit(def);
                     }}
                   >
                     <title>{t.edit}</title>
-                    <circle
-                      cx={part.x + NODE_WIDTH - 16}
-                      cy={part.y + 14}
-                      r={9}
-                    />
-                    <text x={part.x + NODE_WIDTH - 16} y={part.y + 14}>
+                    <circle cx={part.x + w - 16} cy={part.y + 11} r={8} />
+                    <text x={part.x + w - 16} y={part.y + 11}>
                       ✎
                     </text>
                   </g>
@@ -1092,6 +1093,103 @@ export default function LogicSim() {
           )}
         </svg>
       </div>
+
+      <aside class="ls-inspector" aria-label={t.properties}>
+        <span class="ls-palette-title">{t.properties}</span>
+        {!hasSelection && <p class="ls-muted">{t.nothingSelected}</p>}
+        {selected.wire && (
+          <>
+            <strong>{t.wireSelected}</strong>
+            <button type="button" class="ls-btn" onClick={deleteSelected}>
+              {t.deleteSelected}
+            </button>
+          </>
+        )}
+        {selected.parts.length > 1 && (
+          <>
+            <strong>
+              {selected.parts.length} {t.partsSelected}
+            </strong>
+            <button type="button" class="ls-btn" onClick={deleteSelected}>
+              {t.deleteSelected}
+            </button>
+          </>
+        )}
+        {only &&
+          (() => {
+            const def =
+              only.kind === "custom"
+                ? lib.get(only.component ?? "")
+                : undefined;
+            return (
+              <>
+                <strong>
+                  {def ? def.name : kindLabel(only.kind as Named)}
+                </strong>
+                {nameable && (
+                  <label class="ls-field">
+                    <span>{t.nameField}</span>
+                    <input
+                      class="ls-input"
+                      type="text"
+                      maxLength={24}
+                      placeholder={t.boxName}
+                      value={nameable.name ?? ""}
+                      onInput={(e) =>
+                        updatePart(nameable.id, {
+                          name:
+                            (e.target as HTMLInputElement).value || undefined,
+                        })
+                      }
+                    />
+                  </label>
+                )}
+                {(only.kind === "input" || only.kind === "pinIn") && (
+                  <label class="ls-check">
+                    <input
+                      type="checkbox"
+                      checked={only.on === true}
+                      onChange={(e) =>
+                        updatePart(only.id, {
+                          on: (e.target as HTMLInputElement).checked,
+                        })
+                      }
+                    />
+                    <span>{t.valueOn}</span>
+                  </label>
+                )}
+                {def && (
+                  <>
+                    <button
+                      type="button"
+                      class="ls-btn"
+                      onClick={() => startEdit(def)}
+                    >
+                      ✎ {t.edit}
+                    </button>
+                    <dl class="ls-ports">
+                      <dt>{t.inputsLabel}</dt>
+                      <dd>
+                        {pinsIn(def.circuit)
+                          .map((pin, i) => pinText(pin, i))
+                          .join(", ") || "—"}
+                      </dd>
+                      <dt>{t.outputsLabel}</dt>
+                      <dd>
+                        {pinsOut(def.circuit)
+                          .map((pin, i) => pinText(pin, i))
+                          .join(", ") || "—"}
+                      </dd>
+                    </dl>
+                  </>
+                )}
+                <button type="button" class="ls-btn" onClick={deleteSelected}>
+                  {t.deleteSelected}
+                </button>
+              </>
+            );
+          })()}
+      </aside>
 
       {drag?.type === "palette" && drag.moved && (
         <div
