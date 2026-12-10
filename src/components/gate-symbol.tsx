@@ -175,41 +175,53 @@ export function PieceSymbol({
   );
 }
 
-/** The drawing of a transistor part: the fixed diagram of a transistor with its three resistors,
- * power and ground. It is only drawn; the part itself just inverts, and passes, its input.
- * The input comes in through R3 to the base. The collector, pulled up to VDD by R2, is the inverted
- * output; the emitter, held to ground by R1, is the plain one. The node is 180 wide and 120 high. */
+/** The drawing of a transistor part: its resistors, its supply and ground, drawn the same way every time.
+ * Its base comes in from the left on the lower pin, and the supply on the upper pin. With nothing wired to
+ * the supply, the transistor uses its own: that is shown with a supply triangle, which goes away once a
+ * wire is connected. The collector gives the inverted output and the emitter the plain one. */
 export function BjtSymbol({
   x,
   y,
   selected,
+  supplied,
 }: {
   x: number;
   y: number;
   selected: boolean;
+  supplied: boolean;
 }) {
   const t = translations[useLang()].logicSim;
   const W = 180;
   const cx = x + 90; // the column of the collector and the emitter
+  const supplyY = y + 8;
   return (
     <g class={`gs${selected ? " gs-selected" : ""}`}>
       <path
         class="gs-lead"
         d={
-          // input -> R3 -> base plate
-          `M${x} ${y + 60} H${x + 28} M${x + 58} ${y + 60} H${x + 74}` +
+          // supply pin -> R2 -> collector
+          `M${x} ${supplyY} H${cx} V${y + 26}` +
+          ` M${cx} ${y + 34} V${y + 44}` +
+          // base pin -> R3 -> base plate
+          ` M${x} ${y + 60} H${x + 28} M${x + 58} ${y + 60} H${x + 74}` +
           ` M${x + 74} ${y + 46} V${y + 74}` +
-          // collector up to its node, and R2 up to VDD
-          ` M${x + 74} ${y + 56} L${cx} ${y + 46} V${y + 34}` +
-          ` M${cx} ${y + 34} V${y + 26} M${cx} ${y + 10} V${y + 4}` +
-          // emitter down to its node, and R1 down to ground
-          ` M${x + 74} ${y + 64} L${cx} ${y + 74} V${y + 86}` +
+          ` M${x + 74} ${y + 56} L${cx} ${y + 44}` +
+          // emitter down to R1 and ground
+          ` M${x + 74} ${y + 64} L${cx} ${y + 76} V${y + 86}` +
           ` M${cx} ${y + 86} V${y + 92} M${cx} ${y + 108} V${y + 112}` +
           // the two outputs
           ` M${cx} ${y + 34} H${x + W} M${cx} ${y + 86} H${x + W}`
         }
       />
-      {/* the three resistors */}
+      {/* the resistors */}
+      <rect
+        class="gs-body"
+        x={cx - 4}
+        y={y + 18}
+        width={8}
+        height={16}
+        rx={1}
+      />
       <rect
         class="gs-body"
         x={x + 28}
@@ -221,39 +233,44 @@ export function BjtSymbol({
       <rect
         class="gs-body"
         x={cx - 4}
-        y={y + 10}
-        width={8}
-        height={16}
-        rx={1}
-      />
-      <rect
-        class="gs-body"
-        x={cx - 4}
         y={y + 92}
         width={8}
         height={16}
         rx={1}
+      />
+      {/* the transistor itself */}
+      <circle class="gs-body" cx={cx - 2} cy={y + 60} r={22} />
+      <path class="gs-line" d={`M${x + 74} ${y + 46} V${y + 74}`} />
+      <path
+        class="gs-line"
+        d={`M${x + 74} ${y + 56} L${cx} ${y + 44} M${x + 74} ${y + 64} L${cx} ${y + 76}`}
+      />
+      <path
+        class="gs-line"
+        d={`M${cx - 8} ${y + 69} L${cx - 2} ${y + 73} L${cx - 7} ${y + 77}`}
       />
       {/* ground sign */}
       <path
         class="gs-line"
         d={`M${cx - 8} ${y + 112} H${cx + 8} M${cx - 5} ${y + 115} H${cx + 5} M${cx - 2} ${y + 118} H${cx + 2}`}
       />
-      {/* arrow on the emitter */}
-      <path
-        class="gs-line"
-        d={`M${cx - 8} ${y + 69} L${cx - 2} ${y + 73} L${cx - 7} ${y + 77}`}
-      />
+      {/* with nothing on the supply pin, the transistor's own supply is drawn as a triangle */}
+      {!supplied && (
+        <path
+          class="gs-supply"
+          d={`M${x + 40} ${supplyY - 7} L${x + 50} ${supplyY + 5} L${x + 30} ${supplyY + 5} Z`}
+        />
+      )}
       <circle class="gs-dot" cx={cx} cy={y + 34} r={3} />
       <circle class="gs-dot" cx={cx} cy={y + 86} r={3} />
-      <text class="gs-tag" x={cx + 8} y={y + 10}>
+      <text class="gs-tag" x={x + 4} y={supplyY - 4}>
         VDD
       </text>
-      <text class="gs-tag" x={cx + 10} y={y + 22}>
-        R2
-      </text>
-      <text class="gs-tag" x={x + 36} y={y + 53}>
+      <text class="gs-tag" x={x + 4} y={y + 46}>
         R3
+      </text>
+      <text class="gs-tag" x={cx + 10} y={y + 26}>
+        R2
       </text>
       <text class="gs-tag" x={cx + 10} y={y + 104}>
         R1
