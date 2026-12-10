@@ -26,6 +26,7 @@ import {
   exportComponents,
   importComponents,
   IMPORT_MAX_SIZE,
+  legacyRemaps,
   parseCanvases,
   parseComponents,
   partHeight,
@@ -35,7 +36,10 @@ import {
   pinsIn,
   pinsOut,
   pasteParts,
+  portRemap,
   pruneWires,
+  remapPorts,
+  sortPins,
   removeComponentInstances,
   removeParts,
   removeWire,
@@ -59,6 +63,8 @@ import {
 const STORAGE_KEY = "logic-sim-circuit";
 const COMPONENTS_KEY = "logic-sim-components";
 const CANVASES_KEY = "logic-sim-canvases";
+/** Set once the saved circuits have their component ports ordered by the names of the boxes. */
+const ORDER_KEY = "logic-sim-port-order";
 /** Canvas size before the page has been measured. */
 const FIRST_SIZE = { w: 960, h: 560 };
 /** Empty room kept around the parts when the canvas has to grow to hold them. */
@@ -387,8 +393,11 @@ export default function LogicSim() {
   const expanded = useMemo(() => {
     if (!showInternals) return null;
     const opened = expandView(realCircuit, lib);
-    return autoLayout(opened, lib, { width: 100000, height: 100000 }, true);
-  }, [showInternals, realCircuit, lib]);
+    return autoLayout(opened, lib, {
+      width: Math.max(stage.w, 1200),
+      height: stage.h,
+    });
+  }, [showInternals, realCircuit, lib, stage.w, stage.h]);
   /** What is drawn: the circuit, or its insides. */
   const circuit = expanded ?? realCircuit;
   /** Inputs that have at least one wire, as "id:port". */
@@ -453,15 +462,33 @@ export default function LogicSim() {
 
   // Load once on the client, then keep the canvas and the components saved.
   useEffect(() => {
-    const saved = parseSaved(localStorage.getItem(STORAGE_KEY));
-    const list = parseComponents(localStorage.getItem(COMPONENTS_KEY));
+    let saved = parseSaved(localStorage.getItem(STORAGE_KEY));
+    let list = parseComponents(localStorage.getItem(COMPONENTS_KEY));
+    let stored = parseCanvases(localStorage.getItem(CANVASES_KEY), list);
+    if (localStorage.getItem(ORDER_KEY) !== "alphabetical") {
+      // Circuits saved before the ports followed the names of the boxes: move the ends of every wire so it
+      // keeps joining the same box, and put the boxes of each component in alphabetical order too.
+      const remaps = legacyRemaps(list);
+      const fix = (c: Circuit) => remapPorts(c, remaps);
+      stored = stored.map((c) => ({ ...c, circuit: fix(c.circuit) }));
+      saved = {
+        main: fix(saved.main),
+        tabs: saved.tabs.map((x) => ({
+          ...x,
+          circuit: sortPins(fix(x.circuit)),
+        })),
+        active: saved.active,
+      };
+      list = list.map((c) => ({ ...c, circuit: sortPins(fix(c.circuit)) }));
+      localStorage.setItem(ORDER_KEY, "alphabetical");
+    }
     const known = new Set([
       ...list.map((c) => c.id),
       ...BUILTIN_GATES.map((c) => c.id),
     ]);
     const tabs = saved.tabs.filter((x) => known.has(x.id));
     setComponents(list);
-    setCanvases(parseCanvases(localStorage.getItem(CANVASES_KEY), list));
+    setCanvases(stored);
     setMain(saved.main);
     setOpenTabs(tabs.map((x) => x.id));
     setEdits(
@@ -1004,10 +1031,11 @@ export default function LogicSim() {
     if (refuseDuplicateNames(realCircuit)) return;
     const from = active;
     const id = newId();
-    setComponents((list) => [...list, { id, name, circuit: realCircuit }]);
+    const ordered = sortPins(realCircuit);
+    setComponents((list) => [...list, { id, name, circuit: ordered }]);
     setEdits((all) => {
       const { [from]: _source, ...rest } = all;
-      return { ...rest, [id]: realCircuit };
+      return { ...rest, [id]: ordered };
     });
     setOpenTabs((tabs) => [...tabs.filter((x) => x !== from), id]);
     if (from === MAIN) setMain(EMPTY);
@@ -1246,27 +1274,44 @@ export default function LogicSim() {
     setMessage("");
   };
 
-  /** Writes the tab's circuit into its component, so every copy of it updates. */
+  /** Writes the tab's circuit into its component, so every copy of it updates. Its boxes are put in
+   * alphabetical order, and wherever the component is placed the wires keep joining the same boxes even if
+   * a rename or a new box changed which port is which. */
   const saveTab = (id: string) => {
-    const edited = edits[id];
-    if (!edited || isBuiltinId(id)) return;
-    if (refuseDuplicateNames(edited)) return;
-    if (usesComponent(edited, lib, id)) {
+    const typed = edits[id];
+    if (!typed || isBuiltinId(id)) return;
+    if (refuseDuplicateNames(typed)) return;
+    if (usesComponent(typed, lib, id)) {
       setMessage(t.cycle);
       return;
     }
-    // The boxes of this component may now be other ports: drop the wires that no longer fit.
+    const edited = sortPins(typed);
+    const before = lib.get(id)?.circuit;
+    const remaps = new Map(before ? [[id, portRemap(before, edited)]] : []);
+    const follow = (c: Circuit) => remapPorts(c, remaps);
     const next = components.map((c) =>
-      c.id === id ? { ...c, circuit: edited } : c,
+      c.id === id
+        ? { ...c, circuit: edited }
+        : { ...c, circuit: follow(c.circuit) },
     );
     const nextLib = libraryOf(next);
+    // A box that is gone leaves wires that no longer fit: drop them.
     setComponents(
       next.map((c) => ({ ...c, circuit: pruneWires(c.circuit, nextLib) })),
     );
-    setMain((m) => pruneWires(m, nextLib));
+    setMain((m) => pruneWires(follow(m), nextLib));
+    setCanvases((list) =>
+      list.map((c) => ({
+        ...c,
+        circuit: pruneWires(follow(c.circuit), nextLib),
+      })),
+    );
     setEdits((all) =>
       Object.fromEntries(
-        Object.entries(all).map(([k, v]) => [k, pruneWires(v, nextLib)]),
+        Object.entries(all).map(([k, v]) => [
+          k,
+          k === id ? edited : pruneWires(follow(v), nextLib),
+        ]),
       ),
     );
     setMessage("");
