@@ -200,3 +200,113 @@ export function parseCircuit(raw: string | null): Circuit {
     return empty;
   }
 }
+
+/** Removes several parts and every wire that touches any of them. */
+export function removeParts(circuit: Circuit, ids: string[]): Circuit {
+  const gone = new Set(ids);
+  return {
+    parts: circuit.parts.filter((p) => !gone.has(p.id)),
+    wires: circuit.wires.filter((w) => !gone.has(w.from) && !gone.has(w.to)),
+  };
+}
+
+/** What copy and cut keep: the parts, and the wires that run between them. */
+export interface Clip {
+  parts: Part[];
+  wires: Wire[];
+}
+
+/** Copies `ids` with the wires that start and end inside the group. A wire to a part left
+ * out is dropped, since its other end would hang in the air. */
+export function copyParts(circuit: Circuit, ids: string[]): Clip {
+  const chosen = new Set(ids);
+  return {
+    parts: circuit.parts.filter((p) => chosen.has(p.id)).map((p) => ({ ...p })),
+    wires: circuit.wires
+      .filter((w) => chosen.has(w.from) && chosen.has(w.to))
+      .map((w) => ({ ...w })),
+  };
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+/** The shift (dx, dy) closest to the one asked for that keeps every part inside the canvas,
+ * so a group moves as one block instead of squashing against an edge. */
+export function clampShift(
+  parts: { kind: PartKind; x: number; y: number }[],
+  dx: number,
+  dy: number,
+  bounds: { width: number; height: number },
+): { dx: number; dy: number } {
+  if (parts.length === 0) return { dx, dy };
+  const minX = Math.min(...parts.map((p) => p.x));
+  const minY = Math.min(...parts.map((p) => p.y));
+  const maxX = Math.max(...parts.map((p) => p.x + NODE_WIDTH));
+  const maxY = Math.max(...parts.map((p) => p.y + partHeight(p.kind)));
+  return {
+    dx: clamp(dx, -minX, bounds.width - maxX),
+    dy: clamp(dy, -minY, bounds.height - maxY),
+  };
+}
+
+/** Adds a copy of `clip`, moved by (dx, dy) and kept inside the canvas, with new ids and the
+ * wires between the copies rebuilt. Returns the new circuit and the ids of the new parts. */
+export function pasteParts(
+  circuit: Circuit,
+  clip: Clip,
+  dx: number,
+  dy: number,
+  nextId: () => string,
+  bounds: { width: number; height: number },
+): { circuit: Circuit; ids: string[] } {
+  if (clip.parts.length === 0) return { circuit, ids: [] };
+  const shift = clampShift(clip.parts, dx, dy, bounds);
+  const renamed = new Map<string, string>();
+  const parts = clip.parts.map((p) => {
+    const id = nextId();
+    renamed.set(p.id, id);
+    return {
+      ...p,
+      id,
+      x: Math.round(p.x + shift.dx),
+      y: Math.round(p.y + shift.dy),
+    };
+  });
+  const wires = clip.wires
+    .filter((w) => renamed.has(w.from) && renamed.has(w.to))
+    .map((w) => ({
+      ...w,
+      id: nextId(),
+      from: renamed.get(w.from)!,
+      to: renamed.get(w.to)!,
+    }));
+  return {
+    circuit: {
+      parts: [...circuit.parts, ...parts],
+      wires: [...circuit.wires, ...wires],
+    },
+    ids: parts.map((p) => p.id),
+  };
+}
+
+/** Ids of the parts whose box touches the rectangle, for the selection box. */
+export function partsInRect(
+  circuit: Circuit,
+  rect: { x1: number; y1: number; x2: number; y2: number },
+): string[] {
+  const left = Math.min(rect.x1, rect.x2);
+  const right = Math.max(rect.x1, rect.x2);
+  const top = Math.min(rect.y1, rect.y2);
+  const bottom = Math.max(rect.y1, rect.y2);
+  return circuit.parts
+    .filter(
+      (p) =>
+        p.x < right &&
+        p.x + NODE_WIDTH > left &&
+        p.y < bottom &&
+        p.y + partHeight(p.kind) > top,
+    )
+    .map((p) => p.id);
+}

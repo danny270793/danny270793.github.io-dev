@@ -3,16 +3,21 @@ import { translations } from "../i18n/translations";
 import {
   NODE_WIDTH,
   PART_KINDS,
+  clampShift,
   connect,
+  copyParts,
   hasOutput,
   inputPorts,
   outputPort,
   parseCircuit,
   partHeight,
-  removePart,
+  partsInRect,
+  pasteParts,
+  removeParts,
   removeWire,
   simulate,
   type Circuit,
+  type Clip,
   type Part,
   type PartKind,
 } from "../libraries/logic-circuit";
@@ -22,7 +27,14 @@ const STORAGE_KEY = "logic-sim-circuit";
 const CANVAS_W = 960;
 const CANVAS_H = 560;
 
-type Selection = { type: "part" | "wire"; id: string } | null;
+/** Several parts can be selected together; a wire is selected on its own. */
+interface Selection {
+  parts: string[];
+  wire: string | null;
+}
+
+const NOTHING: Selection = { parts: [], wire: null };
+const BOUNDS = { width: CANVAS_W, height: CANVAS_H };
 
 type Drag =
   | {
@@ -35,13 +47,26 @@ type Drag =
   | {
       type: "move";
       id: string;
-      offsetX: number;
-      offsetY: number;
+      /** Where every dragged part was when the drag began. */
+      origins: Record<string, { x: number; y: number }>;
+      startCX: number;
+      startCY: number;
       moved: boolean;
       startX: number;
       startY: number;
+      additive: boolean;
     }
-  | { type: "wire"; from: string; x: number; y: number };
+  | { type: "wire"; from: string; x: number; y: number }
+  | {
+      type: "box";
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      /** Parts that stay selected under the box when Shift/Ctrl/⌘ was held. */
+      base: string[];
+      moved: boolean;
+    };
 
 let counter = 0;
 const newId = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
@@ -51,11 +76,14 @@ export default function LogicSim() {
   const t = translations[lang].logicSim;
   const [circuit, setCircuit] = useState<Circuit>({ parts: [], wires: [] });
   const [running, setRunning] = useState(true);
-  const [selected, setSelected] = useState<Selection>(null);
+  const [selected, setSelectedState] = useState<Selection>(NOTHING);
   const [drag, setDrag] = useState<Drag | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const circuitRef = useRef(circuit);
   const dragRef = useRef<Drag | null>(null);
+  const selectedRef = useRef<Selection>(NOTHING);
+  const clipRef = useRef<Clip | null>(null);
+  const pasteCount = useRef(0);
   const loaded = useRef(false);
   circuitRef.current = circuit;
 
@@ -86,6 +114,11 @@ export default function LogicSim() {
     return { x: p.x, y: p.y };
   };
 
+  const setSelected = (next: Selection) => {
+    selectedRef.current = next;
+    setSelectedState(next);
+  };
+
   const setDragState = (d: Drag | null) => {
     dragRef.current = d;
     setDrag(d);
@@ -100,7 +133,7 @@ export default function LogicSim() {
       ...(kind === "input" ? { on: false } : {}),
     };
     setCircuit((c) => ({ ...c, parts: [...c.parts, part] }));
-    setSelected({ type: "part", id: part.id });
+    setSelected({ parts: [part.id], wire: null });
   };
 
   /** One set of window listeners serves every kind of drag. */
@@ -121,32 +154,39 @@ export default function LogicSim() {
         const moved =
           d.moved || Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 4;
         if (moved) {
+          const origins = Object.entries(d.origins);
+          const { dx, dy } = clampShift(
+            origins.map(([id, o]) => ({
+              kind:
+                circuitRef.current.parts.find((q) => q.id === id)?.kind ??
+                "and",
+              x: o.x,
+              y: o.y,
+            })),
+            p.x - d.startCX,
+            p.y - d.startCY,
+            BOUNDS,
+          );
           setCircuit((c) => ({
             ...c,
-            parts: c.parts.map((part) =>
-              part.id === d.id
-                ? {
-                    ...part,
-                    x: Math.max(
-                      0,
-                      Math.min(
-                        CANVAS_W - NODE_WIDTH,
-                        Math.round(p.x - d.offsetX),
-                      ),
-                    ),
-                    y: Math.max(
-                      0,
-                      Math.min(
-                        CANVAS_H - partHeight(part.kind),
-                        Math.round(p.y - d.offsetY),
-                      ),
-                    ),
-                  }
-                : part,
-            ),
+            parts: c.parts.map((part) => {
+              const o = d.origins[part.id];
+              return o
+                ? { ...part, x: Math.round(o.x + dx), y: Math.round(o.y + dy) }
+                : part;
+            }),
           }));
         }
         setDragState({ ...d, moved });
+      } else if (d.type === "box") {
+        const p = toCircuit(e.clientX, e.clientY);
+        const next = { ...d, x2: p.x, y2: p.y, moved: true };
+        const inside = partsInRect(circuitRef.current, next);
+        setSelected({
+          parts: [...new Set([...d.base, ...inside])],
+          wire: null,
+        });
+        setDragState(next);
       } else {
         const p = toCircuit(e.clientX, e.clientY);
         setDragState({ ...d, x: p.x, y: p.y });
@@ -176,7 +216,11 @@ export default function LogicSim() {
           addPart(d.kind, 40 + (n % 6) * 24, 40 + (n % 6) * 24);
         }
       } else if (d.type === "move") {
-        if (!d.moved) {
+        if (!d.moved && !d.additive) {
+          // A plain click on one part of a group keeps only that part selected.
+          if (Object.keys(d.origins).length > 1) {
+            setSelected({ parts: [d.id], wire: null });
+          }
           const part = circuitRef.current.parts.find((p) => p.id === d.id);
           if (part?.kind === "input") {
             setCircuit((c) => ({
@@ -187,7 +231,7 @@ export default function LogicSim() {
             }));
           }
         }
-      } else {
+      } else if (d.type === "wire") {
         const target = document
           .elementFromPoint(e.clientX, e.clientY)
           ?.closest("[data-in]");
@@ -217,16 +261,51 @@ export default function LogicSim() {
   const onPartPointerDown = (part: Part) => (e: PointerEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    const additive = e.shiftKey || e.metaKey || e.ctrlKey;
+    const current = selectedRef.current.parts;
+    let parts = current;
+    if (additive) {
+      parts = current.includes(part.id)
+        ? current.filter((id) => id !== part.id)
+        : [...current, part.id];
+    } else if (!current.includes(part.id)) {
+      parts = [part.id];
+    }
+    setSelected({ parts, wire: null });
+    if (!parts.includes(part.id)) return; // Shift-click removed it: nothing to drag.
+    const origins: Record<string, { x: number; y: number }> = {};
+    for (const q of circuitRef.current.parts) {
+      if (parts.includes(q.id)) origins[q.id] = { x: q.x, y: q.y };
+    }
     const p = toCircuit(e.clientX, e.clientY);
-    setSelected({ type: "part", id: part.id });
     track({
       type: "move",
       id: part.id,
-      offsetX: p.x - part.x,
-      offsetY: p.y - part.y,
+      origins,
+      startCX: p.x,
+      startCY: p.y,
       moved: false,
       startX: e.clientX,
       startY: e.clientY,
+      additive,
+    });
+  };
+
+  /** Pressing on empty canvas starts a selection box (and clears, unless Shift/Ctrl/⌘ is held). */
+  const onCanvasPointerDown = (e: PointerEvent) => {
+    e.preventDefault();
+    const additive = e.shiftKey || e.metaKey || e.ctrlKey;
+    const base = additive ? selectedRef.current.parts : [];
+    setSelected({ parts: base, wire: null });
+    const p = toCircuit(e.clientX, e.clientY);
+    track({
+      type: "box",
+      x1: p.x,
+      y1: p.y,
+      x2: p.x,
+      y2: p.y,
+      base,
+      moved: false,
     });
   };
 
@@ -237,26 +316,75 @@ export default function LogicSim() {
     if (port) track({ type: "wire", from: part.id, x: port.x, y: port.y });
   };
 
+  const hasSelection = selected.parts.length > 0 || selected.wire !== null;
+
   const deleteSelected = () => {
-    if (!selected) return;
-    setCircuit((c) =>
-      selected.type === "part"
-        ? removePart(c, selected.id)
-        : removeWire(c, selected.id),
+    const sel = selectedRef.current;
+    if (sel.parts.length > 0) {
+      setCircuit((c) => removeParts(c, sel.parts));
+    } else if (sel.wire) {
+      const id = sel.wire;
+      setCircuit((c) => removeWire(c, id));
+    }
+    setSelected(NOTHING);
+  };
+
+  const copySelected = (): boolean => {
+    const ids = selectedRef.current.parts;
+    if (ids.length === 0) return false;
+    clipRef.current = copyParts(circuitRef.current, ids);
+    pasteCount.current = 0;
+    return true;
+  };
+
+  const pasteClip = (): boolean => {
+    const clip = clipRef.current;
+    if (!clip || clip.parts.length === 0) return false;
+    pasteCount.current += 1;
+    const step = 30 * pasteCount.current;
+    const result = pasteParts(
+      circuitRef.current,
+      clip,
+      step,
+      step,
+      newId,
+      BOUNDS,
     );
-    setSelected(null);
+    setCircuit(result.circuit);
+    setSelected({ parts: result.ids, wire: null });
+    return true;
   };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Delete" && e.key !== "Backspace") return;
       if (
         e.target instanceof HTMLElement &&
         /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)
       )
         return;
-      e.preventDefault();
-      deleteSelected();
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+      if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        deleteSelected();
+      } else if (mod && key === "c") {
+        if (copySelected()) e.preventDefault();
+      } else if (mod && key === "x") {
+        if (copySelected()) {
+          e.preventDefault();
+          deleteSelected();
+        }
+      } else if (mod && key === "v") {
+        if (pasteClip()) e.preventDefault();
+      } else if (mod && key === "a") {
+        e.preventDefault();
+        setSelected({
+          parts: circuitRef.current.parts.map((p) => p.id),
+          wire: null,
+        });
+      } else if (e.key === "Escape") {
+        setSelected(NOTHING);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -265,7 +393,7 @@ export default function LogicSim() {
   const clear = () => {
     if (circuit.parts.length === 0 || confirm(t.confirmClear)) {
       setCircuit({ parts: [], wires: [] });
-      setSelected(null);
+      setSelected(NOTHING);
     }
   };
 
@@ -290,7 +418,7 @@ export default function LogicSim() {
         <button
           type="button"
           class="ls-btn"
-          disabled={!selected}
+          disabled={!hasSelection}
           onClick={deleteSelected}
         >
           {t.deleteSelected}
@@ -320,7 +448,7 @@ export default function LogicSim() {
           ref={svgRef}
           class="ls-canvas"
           viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`}
-          onPointerDown={() => setSelected(null)}
+          onPointerDown={onCanvasPointerDown}
         >
           {circuit.wires.map((w) => {
             const from = partById(w.from);
@@ -329,8 +457,7 @@ export default function LogicSim() {
             const b = to && inputPorts(to)[w.toPort];
             if (!a || !b) return null;
             const on = live?.values.get(w.from) === true;
-            const isSelected =
-              selected?.type === "wire" && selected.id === w.id;
+            const isSelected = selected.wire === w.id;
             const d = wirePath(a.x, a.y, b.x, b.y);
             return (
               <g key={w.id}>
@@ -343,7 +470,7 @@ export default function LogicSim() {
                   class="ls-wire-hit"
                   onPointerDown={(e) => {
                     e.stopPropagation();
-                    setSelected({ type: "wire", id: w.id });
+                    setSelected({ parts: [], wire: w.id });
                   }}
                 />
               </g>
@@ -365,8 +492,7 @@ export default function LogicSim() {
           {circuit.parts.map((part) => {
             const h = partHeight(part.kind);
             const value = live?.values.get(part.id) === true;
-            const isSelected =
-              selected?.type === "part" && selected.id === part.id;
+            const isSelected = selected.parts.includes(part.id);
             const out = outputPort(part);
             const showsValue =
               part.kind === "input"
@@ -417,6 +543,16 @@ export default function LogicSim() {
               </g>
             );
           })}
+
+          {drag?.type === "box" && drag.moved && (
+            <rect
+              x={Math.min(drag.x1, drag.x2)}
+              y={Math.min(drag.y1, drag.y2)}
+              width={Math.abs(drag.x2 - drag.x1)}
+              height={Math.abs(drag.y2 - drag.y1)}
+              class="ls-box"
+            />
+          )}
         </svg>
       </div>
 
