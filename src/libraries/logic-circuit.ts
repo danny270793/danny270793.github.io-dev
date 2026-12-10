@@ -15,6 +15,8 @@ export type PartKind =
   | "pinIn"
   | "pinOut"
   | "custom"
+  /** A number from 0 to 15, set on the part, with its four bits as outputs. */
+  | "number"
   /** Only appears after flattening: what a pin becomes inside a placed component. */
   | "buffer";
 
@@ -30,6 +32,7 @@ export const PART_KINDS: PartKind[] = [
   "xor",
   "nand",
   "nor",
+  "number",
 ];
 
 const SAVED_KINDS: PartKind[] = [...PART_KINDS, "custom"];
@@ -43,6 +46,8 @@ export interface Part {
   on?: boolean;
   /** Which saved component a `custom` part is an instance of. */
   component?: string;
+  /** The number a `number` part shows, 0 to 15. */
+  value?: number;
   /** Name given to a switch, light or input/output box. A placed component shows it on its port. */
   name?: string;
 }
@@ -80,6 +85,19 @@ export function libraryOf(components: Component[]): Library {
 export const NODE_WIDTH = 120;
 /** Space above the ports of a placed component, where its name goes. */
 export const PART_HEADER = 20;
+/** A number part: a row for the up button, the number and the down button, above its bits. */
+export const NUMBER_HEADER = 40;
+export const NUMBER_WIDTH = 150;
+export const NUMBER_BITS = 4;
+export const NUMBER_MAX = 15;
+
+/** The number a part shows, kept to 0 to 15 whole even when the save was edited by hand. */
+export function numberValue(part: { value?: number }): number {
+  const v = Number(part.value);
+  return Number.isFinite(v)
+    ? Math.min(NUMBER_MAX, Math.max(0, Math.round(v)))
+    : 0;
+}
 const ROW = 28;
 /** Rough width of one character of the port names, at the font size the simulator uses. */
 const CHAR = 7;
@@ -105,6 +123,7 @@ export function inputCount(part: Typed, lib: Library): number {
   switch (part.kind) {
     case "input":
     case "pinIn":
+    case "number":
       return 0;
     case "output":
     case "pinOut":
@@ -126,6 +145,8 @@ export function outputCount(part: Typed, lib: Library): number {
     case "output":
     case "pinOut":
       return 0;
+    case "number":
+      return NUMBER_BITS;
     case "custom": {
       const def = part.component ? lib.get(part.component) : undefined;
       return def ? pinsOut(def.circuit).length : 0;
@@ -140,7 +161,9 @@ export function hasOutput(part: Typed, lib: Library): boolean {
 }
 
 function headerOf(part: Typed): number {
-  return part.kind === "custom" ? PART_HEADER : 0;
+  if (part.kind === "custom") return PART_HEADER;
+  if (part.kind === "number") return NUMBER_HEADER;
+  return 0;
 }
 
 /** Name of pin `index` as the simulator shows it: its own name, or its number. */
@@ -158,6 +181,7 @@ export function partHeight(part: Typed, lib: Library): number {
 
 /** Width of a part. A placed component is as wide as its longest input and output names need. */
 export function partWidth(part: Typed, lib: Library): number {
+  if (part.kind === "number") return NUMBER_WIDTH;
   if (part.kind !== "custom") return NODE_WIDTH;
   const def = part.component ? lib.get(part.component) : undefined;
   if (!def) return NODE_WIDTH;
@@ -217,6 +241,8 @@ export function outputKey(
   port: number,
   lib: Library,
 ): string | null {
+  if (part.kind === "number")
+    return port >= 0 && port < NUMBER_BITS ? `${part.id}:${port}` : null;
   if (part.kind !== "custom")
     return port === 0 && hasOutput(part, lib) ? part.id : null;
   const def = part.component ? lib.get(part.component) : undefined;
@@ -271,6 +297,9 @@ export function flatten(
     let from: string | null;
     if (source.kind === "custom") {
       from = outputKeyIn(source, w.fromPort ?? 0, lib, prefix);
+    } else if (source.kind === "number") {
+      const bit = w.fromPort ?? 0;
+      from = bit < NUMBER_BITS ? `${prefix}${source.id}:${bit}` : null;
     } else {
       from =
         (w.fromPort ?? 0) === 0 && hasOutput(source, lib)
@@ -321,6 +350,13 @@ export function simulate(
   const values = new Map<string, boolean>();
   for (const p of flat.parts)
     values.set(p.id, p.kind === "input" ? !!p.on : false);
+  // A number part gives its four bits, the highest first, as four fixed outputs.
+  for (const p of flat.parts) {
+    if (p.kind !== "number") continue;
+    const n = numberValue(p);
+    for (let bit = 0; bit < NUMBER_BITS; bit++)
+      values.set(`${p.id}:${bit}`, ((n >> (NUMBER_BITS - 1 - bit)) & 1) === 1);
+  }
 
   const sourceOf = new Map<string, string>();
   for (const w of flat.wires) sourceOf.set(`${w.to}:${w.toPort}`, w.from);
@@ -329,7 +365,7 @@ export function simulate(
   for (let round = 0; round < rounds; round++) {
     let changed = false;
     for (const p of flat.parts) {
-      if (p.kind === "input") continue;
+      if (p.kind === "input" || p.kind === "number") continue;
       const ins = Array.from({ length: inputCount(p, lib) }, (_, i) => {
         const src = sourceOf.get(`${p.id}:${i}`);
         return src !== undefined && values.get(src) === true;
