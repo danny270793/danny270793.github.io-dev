@@ -3,8 +3,24 @@ import Base from "../../layouts/base.astro";
 
 /** Every tool on the site. Add a new one here and it appears on /tools. */
 const tools = [
-  { href: "/tools/json", nameKey: "jsonName", descKey: "jsonDesc", icon: "fa-brackets-curly" },
-  { href: "/tools/base64", nameKey: "base64Name", descKey: "base64Desc", icon: "fa-shield-halved" },
+  {
+    href: "/tools/json",
+    nameKey: "jsonName",
+    descKey: "jsonDesc",
+    icon: "fa-brackets-curly",
+  },
+  {
+    href: "/tools/base64",
+    nameKey: "base64Name",
+    descKey: "base64Desc",
+    icon: "fa-shield-halved",
+  },
+  {
+    href: "/tools/logic-sim",
+    nameKey: "logicName",
+    descKey: "logicDesc",
+    icon: "fa-microchip",
+  },
 ];
 ---
 
@@ -29,7 +45,9 @@ const tools = [
             <i class={`fas ${tool.icon}`} aria-hidden="true" />
             <h2 data-i18n={`tools.${tool.nameKey}`}>{tool.nameKey}</h2>
             <p data-i18n={`tools.${tool.descKey}`}>{tool.descKey}</p>
-            <span class="tool-open" data-i18n="tools.open">Open</span>
+            <span class="tool-open" data-i18n="tools.open">
+              Open
+            </span>
           </a>
         ))
       }
