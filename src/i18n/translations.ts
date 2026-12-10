@@ -125,8 +125,12 @@ export interface Translations {
     menuFile: string;
     menuComponents: string;
     canvasSaved: string;
-    canvasLoaded: string;
-    confirmReplaceCanvas: string;
+    canvasesTitle: string;
+    canvasNameLabel: string;
+    confirmOpenCanvas: string;
+    confirmDeleteCanvas: string;
+    exportedCanvases: string;
+    importedCanvases: string;
     deleteComponent: string;
     confirmDeleteComponent: string;
     componentsTitle: string;
@@ -384,13 +388,17 @@ export const translations: Record<Language, Translations> = {
       save: "Save",
       cancel: "Cancel",
       edit: "Edit",
-      saveCanvas: "Save canvas to a file",
+      saveCanvas: "Save canvas…",
       saveAsNew: "Save as new component…",
       menuFile: "File",
       menuComponents: "Components",
-      canvasSaved: "Canvas saved to a file",
-      canvasLoaded: "canvas loaded",
-      confirmReplaceCanvas: "Replace the canvas with the one in the file?",
+      canvasSaved: "Canvas saved in this browser",
+      canvasesTitle: "Canvases",
+      canvasNameLabel: "Canvas name",
+      confirmOpenCanvas: "Replace what is on the canvas with this saved one?",
+      confirmDeleteCanvas: "Delete this saved canvas?",
+      exportedCanvases: "canvases exported",
+      importedCanvases: "canvases imported",
       deleteComponent: "Delete",
       confirmDeleteComponent:
         "Delete this component? Every copy of it is removed too.",
@@ -653,13 +661,18 @@ export const translations: Record<Language, Translations> = {
       save: "Guardar",
       cancel: "Cancelar",
       edit: "Editar",
-      saveCanvas: "Guardar el lienzo en un archivo",
+      saveCanvas: "Guardar lienzo…",
       saveAsNew: "Guardar como componente nuevo…",
       menuFile: "Archivo",
       menuComponents: "Componentes",
-      canvasSaved: "Lienzo guardado en un archivo",
-      canvasLoaded: "lienzo cargado",
-      confirmReplaceCanvas: "¿Reemplazar el lienzo por el del archivo?",
+      canvasSaved: "Lienzo guardado en este navegador",
+      canvasesTitle: "Lienzos",
+      canvasNameLabel: "Nombre del lienzo",
+      confirmOpenCanvas:
+        "¿Reemplazar lo que hay en el lienzo por este guardado?",
+      confirmDeleteCanvas: "¿Borrar este lienzo guardado?",
+      exportedCanvases: "lienzos exportados",
+      importedCanvases: "lienzos importados",
       deleteComponent: "Borrar",
       confirmDeleteComponent:
         "¿Borrar este componente? También se quitan todas sus copias.",
