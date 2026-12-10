@@ -8,7 +8,9 @@ import {
   connect,
   copyParts,
   inputPorts,
+  duplicatePins,
   libraryOf,
+  nameTaken,
   outputKey,
   outputPorts,
   parseCircuit,
@@ -146,6 +148,11 @@ export default function LogicSim() {
   const [openTabs, setOpenTabs] = useState<string[]>([]);
   const [active, setActive] = useState(MAIN);
   const [naming, setNaming] = useState<string | null>(null);
+  /** What is being typed in the name field, kept apart while it clashes with another box. */
+  const [nameDraft, setNameDraft] = useState<{
+    id: string;
+    value: string;
+  } | null>(null);
   const [message, setMessage] = useState("");
   const [running, setRunning] = useState(true);
   const [selected, setSelectedState] = useState<Selection>(NOTHING);
@@ -158,6 +165,9 @@ export default function LogicSim() {
   const clipRef = useRef<Clip | null>(null);
   const pasteCount = useRef(0);
   const loaded = useRef(false);
+
+  // A name being typed belongs to the box it was typed for: drop it when the selection moves.
+  useEffect(() => setNameDraft(null), [selected.parts.join(","), active]);
 
   const lib = useMemo(() => libraryOf(components), [components]);
   const activeRef = useRef(active);
@@ -530,6 +540,20 @@ export default function LogicSim() {
     only && ["input", "output", "pinIn", "pinOut"].includes(only.kind)
       ? only
       : undefined;
+  /** Input and output boxes need names no other box of their kind has. */
+  const pinKind =
+    nameable && (nameable.kind === "pinIn" || nameable.kind === "pinOut")
+      ? nameable.kind
+      : null;
+  const typedName =
+    nameable && nameDraft?.id === nameable.id
+      ? nameDraft.value
+      : (nameable?.name ?? "");
+  const clash =
+    !!nameable &&
+    pinKind !== null &&
+    nameTaken(circuit, pinKind, typedName, nameable.id);
+  const duplicateIds = new Set(duplicatePins(circuit).map((p) => p.id));
 
   /** Changes one part's own settings: its name, or the position of a switch. */
   const updatePart = (id: string, change: Partial<Part>) =>
@@ -620,6 +644,15 @@ export default function LogicSim() {
 
   // ── Components ──
 
+  /** Stops a save while two input boxes, or two output boxes, share a name. */
+  const refuseDuplicateNames = (c: Circuit): boolean => {
+    const dup = duplicatePins(c)[0];
+    if (!dup) return false;
+    const text = dup.kind === "pinIn" ? t.duplicateInput : t.duplicateOutput;
+    setMessage(`${text} (${dup.name})`);
+    return true;
+  };
+
   /** Saves the canvas under a name. It shows up in the palette as one box. */
   const saveAsComponent = () => {
     const name = (naming ?? "").trim().slice(0, 40);
@@ -627,6 +660,7 @@ export default function LogicSim() {
       setMessage(t.nameRequired);
       return;
     }
+    if (refuseDuplicateNames(circuit)) return;
     setComponents((list) => [...list, { id: newId(), name, circuit }]);
     setNaming(null);
     setMessage("");
@@ -673,6 +707,7 @@ export default function LogicSim() {
   const saveTab = (id: string) => {
     const edited = edits[id];
     if (!edited) return;
+    if (refuseDuplicateNames(edited)) return;
     if (usesComponent(edited, lib, id)) {
       setMessage(t.cycle);
       return;
@@ -771,7 +806,7 @@ export default function LogicSim() {
           >
             {t.autoAlign}
           </button>
-          {naming === null && (
+          {active === MAIN && naming === null && (
             <button
               type="button"
               class="ls-btn"
@@ -786,7 +821,7 @@ export default function LogicSim() {
           {running && !sim.stable && <span class="ls-warn">{t.unstable}</span>}
         </div>
 
-        {naming !== null && (
+        {active === MAIN && naming !== null && (
           <form
             class="ls-bar ls-name"
             onSubmit={(e) => {
@@ -994,7 +1029,7 @@ export default function LogicSim() {
                     width={w}
                     height={h}
                     rx={10}
-                    class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}`}
+                    class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}`}
                   />
                   {part.kind === "custom" && def ? (
                     <>
@@ -1134,14 +1169,32 @@ export default function LogicSim() {
                       type="text"
                       maxLength={24}
                       placeholder={t.boxName}
-                      value={nameable.name ?? ""}
-                      onInput={(e) =>
-                        updatePart(nameable.id, {
-                          name:
-                            (e.target as HTMLInputElement).value || undefined,
-                        })
+                      value={
+                        nameDraft?.id === nameable.id
+                          ? nameDraft.value
+                          : (nameable.name ?? "")
                       }
+                      aria-invalid={clash}
+                      onInput={(e) => {
+                        const value = (e.target as HTMLInputElement).value;
+                        setNameDraft({ id: nameable.id, value });
+                        // A name another box already has is not applied, and the error says why.
+                        if (
+                          pinKind &&
+                          nameTaken(circuit, pinKind, value, nameable.id)
+                        )
+                          return;
+                        updatePart(nameable.id, { name: value || undefined });
+                      }}
+                      onBlur={() => setNameDraft(null)}
                     />
+                    {clash && (
+                      <span class="ls-error" role="alert">
+                        {pinKind === "pinIn"
+                          ? t.duplicateInput
+                          : t.duplicateOutput}
+                      </span>
+                    )}
                   </label>
                 )}
                 {(only.kind === "input" || only.kind === "pinIn") && (
