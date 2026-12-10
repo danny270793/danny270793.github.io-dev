@@ -1306,18 +1306,21 @@ export default function LogicSim() {
 
       <div class="ls-palette" role="group" aria-label={t.palette}>
         <span class="ls-palette-title">{t.palette}</span>
-        {PART_KINDS.filter(
-          (kind) => !COMPONENT_BOXES.includes(kind) && kind !== "power",
-        ).map((kind) => (
-          <button
-            type="button"
-            class="ls-chip"
-            key={kind}
-            onPointerDown={onPalettePointerDown(kind, kindLabel(kind as Named))}
-          >
-            {kindLabel(kind as Named)}
-          </button>
-        ))}
+        {PART_KINDS.filter((kind) => !COMPONENT_BOXES.includes(kind)).map(
+          (kind) => (
+            <button
+              type="button"
+              class="ls-chip"
+              key={kind}
+              onPointerDown={onPalettePointerDown(
+                kind,
+                kindLabel(kind as Named),
+              )}
+            >
+              {kindLabel(kind as Named)}
+            </button>
+          ),
+        )}
         <span class="ls-palette-title">{t.componentsTitle}</span>
         {COMPONENT_BOXES.map((kind) => (
           <button
