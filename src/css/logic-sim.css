@@ -30,13 +30,6 @@
   align-items: center;
 }
 
-.ls-back {
-  color: var(--accent);
-  text-decoration: none;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
 .ls-title {
   margin-right: 0.75rem;
   white-space: nowrap;
@@ -249,17 +242,6 @@
   color: inherit;
 }
 
-.ls-editing {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #a855f7;
-  border-radius: 14px;
-  background: color-mix(in srgb, #a855f7 10%, var(--surface));
-}
-
-.ls-editing-title {
-  margin-right: auto;
-}
-
 .ls-component {
   display: grid;
   grid-template-columns: 1fr auto auto;
@@ -353,4 +335,58 @@
   .ls-help {
     grid-column: 1 / -1;
   }
+}
+
+/* Tabs: the main canvas first, then one per component being edited. */
+.ls-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: -0.6rem;
+  overflow-x: auto;
+}
+
+.ls-tab-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ls-tab,
+.ls-tab-close {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  background: var(--surface);
+  color: inherit;
+}
+
+.ls-tab {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.4rem 0.9rem;
+  border-radius: 10px 0 0 0;
+}
+
+.ls-tab-wrap .ls-tab {
+  border-right: 0;
+}
+
+.ls-tab:not(.ls-tab-wrap .ls-tab) {
+  border-radius: 10px 10px 0 0;
+}
+
+.ls-tab-close {
+  padding: 0.4rem 0.55rem;
+  border-radius: 0 10px 0 0;
+  opacity: 0.7;
+}
+
+.ls-tab[aria-selected="true"],
+.ls-tab[aria-selected="true"] + .ls-tab-close {
+  background: var(--surface-solid, var(--surface));
+  color: var(--accent);
+  font-weight: 600;
+  border-color: var(--accent);
 }
