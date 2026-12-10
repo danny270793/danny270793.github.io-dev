@@ -19,6 +19,10 @@ export type PartKind =
   | "number"
   /** Four inputs, highest bit first, shown as the number they make. */
   | "display"
+  /** A number from 0 to 255, set on the part, with its eight bits as outputs, lowest first. */
+  | "number8"
+  /** Eight inputs, lowest bit first, shown as the number they make. */
+  | "display8"
   /** A transistor with its resistors, power and ground as one fixed diagram: one input and two outputs,
    * the inverted one (from the collector) and the one that is not (from the emitter). */
   | "bjt"
@@ -47,6 +51,8 @@ export const PART_KINDS: PartKind[] = [
   "nor",
   "number",
   "display",
+  "number8",
+  "display8",
   "bjt",
   "power",
   "transistor",
@@ -108,6 +114,22 @@ export const NUMBER_HEADER = 40;
 export const NUMBER_WIDTH = 150;
 export const NUMBER_BITS = 4;
 export const NUMBER_MAX = 15;
+/** The 8 bits number and display: a whole byte, 0 to 255. */
+export const BYTE_BITS = 8;
+export const BYTE_MAX = 255;
+
+/** The biggest number a number part can show. */
+export function numberLimit(kind: PartKind): number {
+  return kind === "number8" ? BYTE_MAX : NUMBER_MAX;
+}
+
+/** The number a number part shows, kept whole and between 0 and its limit even when the save was edited by hand. */
+export function partNumber(part: { kind: PartKind; value?: number }): number {
+  const v = Number(part.value);
+  return Number.isFinite(v)
+    ? Math.min(numberLimit(part.kind), Math.max(0, Math.round(v)))
+    : 0;
+}
 
 /** The number a part shows, kept to 0 to 15 whole even when the save was edited by hand. */
 export function numberValue(part: { value?: number }): number {
@@ -142,6 +164,7 @@ export function inputCount(part: Typed, lib: Library): number {
     case "input":
     case "pinIn":
     case "number":
+    case "number8":
     case "power":
       return 0;
     case "output":
@@ -151,6 +174,8 @@ export function inputCount(part: Typed, lib: Library): number {
       return 1;
     case "display":
       return NUMBER_BITS;
+    case "display8":
+      return BYTE_BITS;
     case "bjt":
       return 2;
     case "custom": {
@@ -168,9 +193,12 @@ export function outputCount(part: Typed, lib: Library): number {
     case "output":
     case "pinOut":
     case "display":
+    case "display8":
       return 0;
     case "number":
       return NUMBER_BITS;
+    case "number8":
+      return BYTE_BITS;
     case "bjt":
       return 2;
     case "custom": {
@@ -188,7 +216,7 @@ export function hasOutput(part: Typed, lib: Library): boolean {
 
 function headerOf(part: Typed): number {
   if (part.kind === "custom") return PART_HEADER;
-  if (part.kind === "number") return NUMBER_HEADER;
+  if (part.kind === "number" || part.kind === "number8") return NUMBER_HEADER;
   return 0;
 }
 
@@ -224,7 +252,7 @@ export function partHeight(part: Typed, lib: Library): number {
 
 /** Width of a part. A placed component is as wide as its longest input and output names need. */
 export function partWidth(part: Typed, lib: Library): number {
-  if (part.kind === "number") return NUMBER_WIDTH;
+  if (part.kind === "number" || part.kind === "number8") return NUMBER_WIDTH;
   if (part.kind === "bjt") return BJT_WIDTH;
   if (part.kind !== "custom") return NODE_WIDTH;
   const def = part.component ? lib.get(part.component) : undefined;
@@ -303,6 +331,8 @@ export function outputKey(
 ): string | null {
   if (part.kind === "number")
     return port >= 0 && port < NUMBER_BITS ? `${part.id}:${port}` : null;
+  if (part.kind === "number8")
+    return port >= 0 && port < BYTE_BITS ? `${part.id}:${port}` : null;
   if (part.kind === "bjt")
     return port === 0 || port === 1 ? `${part.id}:${port}` : null;
   if (part.kind !== "custom")
@@ -362,6 +392,9 @@ export function flatten(
     } else if (source.kind === "number") {
       const bit = w.fromPort ?? 0;
       from = bit < NUMBER_BITS ? `${prefix}${source.id}:${bit}` : null;
+    } else if (source.kind === "number8") {
+      const bit = w.fromPort ?? 0;
+      from = bit < BYTE_BITS ? `${prefix}${source.id}:${bit}` : null;
     } else if (source.kind === "bjt") {
       const out = w.fromPort ?? 0;
       from = out < 2 ? `${prefix}${source.id}:${out}` : null;
@@ -425,6 +458,14 @@ export function simulate(
       values.set(`${p.id}:${bit}`, ((n >> (NUMBER_BITS - 1 - bit)) & 1) === 1);
   }
 
+  // An 8 bits number gives its eight bits, the lowest first, as eight fixed outputs.
+  for (const p of flat.parts) {
+    if (p.kind !== "number8") continue;
+    const n = partNumber(p);
+    for (let bit = 0; bit < BYTE_BITS; bit++)
+      values.set(`${p.id}:${bit}`, ((n >> bit) & 1) === 1);
+  }
+
   // Every wire that reaches an input: the input is 1 when any of them carries 1.
   const sourcesOf = new Map<string, string[]>();
   for (const w of flat.wires) {
@@ -438,6 +479,14 @@ export function simulate(
   const readDisplays = () => {
     const numbers = new Map<string, number>();
     for (const p of flat.parts) {
+      if (p.kind === "display8") {
+        // Eight inputs, the lowest bit first.
+        let byte = 0;
+        for (let bit = 0; bit < BYTE_BITS; bit++)
+          if (anyHigh(`${p.id}:${bit}`)) byte += 2 ** bit;
+        numbers.set(p.id, byte);
+        continue;
+      }
       if (p.kind !== "display") continue;
       let n = 0;
       for (let bit = 0; bit < NUMBER_BITS; bit++) {
@@ -472,6 +521,8 @@ export function simulate(
         p.kind === "input" ||
         p.kind === "number" ||
         p.kind === "display" ||
+        p.kind === "number8" ||
+        p.kind === "display8" ||
         p.kind === "power"
       )
         continue;
@@ -1275,7 +1326,17 @@ export const GATE_TRANSISTORS: Partial<Record<PartKind, number>> = {
 };
 
 /** Parts that are wiring for the user, not gates: switches, lights, the input/output boxes and the power source. */
-const IO_KINDS: PartKind[] = ["input", "output", "pinIn", "pinOut", "power"];
+const IO_KINDS: PartKind[] = [
+  "input",
+  "output",
+  "pinIn",
+  "pinOut",
+  "power",
+  "number",
+  "display",
+  "number8",
+  "display8",
+];
 
 /** Transistors in a circuit: every gate counts its own, and every placed component counts what it
  * is built from, through any components inside it. */
