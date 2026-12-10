@@ -686,3 +686,41 @@
   stroke-linejoin: round;
   pointer-events: none;
 }
+
+/* The name dialog: it covers the screen and is closed with Escape, Cancel or a click outside. */
+.ls-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgb(2 6 23 / 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.ls-modal {
+  display: grid;
+  gap: 1rem;
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface-solid, var(--surface));
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.3);
+}
+
+.ls-modal-title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.ls-modal .ls-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ls-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
