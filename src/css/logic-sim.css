@@ -724,3 +724,15 @@
   justify-content: flex-end;
   gap: 0.5rem;
 }
+
+/* Saved canvases in the sidebar: a name to open and a button to delete. */
+.ls-canvas-row {
+  grid-template-columns: 1fr auto;
+}
+
+.ls-chip-canvas {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-color: #0ea5e9;
+}
