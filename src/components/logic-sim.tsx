@@ -47,6 +47,9 @@ const EDGE = 40;
 /** What each bit of a number part is worth, highest first. */
 const NUMBER_WEIGHTS = ["8", "4", "2", "1"];
 
+/** Boxes that mark the ports of a component, listed with the saved components in the sidebar. */
+const COMPONENT_BOXES: PartKind[] = ["pinIn", "pinOut"];
+
 const EMPTY: Circuit = { parts: [], wires: [] };
 /** Id of the main canvas tab. Component tabs use the component's id. */
 const MAIN = "main";
@@ -922,7 +925,23 @@ export default function LogicSim() {
 
       <div class="ls-palette" role="group" aria-label={t.palette}>
         <span class="ls-palette-title">{t.palette}</span>
-        {PART_KINDS.map((kind) => (
+        {PART_KINDS.filter((kind) => !COMPONENT_BOXES.includes(kind)).map(
+          (kind) => (
+            <button
+              type="button"
+              class="ls-chip"
+              key={kind}
+              onPointerDown={onPalettePointerDown(
+                kind,
+                kindLabel(kind as Named),
+              )}
+            >
+              {kindLabel(kind as Named)}
+            </button>
+          ),
+        )}
+        <span class="ls-palette-title">{t.componentsTitle}</span>
+        {COMPONENT_BOXES.map((kind) => (
           <button
             type="button"
             class="ls-chip"
@@ -932,9 +951,6 @@ export default function LogicSim() {
             {kindLabel(kind as Named)}
           </button>
         ))}
-        {listed.length > 0 && (
-          <span class="ls-palette-title">{t.componentsTitle}</span>
-        )}
         {listed.map((component) => (
           <div class="ls-component" key={component.id}>
             <button
@@ -1046,7 +1062,27 @@ export default function LogicSim() {
                     rx={10}
                     class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}`}
                   />
-                  {part.kind === "number" ? (
+                  {part.kind === "display" ? (
+                    <>
+                      {inputPorts(part, lib).map((p, bit) => (
+                        <text
+                          key={`bit${bit}`}
+                          x={p.x + 14}
+                          y={p.y}
+                          class="ls-pin ls-pin-in"
+                        >
+                          {NUMBER_WEIGHTS[bit]}
+                        </text>
+                      ))}
+                      <text
+                        x={part.x + w / 2 + 12}
+                        y={part.y + h / 2}
+                        class="ls-display-value"
+                      >
+                        {sim.numbers.get(part.id) ?? 0}
+                      </text>
+                    </>
+                  ) : part.kind === "number" ? (
                     <>
                       <foreignObject
                         x={part.x + 8}
