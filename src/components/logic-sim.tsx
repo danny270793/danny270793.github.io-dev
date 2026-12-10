@@ -34,9 +34,13 @@ import { useLang } from "./use-lang";
 
 const STORAGE_KEY = "logic-sim-circuit";
 const COMPONENTS_KEY = "logic-sim-components";
-const CANVAS_W = 960;
-const CANVAS_H = 560;
+/** Canvas size before the page has been measured. */
+const FIRST_SIZE = { w: 960, h: 560 };
+/** Empty room kept around the parts when the canvas has to grow to hold them. */
+const EDGE = 40;
 const EMPTY: Circuit = { parts: [], wires: [] };
+/** Id of the main canvas tab. Component tabs use the component's id. */
+const MAIN = "main";
 
 /** Several parts can be selected together; a wire is selected on its own. */
 interface Selection {
@@ -45,16 +49,9 @@ interface Selection {
 }
 
 const NOTHING: Selection = { parts: [], wire: null };
-const BOUNDS = { width: CANVAS_W, height: CANVAS_H };
 
 /** Kinds that have a name in the translations. */
 type Named = Exclude<PartKind, "custom" | "buffer">;
-
-/** The component being edited, and the canvas that was open before, to come back to. */
-interface Editing {
-  id: string;
-  stash: Circuit;
-}
 
 type Drag =
   | {
@@ -93,41 +90,67 @@ type Drag =
 let counter = 0;
 const newId = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
 
-function parseSaved(raw: string | null): {
-  circuit: Circuit;
-  editing: Editing | null;
-} {
-  if (!raw) return { circuit: EMPTY, editing: null };
+interface Saved {
+  main: Circuit;
+  /** Components open in their own tab, with the edits not saved yet. */
+  tabs: { id: string; circuit: Circuit }[];
+  active: string;
+}
+
+/** Reads what the page saved last time. Older saves had one canvas that was either the main
+ * circuit or a component being edited, with the main circuit set aside. */
+function parseSaved(raw: string | null): Saved {
+  const none: Saved = { main: EMPTY, tabs: [], active: MAIN };
+  if (!raw) return none;
   try {
     const data = JSON.parse(raw);
-    if (data && typeof data === "object" && "circuit" in data) {
-      const e = data.editing;
+    if (!data || typeof data !== "object") return none;
+    if ("main" in data) {
+      const tabs = (Array.isArray(data.tabs) ? data.tabs : [])
+        .filter((x: { id?: unknown }) => typeof x?.id === "string")
+        .map((x: { id: string; circuit: unknown }) => ({
+          id: x.id,
+          circuit: parseCircuit(x.circuit),
+        }));
       return {
-        circuit: parseCircuit(data.circuit),
-        editing:
-          e && typeof e.id === "string"
-            ? { id: e.id, stash: parseCircuit(e.stash) }
-            : null,
+        main: parseCircuit(data.main),
+        tabs,
+        active: typeof data.active === "string" ? data.active : MAIN,
       };
     }
-    return { circuit: parseCircuit(data), editing: null };
+    if ("circuit" in data) {
+      const e = data.editing;
+      if (e && typeof e.id === "string") {
+        return {
+          main: parseCircuit(e.stash),
+          tabs: [{ id: e.id, circuit: parseCircuit(data.circuit) }],
+          active: e.id,
+        };
+      }
+      return { ...none, main: parseCircuit(data.circuit) };
+    }
+    return { ...none, main: parseCircuit(data) };
   } catch {
-    return { circuit: EMPTY, editing: null };
+    return none;
   }
 }
 
 export default function LogicSim() {
   const lang = useLang();
   const t = translations[lang].logicSim;
-  const [circuit, setCircuit] = useState<Circuit>(EMPTY);
+  const [main, setMain] = useState<Circuit>(EMPTY);
   const [components, setComponents] = useState<Component[]>([]);
-  const [editing, setEditing] = useState<Editing | null>(null);
+  const [edits, setEdits] = useState<Record<string, Circuit>>({});
+  const [openTabs, setOpenTabs] = useState<string[]>([]);
+  const [active, setActive] = useState(MAIN);
   const [naming, setNaming] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [running, setRunning] = useState(true);
   const [selected, setSelectedState] = useState<Selection>(NOTHING);
   const [drag, setDrag] = useState<Drag | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [stage, setStage] = useState(FIRST_SIZE);
   const dragRef = useRef<Drag | null>(null);
   const selectedRef = useRef<Selection>(NOTHING);
   const clipRef = useRef<Clip | null>(null);
@@ -135,23 +158,88 @@ export default function LogicSim() {
   const loaded = useRef(false);
 
   const lib = useMemo(() => libraryOf(components), [components]);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+
+  /** What is on screen: the main canvas, or the component of the open tab. */
+  const circuit = active === MAIN ? main : (edits[active] ?? EMPTY);
+
+  /** Changes the circuit of the open tab. Handlers that outlive a render still reach the right tab. */
+  const setCircuit = (update: Circuit | ((c: Circuit) => Circuit)) => {
+    const id = activeRef.current;
+    const apply = (c: Circuit) =>
+      typeof update === "function" ? update(c) : update;
+    if (id === MAIN) {
+      setMain(apply);
+    } else {
+      setEdits((all) => (all[id] ? { ...all, [id]: apply(all[id]) } : all));
+    }
+  };
+
   const circuitRef = useRef(circuit);
   const libRef = useRef(lib);
   circuitRef.current = circuit;
   libRef.current = lib;
 
+  // The canvas fills the room the page gives it, and grows past that only to keep every part
+  // reachable. One drawing unit is one pixel, so the size doubles as the limit for moving parts.
+  const svgW = Math.max(
+    stage.w,
+    ...circuit.parts.map((p) => p.x + NODE_WIDTH + EDGE),
+  );
+  const svgH = Math.max(
+    stage.h,
+    ...circuit.parts.map((p) => p.y + partHeight(p, lib) + EDGE),
+  );
+  const boundsRef = useRef({ width: svgW, height: svgH });
+  boundsRef.current = { width: svgW, height: svgH };
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const measure = () =>
+      setStage({
+        w: Math.max(320, Math.floor(el.clientWidth)),
+        h: Math.max(240, Math.floor(el.clientHeight)),
+      });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // The tool is a full-screen workspace: keep the page behind it from scrolling.
+  useEffect(() => {
+    const html = document.documentElement;
+    const before = html.style.overflow;
+    html.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = before;
+    };
+  }, []);
+
   // Load once on the client, then keep the canvas and the components saved.
   useEffect(() => {
     const saved = parseSaved(localStorage.getItem(STORAGE_KEY));
-    setComponents(parseComponents(localStorage.getItem(COMPONENTS_KEY)));
-    setCircuit(saved.circuit);
-    setEditing(saved.editing);
+    const list = parseComponents(localStorage.getItem(COMPONENTS_KEY));
+    const known = new Set(list.map((c) => c.id));
+    const tabs = saved.tabs.filter((x) => known.has(x.id));
+    setComponents(list);
+    setMain(saved.main);
+    setOpenTabs(tabs.map((x) => x.id));
+    setEdits(Object.fromEntries(tabs.map((x) => [x.id, x.circuit])));
+    setActive(tabs.some((x) => x.id === saved.active) ? saved.active : MAIN);
     loaded.current = true;
   }, []);
   useEffect(() => {
-    if (loaded.current)
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ circuit, editing }));
-  }, [circuit, editing]);
+    if (!loaded.current) return;
+    const saved: Saved = {
+      main,
+      tabs: openTabs.map((id) => ({ id, circuit: edits[id] ?? EMPTY })),
+      active,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+  }, [main, edits, openTabs, active]);
   useEffect(() => {
     if (loaded.current)
       localStorage.setItem(COMPONENTS_KEY, JSON.stringify(components));
@@ -223,10 +311,16 @@ export default function LogicSim() {
     const part: Part = {
       id: newId(),
       kind,
-      x: Math.max(0, Math.min(CANVAS_W - NODE_WIDTH, Math.round(x))),
+      x: Math.max(
+        0,
+        Math.min(boundsRef.current.width - NODE_WIDTH, Math.round(x)),
+      ),
       y: Math.max(
         0,
-        Math.min(CANVAS_H - partHeight(shape, libRef.current), Math.round(y)),
+        Math.min(
+          boundsRef.current.height - partHeight(shape, libRef.current),
+          Math.round(y),
+        ),
       ),
       ...(kind === "input" || kind === "pinIn" ? { on: false } : {}),
       ...(component ? { component } : {}),
@@ -261,7 +355,7 @@ export default function LogicSim() {
             libRef.current,
             p.x - d.startCX,
             p.y - d.startCY,
-            BOUNDS,
+            boundsRef.current,
           );
           setCircuit((c) => ({
             ...c,
@@ -481,7 +575,7 @@ export default function LogicSim() {
       step,
       step,
       newId,
-      BOUNDS,
+      boundsRef.current,
     );
     setCircuit(result.circuit);
     setSelected({ parts: result.ids, wire: null });
@@ -544,37 +638,65 @@ export default function LogicSim() {
     setMessage("");
   };
 
-  /** Opens a component on the canvas. The canvas that was open waits until the edit ends. */
-  const startEdit = (component: Component) => {
-    if (editing) return;
-    setEditing({ id: component.id, stash: circuit });
-    setCircuit(component.circuit);
+  /** True when the tab holds edits that are not saved into the component yet. */
+  const isDirty = (id: string) => {
+    const saved = lib.get(id)?.circuit;
+    return !!edits[id] && JSON.stringify(edits[id]) !== JSON.stringify(saved);
+  };
+
+  const switchTab = (id: string) => {
+    if (id === active) return;
+    setActive(id);
     setSelected(NOTHING);
     setNaming(null);
     setMessage("");
   };
 
-  const finishEdit = (save: boolean) => {
-    if (!editing) return;
-    if (save) {
-      if (usesComponent(circuit, lib, editing.id)) {
-        setMessage(t.cycle);
-        return;
-      }
-      // Boxes of this component may now have other ports: drop the wires that no longer fit.
-      const next = components.map((c) =>
-        c.id === editing.id ? { ...c, circuit } : c,
-      );
-      const nextLib = libraryOf(next);
-      setComponents(
-        next.map((c) => ({ ...c, circuit: pruneWires(c.circuit, nextLib) })),
-      );
-      setCircuit(pruneWires(editing.stash, nextLib));
-    } else {
-      setCircuit(editing.stash);
+  /** Opens a component in its own tab, or goes to the tab if it is already open. */
+  const startEdit = (component: Component) => {
+    if (!openTabs.includes(component.id)) {
+      setOpenTabs((tabs) => [...tabs, component.id]);
+      setEdits((all) => ({ ...all, [component.id]: component.circuit }));
     }
-    setEditing(null);
-    setSelected(NOTHING);
+    switchTab(component.id);
+  };
+
+  const closeTab = (id: string, ask = true) => {
+    if (ask && isDirty(id) && !confirm(t.confirmDiscard)) return;
+    setOpenTabs((tabs) => tabs.filter((x) => x !== id));
+    setEdits((all) => {
+      const { [id]: _gone, ...rest } = all;
+      return rest;
+    });
+    if (activeRef.current === id) {
+      setActive(MAIN);
+      setSelected(NOTHING);
+    }
+    setMessage("");
+  };
+
+  /** Writes the tab's circuit into its component, so every copy of it updates. */
+  const saveTab = (id: string) => {
+    const edited = edits[id];
+    if (!edited) return;
+    if (usesComponent(edited, lib, id)) {
+      setMessage(t.cycle);
+      return;
+    }
+    // The boxes of this component may now be other ports: drop the wires that no longer fit.
+    const next = components.map((c) =>
+      c.id === id ? { ...c, circuit: edited } : c,
+    );
+    const nextLib = libraryOf(next);
+    setComponents(
+      next.map((c) => ({ ...c, circuit: pruneWires(c.circuit, nextLib) })),
+    );
+    setMain((m) => pruneWires(m, nextLib));
+    setEdits((all) =>
+      Object.fromEntries(
+        Object.entries(all).map(([k, v]) => [k, pruneWires(v, nextLib)]),
+      ),
+    );
     setMessage("");
   };
 
@@ -588,14 +710,21 @@ export default function LogicSim() {
           circuit: removeComponentInstances(c.circuit, component.id),
         })),
     );
-    setCircuit((c) => removeComponentInstances(c, component.id));
+    setMain((m) => removeComponentInstances(m, component.id));
+    setEdits((all) =>
+      Object.fromEntries(
+        Object.entries(all)
+          .filter(([k]) => k !== component.id)
+          .map(([k, v]) => [k, removeComponentInstances(v, component.id)]),
+      ),
+    );
+    setOpenTabs((tabs) => tabs.filter((x) => x !== component.id));
+    if (activeRef.current === component.id) setActive(MAIN);
     setSelected(NOTHING);
   };
 
-  const editedName = editing
-    ? (components.find((c) => c.id === editing.id)?.name ?? "")
-    : "";
-  const listed = components.filter((c) => c.id !== editing?.id);
+  // A component cannot be placed inside itself, so its own tab does not offer it.
+  const listed = components.filter((c) => c.id !== active);
 
   const wirePath = (x1: number, y1: number, x2: number, y2: number) => {
     const dx = Math.max(40, Math.abs(x2 - x1) / 2);
@@ -606,183 +735,226 @@ export default function LogicSim() {
 
   return (
     <div class="ls">
-      <div class="ls-bar">
-        <button
-          type="button"
-          class={`ls-run${running ? " ls-running" : ""}`}
-          aria-pressed={running}
-          onClick={() => setRunning(!running)}
-        >
-          {running ? t.stop : t.start}
-        </button>
-        <button
-          type="button"
-          class="ls-btn"
-          disabled={!hasSelection}
-          onClick={deleteSelected}
-        >
-          {t.deleteSelected}
-        </button>
-        <button type="button" class="ls-btn" onClick={clear}>
-          {t.clear}
-        </button>
-        <button
-          type="button"
-          class="ls-btn"
-          disabled={circuit.parts.length < 2}
-          onClick={() => setCircuit((c) => autoLayout(c, lib, BOUNDS))}
-        >
-          {t.autoAlign}
-        </button>
-        {nameable && (
-          <input
-            class="ls-input ls-rename"
-            type="text"
-            maxLength={24}
-            placeholder={t.boxName}
-            aria-label={t.boxName}
-            value={nameable.name ?? ""}
-            onInput={(e) => {
-              const name = (e.target as HTMLInputElement).value;
-              setCircuit((c) => ({
-                ...c,
-                parts: c.parts.map((p) =>
-                  p.id === nameable.id ? { ...p, name: name || undefined } : p,
-                ),
-              }));
-            }}
-          />
-        )}
-        {!editing && naming === null && (
-          <button
-            type="button"
-            class="ls-btn"
-            onClick={() => {
-              setNaming("");
-              setMessage("");
-            }}
-          >
-            {t.saveAsComponent}
-          </button>
-        )}
-        {running && !sim.stable && <span class="ls-warn">{t.unstable}</span>}
-      </div>
-
-      {!editing && naming !== null && (
-        <form
-          class="ls-bar ls-name"
-          onSubmit={(e) => {
-            e.preventDefault();
-            saveAsComponent();
-          }}
-        >
-          <input
-            class="ls-input"
-            type="text"
-            maxLength={40}
-            placeholder={t.nameLabel}
-            aria-label={t.nameLabel}
-            value={naming}
-            autoFocus
-            onInput={(e) => setNaming((e.target as HTMLInputElement).value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setNaming(null);
-            }}
-          />
-          <button type="submit" class="ls-run">
-            {t.save}
-          </button>
-          <button type="button" class="ls-btn" onClick={() => setNaming(null)}>
-            {t.cancel}
-          </button>
-        </form>
-      )}
-
-      {editing && (
-        <div class="ls-bar ls-editing" role="status">
-          <span class="ls-editing-title">
-            {t.editing} <strong>{editedName}</strong>
-          </span>
-          <button type="button" class="ls-run" onClick={() => finishEdit(true)}>
-            {t.saveChanges}
-          </button>
-          <button
-            type="button"
-            class="ls-btn"
-            onClick={() => finishEdit(false)}
-          >
-            {t.cancel}
-          </button>
-        </div>
-      )}
-
-      {message && (
-        <p class="ls-warn" role="alert">
-          {message}
-        </p>
-      )}
-
-      <div class="ls-body">
-        <div class="ls-palette" role="group" aria-label={t.palette}>
-          <span class="ls-palette-title">{t.palette}</span>
-          {PART_KINDS.map((kind) => (
+      <header class="ls-header">
+        <div class="ls-bar ls-appbar">
+          <strong class="ls-title">{t.title}</strong>
+          {active !== MAIN && (
             <button
               type="button"
-              class="ls-chip"
-              key={kind}
-              onPointerDown={onPalettePointerDown(
-                kind,
-                kindLabel(kind as Named),
-              )}
+              class="ls-run"
+              disabled={!isDirty(active)}
+              onClick={() => saveTab(active)}
             >
-              {kindLabel(kind as Named)}
+              {t.saveChanges}
             </button>
-          ))}
-          {listed.length > 0 && (
-            <span class="ls-palette-title">{t.componentsTitle}</span>
           )}
-          {listed.map((component) => (
-            <div class="ls-component" key={component.id}>
-              <button
-                type="button"
-                class="ls-chip ls-chip-custom"
-                title={component.name}
-                onPointerDown={onPalettePointerDown(
-                  "custom",
-                  component.name,
-                  component.id,
-                )}
-              >
-                {component.name}
-              </button>
-              <button
-                type="button"
-                class="ls-mini"
-                disabled={!!editing}
-                aria-label={`${t.edit} ${component.name}`}
-                title={t.edit}
-                onClick={() => startEdit(component)}
-              >
-                ✎
-              </button>
-              <button
-                type="button"
-                class="ls-mini"
-                disabled={!!editing}
-                aria-label={`${t.deleteComponent} ${component.name}`}
-                title={t.deleteComponent}
-                onClick={() => deleteComponent(component)}
-              >
-                ×
-              </button>
-            </div>
-          ))}
+          <button
+            type="button"
+            class={`ls-run${running ? " ls-running" : ""}`}
+            aria-pressed={running}
+            onClick={() => setRunning(!running)}
+          >
+            {running ? t.stop : t.start}
+          </button>
+          <button
+            type="button"
+            class="ls-btn"
+            disabled={!hasSelection}
+            onClick={deleteSelected}
+          >
+            {t.deleteSelected}
+          </button>
+          <button type="button" class="ls-btn" onClick={clear}>
+            {t.clear}
+          </button>
+          <button
+            type="button"
+            class="ls-btn"
+            disabled={circuit.parts.length < 2}
+            onClick={() =>
+              setCircuit((c) => autoLayout(c, lib, boundsRef.current))
+            }
+          >
+            {t.autoAlign}
+          </button>
+          {nameable && (
+            <input
+              class="ls-input ls-rename"
+              type="text"
+              maxLength={24}
+              placeholder={t.boxName}
+              aria-label={t.boxName}
+              value={nameable.name ?? ""}
+              onInput={(e) => {
+                const name = (e.target as HTMLInputElement).value;
+                setCircuit((c) => ({
+                  ...c,
+                  parts: c.parts.map((p) =>
+                    p.id === nameable.id
+                      ? { ...p, name: name || undefined }
+                      : p,
+                  ),
+                }));
+              }}
+            />
+          )}
+          {naming === null && (
+            <button
+              type="button"
+              class="ls-btn"
+              onClick={() => {
+                setNaming("");
+                setMessage("");
+              }}
+            >
+              {t.saveAsComponent}
+            </button>
+          )}
+          {running && !sim.stable && <span class="ls-warn">{t.unstable}</span>}
         </div>
 
+        {naming !== null && (
+          <form
+            class="ls-bar ls-name"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveAsComponent();
+            }}
+          >
+            <input
+              class="ls-input"
+              type="text"
+              maxLength={40}
+              placeholder={t.nameLabel}
+              aria-label={t.nameLabel}
+              value={naming}
+              autoFocus
+              onInput={(e) => setNaming((e.target as HTMLInputElement).value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setNaming(null);
+              }}
+            />
+            <button type="submit" class="ls-run">
+              {t.save}
+            </button>
+            <button
+              type="button"
+              class="ls-btn"
+              onClick={() => setNaming(null)}
+            >
+              {t.cancel}
+            </button>
+          </form>
+        )}
+
+        {message && (
+          <p class="ls-warn" role="alert">
+            {message}
+          </p>
+        )}
+
+        <div class="ls-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            class="ls-tab"
+            aria-selected={active === MAIN}
+            onClick={() => switchTab(MAIN)}
+          >
+            {t.canvasTab}
+          </button>
+          {openTabs.map((id) => {
+            const name = components.find((c) => c.id === id)?.name ?? "?";
+            return (
+              <div class="ls-tab-wrap" key={id}>
+                <button
+                  type="button"
+                  role="tab"
+                  class="ls-tab"
+                  aria-selected={active === id}
+                  title={name}
+                  onClick={() => switchTab(id)}
+                >
+                  {name}
+                  {isDirty(id) ? " •" : ""}
+                </button>
+                <button
+                  type="button"
+                  class="ls-tab-close"
+                  aria-label={`${t.closeTab} ${name}`}
+                  title={t.closeTab}
+                  onClick={() => closeTab(id)}
+                >
+                  ×
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </header>
+
+      <div class="ls-palette" role="group" aria-label={t.palette}>
+        <span class="ls-palette-title">{t.palette}</span>
+        {PART_KINDS.map((kind) => (
+          <button
+            type="button"
+            class="ls-chip"
+            key={kind}
+            onPointerDown={onPalettePointerDown(kind, kindLabel(kind as Named))}
+          >
+            {kindLabel(kind as Named)}
+          </button>
+        ))}
+        {listed.length > 0 && (
+          <span class="ls-palette-title">{t.componentsTitle}</span>
+        )}
+        {listed.map((component) => (
+          <div class="ls-component" key={component.id}>
+            <button
+              type="button"
+              class="ls-chip ls-chip-custom"
+              title={component.name}
+              onPointerDown={onPalettePointerDown(
+                "custom",
+                component.name,
+                component.id,
+              )}
+            >
+              {component.name}
+            </button>
+            <button
+              type="button"
+              class="ls-mini"
+              aria-label={`${t.edit} ${component.name}`}
+              title={t.edit}
+              onClick={() => startEdit(component)}
+            >
+              ✎
+            </button>
+            <button
+              type="button"
+              class="ls-mini"
+              aria-label={`${t.deleteComponent} ${component.name}`}
+              title={t.deleteComponent}
+              onClick={() => deleteComponent(component)}
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        <details class="ls-help">
+          <summary>{t.help}</summary>
+          <p>{t.hint}</p>
+        </details>
+      </div>
+
+      <div class="ls-stage" ref={stageRef}>
         <svg
           ref={svgRef}
           class="ls-canvas"
-          viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`}
+          width={svgW}
+          height={svgH}
+          viewBox={`0 0 ${svgW} ${svgH}`}
           onPointerDown={onCanvasPointerDown}
         >
           {circuit.wires.map((w) => {
@@ -920,8 +1092,6 @@ export default function LogicSim() {
           )}
         </svg>
       </div>
-
-      <p class="ls-hint">{t.hint}</p>
 
       {drag?.type === "palette" && drag.moved && (
         <div

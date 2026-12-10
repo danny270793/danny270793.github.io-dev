@@ -3,19 +3,51 @@
    Everything is prefixed with ls-. */
 
 .ls {
+  /* A full-screen workspace: app bar on top, sidebar on the left, canvas filling the rest. */
+  position: fixed;
+  inset: 0;
+  z-index: 90;
   display: grid;
-  gap: 0.75rem;
-  max-width: 64rem;
-  margin: 0 auto;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    "header header"
+    "side stage";
+  background: var(--surface-solid, var(--surface));
+  color: inherit;
 }
 
+.ls-header {
+  grid-area: header;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-solid, var(--surface));
+}
+
+.ls-appbar {
+  align-items: center;
+}
+
+.ls-title {
+  margin-right: 0.75rem;
+  white-space: nowrap;
+}
+
+.ls-stage {
+  grid-area: stage;
+  position: relative;
+  overflow: auto;
+  min-width: 0;
+  min-height: 0;
+}
 .ls-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
-
 .ls-run,
 .ls-btn,
 .ls-chip {
@@ -52,18 +84,18 @@
 }
 
 .ls-body {
-  display: grid;
-  grid-template-columns: 9.5rem 1fr;
-  gap: 0.75rem;
-  align-items: start;
+  display: contents;
 }
-
 .ls-palette {
+  grid-area: side;
   display: grid;
   gap: 0.4rem;
   align-content: start;
+  padding: 0.75rem;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  background: var(--surface-solid, var(--surface));
 }
-
 .ls-palette-title {
   font-size: 0.8rem;
   text-transform: uppercase;
@@ -78,17 +110,12 @@
 }
 
 .ls-canvas {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 960 / 560;
-  border: 1px solid var(--border);
-  border-radius: 18px;
+  display: block;
   background-color: var(--surface);
   background-image: radial-gradient(var(--border) 1px, transparent 1px);
   background-size: 24px 24px;
   touch-action: none;
 }
-
 .ls-node {
   fill: var(--surface);
   stroke: var(--border);
@@ -188,12 +215,6 @@
   pointer-events: none;
 }
 
-.ls-hint {
-  margin: 0;
-  font-size: 0.9rem;
-  color: var(--muted, inherit);
-}
-
 .ls-ghost {
   position: fixed;
   transform: translate(-50%, -50%);
@@ -205,15 +226,6 @@
   pointer-events: none;
   opacity: 0.85;
   z-index: 50;
-}
-
-@media (max-width: 640px) {
-  .ls-body {
-    grid-template-columns: 1fr;
-  }
-  .ls-palette {
-    grid-template-columns: repeat(4, 1fr);
-  }
 }
 
 .ls-name {
@@ -228,17 +240,6 @@
   border-radius: 999px;
   background: var(--surface);
   color: inherit;
-}
-
-.ls-editing {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #a855f7;
-  border-radius: 14px;
-  background: color-mix(in srgb, #a855f7 10%, var(--surface));
-}
-
-.ls-editing-title {
-  margin-right: auto;
 }
 
 .ls-component {
@@ -292,4 +293,100 @@
 
 .ls-rename {
   min-width: 11rem;
+}
+
+.ls-help {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--muted, inherit);
+}
+
+.ls-help summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ls-help p {
+  margin: 0.5rem 0 0;
+  line-height: 1.45;
+}
+
+.ls-appbar + .ls-bar,
+.ls-header > p.ls-warn {
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .ls {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "header"
+      "side"
+      "stage";
+  }
+  .ls-palette {
+    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+    max-height: 9.5rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .ls-palette-title,
+  .ls-help {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Tabs: the main canvas first, then one per component being edited. */
+.ls-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: -0.6rem;
+  overflow-x: auto;
+}
+
+.ls-tab-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ls-tab,
+.ls-tab-close {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  background: var(--surface);
+  color: inherit;
+}
+
+.ls-tab {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.4rem 0.9rem;
+  border-radius: 10px 0 0 0;
+}
+
+.ls-tab-wrap .ls-tab {
+  border-right: 0;
+}
+
+.ls-tab:not(.ls-tab-wrap .ls-tab) {
+  border-radius: 10px 10px 0 0;
+}
+
+.ls-tab-close {
+  padding: 0.4rem 0.55rem;
+  border-radius: 0 10px 0 0;
+  opacity: 0.7;
+}
+
+.ls-tab[aria-selected="true"],
+.ls-tab[aria-selected="true"] + .ls-tab-close {
+  background: var(--surface-solid, var(--surface));
+  color: var(--accent);
+  font-weight: 600;
+  border-color: var(--accent);
 }
