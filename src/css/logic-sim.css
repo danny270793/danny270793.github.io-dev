@@ -68,11 +68,6 @@
   color: var(--accent);
 }
 
-.ls-run.ls-running {
-  background: var(--accent);
-  color: var(--surface);
-}
-
 .ls-btn:disabled {
   opacity: 0.45;
   cursor: default;
