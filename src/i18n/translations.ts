@@ -130,6 +130,14 @@ export interface Translations {
     canvasTab: string;
     closeTab: string;
     confirmDiscard: string;
+    properties: string;
+    nothingSelected: string;
+    wireSelected: string;
+    partsSelected: string;
+    nameField: string;
+    valueOn: string;
+    inputsLabel: string;
+    outputsLabel: string;
   };
   base64: {
     label: string;
@@ -323,7 +331,7 @@ export const translations: Record<Language, Translations> = {
       clear: "Clear",
       confirmClear: "Remove everything from the canvas?",
       palette: "Parts",
-      hint: "Drag parts from the list onto the canvas (or tap one to add it). Drag from a filled dot on the right of a part to an empty dot on the left of another to wire them. Click a switch to flip it. Drag on empty space (or hold Shift) to select several parts, move them together, and use Ctrl+C, Ctrl+X and Ctrl+V (⌘ on Mac) to copy, cut and paste. Delete removes the selection. To build your own part, add input and output boxes, wire the circuit between them and press 'Save canvas as component': it joins the list as one box. The pencil opens it in its own tab, where Save changes updates every copy. Select an input or output box to name it: the name shows when you hover that port on the component.",
+      hint: "Drag parts from the list onto the canvas (or tap one to add it). Drag from a filled dot on the right of a part to an empty dot on the left of another to wire them. Click a switch to flip it. Drag on empty space (or hold Shift) to select several parts, move them together, and use Ctrl+C, Ctrl+X and Ctrl+V (⌘ on Mac) to copy, cut and paste. Delete removes the selection. To build your own part, add input and output boxes, wire the circuit between them and press 'Save canvas as component': it joins the list as one box. The pencil opens it in its own tab, where Save changes updates every copy. Select an input or output box to name it in the Properties panel: the name is written beside that port on the component.",
       unstable: "This circuit never settles: it keeps changing.",
       input: "Switch",
       output: "Light",
@@ -352,6 +360,14 @@ export const translations: Record<Language, Translations> = {
       canvasTab: "Canvas",
       closeTab: "Close",
       confirmDiscard: "Discard the unsaved changes to this component?",
+      properties: "Properties",
+      nothingSelected: "Select a part or a wire to change its options.",
+      wireSelected: "Wire",
+      partsSelected: "parts selected",
+      nameField: "Name",
+      valueOn: "On",
+      inputsLabel: "Inputs",
+      outputsLabel: "Outputs",
     },
     base64: {
       label: "Tool",
@@ -546,7 +562,7 @@ export const translations: Record<Language, Translations> = {
       clear: "Limpiar",
       confirmClear: "¿Quitar todo del lienzo?",
       palette: "Piezas",
-      hint: "Arrastra piezas de la lista al lienzo (o toca una para agregarla). Arrastra desde el punto lleno a la derecha de una pieza hasta el punto vacío a la izquierda de otra para conectarlas. Haz clic en un interruptor para cambiarlo. Arrastra sobre un espacio vacío (o mantén Shift) para seleccionar varias piezas, muévelas juntas y usa Ctrl+C, Ctrl+X y Ctrl+V (⌘ en Mac) para copiar, cortar y pegar. Suprimir borra la selección. Para crear tu propia pieza, agrega cajas de entrada y de salida, conecta el circuito entre ellas y pulsa 'Guardar lienzo como componente': aparece en la lista como una sola caja. El lápiz la abre en su propia pestaña, donde Guardar cambios actualiza todas las copias. Selecciona una caja de entrada o de salida para ponerle nombre: el nombre aparece al pasar el cursor por ese puerto del componente.",
+      hint: "Arrastra piezas de la lista al lienzo (o toca una para agregarla). Arrastra desde el punto lleno a la derecha de una pieza hasta el punto vacío a la izquierda de otra para conectarlas. Haz clic en un interruptor para cambiarlo. Arrastra sobre un espacio vacío (o mantén Shift) para seleccionar varias piezas, muévelas juntas y usa Ctrl+C, Ctrl+X y Ctrl+V (⌘ en Mac) para copiar, cortar y pegar. Suprimir borra la selección. Para crear tu propia pieza, agrega cajas de entrada y de salida, conecta el circuito entre ellas y pulsa 'Guardar lienzo como componente': aparece en la lista como una sola caja. El lápiz la abre en su propia pestaña, donde Guardar cambios actualiza todas las copias. Selecciona una caja de entrada o de salida para ponerle nombre en el panel de Propiedades: el nombre se escribe junto a ese puerto del componente.",
       unstable: "Este circuito nunca se estabiliza: sigue cambiando.",
       input: "Interruptor",
       output: "Luz",
@@ -575,6 +591,14 @@ export const translations: Record<Language, Translations> = {
       canvasTab: "Lienzo",
       closeTab: "Cerrar",
       confirmDiscard: "¿Descartar los cambios sin guardar de este componente?",
+      properties: "Propiedades",
+      nothingSelected: "Selecciona una pieza o un cable para cambiar sus opciones.",
+      wireSelected: "Cable",
+      partsSelected: "piezas seleccionadas",
+      nameField: "Nombre",
+      valueOn: "Encendido",
+      inputsLabel: "Entradas",
+      outputsLabel: "Salidas",
     },
     base64: {
       label: "Herramienta",
