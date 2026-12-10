@@ -109,6 +109,7 @@ export interface Translations {
     nand: string;
     nor: string;
     number: string;
+    display: string;
     up: string;
     down: string;
     numberValue: string;
@@ -344,7 +345,8 @@ export const translations: Record<Language, Translations> = {
       xor: "XOR",
       nand: "NAND",
       nor: "NOR",
-      number: "Number 0–15",
+      number: "4 bits number",
+      display: "4 bits display",
       up: "Up",
       down: "Down",
       numberValue: "Number from 0 to 15",
@@ -581,7 +583,8 @@ export const translations: Record<Language, Translations> = {
       xor: "XOR",
       nand: "NAND",
       nor: "NOR",
-      number: "Número 0–15",
+      number: "Número de 4 bits",
+      display: "Visor de 4 bits",
       up: "Subir",
       down: "Bajar",
       numberValue: "Número de 0 a 15",
