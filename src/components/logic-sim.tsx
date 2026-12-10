@@ -17,6 +17,8 @@ import {
   outputPorts,
   parseCircuit,
   exportCanvas,
+  partCount,
+  transistorCount,
   exportComponents,
   importAny,
   IMPORT_MAX_SIZE,
@@ -41,6 +43,8 @@ import {
   type PartKind,
 } from "../libraries/logic-circuit";
 import { useLang } from "./use-lang";
+import { GateDiagram, type GateName } from "./gate-diagram";
+import { GateSymbol, type SymbolKind } from "./gate-symbol";
 
 const STORAGE_KEY = "logic-sim-circuit";
 const COMPONENTS_KEY = "logic-sim-components";
@@ -48,6 +52,109 @@ const COMPONENTS_KEY = "logic-sim-components";
 const FIRST_SIZE = { w: 960, h: 560 };
 /** Empty room kept around the parts when the canvas has to grow to hold them. */
 const EDGE = 40;
+/** Gates that show their transistors and truth table in the Properties panel. */
+const GATE_KINDS: PartKind[] = ["not", "and", "or", "xor", "nand", "nor"];
+
+/** Truth table of each gate: the output for the inputs in order, A and B. */
+const TRUTH: Record<GateName, { header: string[]; rows: number[][] }> = {
+  not: {
+    header: ["A", "Y"],
+    rows: [
+      [0, 1],
+      [1, 0],
+    ],
+  },
+  and: {
+    header: ["A", "B", "Y"],
+    rows: [
+      [0, 0, 0],
+      [0, 1, 0],
+      [1, 0, 0],
+      [1, 1, 1],
+    ],
+  },
+  or: {
+    header: ["A", "B", "Y"],
+    rows: [
+      [0, 0, 0],
+      [0, 1, 1],
+      [1, 0, 1],
+      [1, 1, 1],
+    ],
+  },
+  xor: {
+    header: ["A", "B", "Y"],
+    rows: [
+      [0, 0, 0],
+      [0, 1, 1],
+      [1, 0, 1],
+      [1, 1, 0],
+    ],
+  },
+  nand: {
+    header: ["A", "B", "Y"],
+    rows: [
+      [0, 0, 1],
+      [0, 1, 1],
+      [1, 0, 1],
+      [1, 1, 0],
+    ],
+  },
+  nor: {
+    header: ["A", "B", "Y"],
+    rows: [
+      [0, 0, 1],
+      [0, 1, 0],
+      [1, 0, 0],
+      [1, 1, 0],
+    ],
+  },
+};
+
+/** Transistors each gate is built from in CMOS. */
+const TRANSISTORS: Record<GateName, number> = {
+  not: 2,
+  nand: 4,
+  nor: 4,
+  and: 6,
+  or: 6,
+  xor: 12,
+};
+
+/** The gate's drawing with its transistors, and its truth table. It only draws: nothing is simulated. */
+function GateInfo({ gate }: { gate: GateName }) {
+  const lang = useLang();
+  const t = translations[lang].logicSim;
+  const table = TRUTH[gate];
+  return (
+    <div class="ls-gate">
+      <GateDiagram gate={gate} />
+      <p class="ls-muted">
+        {t.transistors}: {TRANSISTORS[gate]}
+      </p>
+      <table class="ls-truth">
+        <thead>
+          <tr>
+            {table.header.map((h) => (
+              <th key={h}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row, i) => (
+            <tr key={i}>
+              {row.map((v, j) => (
+                <td key={j}>{v}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {gate === "xor" && <p class="ls-muted">{t.xorNote}</p>}
+    </div>
+  );
+}
+
 /** Names of the four bits, highest first: A3 is worth 8, A0 is worth 1. */
 const BIT_NAMES = ["A3", "A2", "A1", "A0"];
 
@@ -171,8 +278,9 @@ export default function LogicSim() {
   /** Good news for the user, such as what an import brought in. */
   const [notice, setNotice] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
-  const saveMenuRef = useRef<HTMLDivElement>(null);
-  const [saveMenuOpen, setSaveMenuOpen] = useState(false);
+  const menuBarRef = useRef<HTMLDivElement>(null);
+  /** Which menu of the menu bar is open, if any. */
+  const [openMenu, setOpenMenu] = useState<"file" | "components" | null>(null);
   const [selected, setSelectedState] = useState<Selection>(NOTHING);
   const [drag, setDrag] = useState<Drag | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -190,15 +298,14 @@ export default function LogicSim() {
     setRenameDraft(null);
   }, [selected.parts.join(","), active]);
 
-  // The Save menu closes on a press outside it, or Escape.
+  // An open menu closes on a press outside the menu bar, or Escape.
   useEffect(() => {
-    if (!saveMenuOpen) return;
+    if (!openMenu) return;
     const onDown = (e: PointerEvent) => {
-      if (!saveMenuRef.current?.contains(e.target as Node))
-        setSaveMenuOpen(false);
+      if (!menuBarRef.current?.contains(e.target as Node)) setOpenMenu(null);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSaveMenuOpen(false);
+      if (e.key === "Escape") setOpenMenu(null);
     };
     window.addEventListener("pointerdown", onDown);
     window.addEventListener("keydown", onKey);
@@ -206,7 +313,7 @@ export default function LogicSim() {
       window.removeEventListener("pointerdown", onDown);
       window.removeEventListener("keydown", onKey);
     };
-  }, [saveMenuOpen]);
+  }, [openMenu]);
 
   const lib = useMemo(() => libraryOf(components), [components]);
   const activeRef = useRef(active);
@@ -741,7 +848,7 @@ export default function LogicSim() {
     const source = components.find((c) => c.id === active);
     setNaming(source ? `${source.name} 2` : "");
     setMessage("");
-    setSaveMenuOpen(false);
+    setOpenMenu(null);
   };
 
   /** True when the tab holds edits that are not saved into the component yet. */
@@ -785,7 +892,7 @@ export default function LogicSim() {
 
   /** Downloads the canvas as a JSON file, with the components it uses so it works on its own. */
   const saveCanvasFile = () => {
-    setSaveMenuOpen(false);
+    setOpenMenu(null);
     if (circuit.parts.length === 0) return;
     download(exportCanvas(circuit, components), `logic-canvas-${today()}.json`);
     setMessage("");
@@ -794,7 +901,7 @@ export default function LogicSim() {
 
   /** What the Save button does on its own: write the canvas to a file, or save the open component. */
   const primarySave = () => {
-    setSaveMenuOpen(false);
+    setOpenMenu(null);
     if (active === MAIN) saveCanvasFile();
     else saveTab(active);
   };
@@ -931,81 +1038,112 @@ export default function LogicSim() {
       <header class="ls-header">
         <div class="ls-bar ls-appbar">
           <strong class="ls-title">{t.title}</strong>
-          <div class="ls-split" ref={saveMenuRef}>
-            <button
-              type="button"
-              class="ls-run ls-split-main"
-              disabled={
-                active === MAIN ? circuit.parts.length === 0 : !isDirty(active)
-              }
-              onClick={primarySave}
-            >
-              {t.save}
-            </button>
-            <button
-              type="button"
-              class="ls-run ls-split-toggle"
-              aria-haspopup="menu"
-              aria-expanded={saveMenuOpen}
-              aria-label={t.saveOptions}
-              onClick={() => setSaveMenuOpen((open) => !open)}
-            >
-              ▾
-            </button>
-            {saveMenuOpen && (
-              <div class="ls-menu" role="menu">
-                <button
-                  type="button"
-                  role="menuitem"
-                  class="ls-menu-item"
-                  disabled={
-                    active === MAIN
-                      ? circuit.parts.length === 0
-                      : !isDirty(active)
-                  }
-                  onClick={primarySave}
-                >
-                  {active === MAIN ? t.saveCanvas : t.save}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  class="ls-menu-item"
-                  onClick={askForName}
-                >
-                  {active === MAIN ? t.saveAsComponent : t.saveAsNew}
-                </button>
-              </div>
-            )}
+          <div class="ls-menubar" ref={menuBarRef} role="menubar">
+            <div class="ls-menu-wrap">
+              <button
+                type="button"
+                class="ls-menu-btn"
+                role="menuitem"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === "file"}
+                onClick={() => setOpenMenu(openMenu === "file" ? null : "file")}
+                onPointerEnter={() => openMenu && setOpenMenu("file")}
+              >
+                {t.menuFile}
+              </button>
+              {openMenu === "file" && (
+                <div class="ls-menu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="ls-menu-item"
+                    disabled={
+                      active === MAIN
+                        ? circuit.parts.length === 0
+                        : !isDirty(active)
+                    }
+                    onClick={primarySave}
+                  >
+                    {active === MAIN ? t.saveCanvas : t.save}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="ls-menu-item"
+                    onClick={askForName}
+                  >
+                    {active === MAIN ? t.saveAsComponent : t.saveAsNew}
+                  </button>
+                  <div class="ls-menu-sep" role="separator" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="ls-menu-item"
+                    disabled={circuit.parts.length < 2}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      setCircuit((c) => autoLayout(c, lib, boundsRef.current));
+                    }}
+                  >
+                    {t.autoAlign}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="ls-menu-item"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      clear();
+                    }}
+                  >
+                    {t.clear}
+                  </button>
+                </div>
+              )}
+            </div>
+            <div class="ls-menu-wrap">
+              <button
+                type="button"
+                class="ls-menu-btn"
+                role="menuitem"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === "components"}
+                onClick={() =>
+                  setOpenMenu(openMenu === "components" ? null : "components")
+                }
+                onPointerEnter={() => openMenu && setOpenMenu("components")}
+              >
+                {t.menuComponents}
+              </button>
+              {openMenu === "components" && (
+                <div class="ls-menu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="ls-menu-item"
+                    disabled={components.length === 0}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      exportAll();
+                    }}
+                  >
+                    {t.exportComponents}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="ls-menu-item"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      fileRef.current?.click();
+                    }}
+                  >
+                    {t.importComponents}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-          <button type="button" class="ls-btn" onClick={clear}>
-            {t.clear}
-          </button>
-          <button
-            type="button"
-            class="ls-btn"
-            disabled={circuit.parts.length < 2}
-            onClick={() =>
-              setCircuit((c) => autoLayout(c, lib, boundsRef.current))
-            }
-          >
-            {t.autoAlign}
-          </button>
-          <button
-            type="button"
-            class="ls-btn"
-            disabled={components.length === 0}
-            onClick={exportAll}
-          >
-            {t.exportComponents}
-          </button>
-          <button
-            type="button"
-            class="ls-btn"
-            onClick={() => fileRef.current?.click()}
-          >
-            {t.importComponents}
-          </button>
           <input
             ref={fileRef}
             type="file"
@@ -1244,7 +1382,7 @@ export default function LogicSim() {
                     width={w}
                     height={h}
                     rx={10}
-                    class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}`}
+                    class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}${GATE_KINDS.includes(part.kind) ? " ls-gate-hit" : ""}`}
                   />
                   {part.kind === "display" ? (
                     <>
@@ -1368,6 +1506,15 @@ export default function LogicSim() {
                         </text>
                       ))}
                     </>
+                  ) : GATE_KINDS.includes(part.kind) ? (
+                    <GateSymbol
+                      kind={part.kind as SymbolKind}
+                      x={part.x}
+                      y={part.y}
+                      h={h}
+                      selected={isSelected}
+                      on={value}
+                    />
                   ) : (
                     <text
                       x={part.x + w / 2}
@@ -1470,7 +1617,9 @@ export default function LogicSim() {
             )}
             <dl class="ls-ports">
               <dt>{t.partsCount}</dt>
-              <dd>{circuit.parts.length}</dd>
+              <dd>{partCount(circuit)}</dd>
+              <dt>{t.transistorsCount}</dt>
+              <dd>{transistorCount(circuit, lib)}</dd>
               <dt>{t.wiresCount}</dt>
               <dd>{circuit.wires.length}</dd>
               {activeComponent && (
@@ -1557,6 +1706,9 @@ export default function LogicSim() {
                       </span>
                     )}
                   </label>
+                )}
+                {GATE_KINDS.includes(only.kind) && (
+                  <GateInfo gate={only.kind as GateName} />
                 )}
                 {(only.kind === "input" || only.kind === "pinIn") && (
                   <label class="ls-check">
