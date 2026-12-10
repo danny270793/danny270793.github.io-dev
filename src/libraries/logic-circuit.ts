@@ -938,12 +938,14 @@ export function parseComponents(raw: string | null): Component[] {
 
 /** Name written in every export, so a file from somewhere else is not mistaken for one. */
 export const EXPORT_FORMAT = "logic-sim-components";
-/** Version of the file layout. Raise it when the layout changes, and teach `upgradeExport` to read the old one. */
-export const EXPORT_VERSION = 1;
+/** Version of the file layout. Raise it when the layout changes, and teach `upgradeExport` to read the old one.
+ * Version 2 added the saved canvases next to the components. */
+export const EXPORT_VERSION = 2;
 
-/** All the components as a JSON file's text. */
+/** All the components and the saved canvases as a JSON file's text. */
 export function exportComponents(
   components: Component[],
+  canvases: Component[] = [],
   now: Date = new Date(),
 ): string {
   return JSON.stringify(
@@ -952,80 +954,42 @@ export function exportComponents(
       version: EXPORT_VERSION,
       exportedAt: now.toISOString(),
       components,
+      canvases,
     },
     null,
     2,
   );
 }
 
-/** Brings the components of an older file layout to the current one. Version 1 is the only one so far;
- * when version 2 exists, add a step here that turns a version 1 list into a version 2 list, and so on. */
-function upgradeExport(version: number, components: unknown): unknown {
-  return components;
+type FileData = { components?: unknown; canvases?: unknown };
+
+/** Brings a file of an older layout to the current one, one version at a time.
+ * Version 1 had no canvases. */
+function upgradeExport(version: number, data: FileData): FileData {
+  let current = data;
+  if (version < 2) current = { ...current, canvases: [] };
+  return current;
 }
 
 export type ImportResult =
   | {
       ok: true;
-      kind: "components";
       /** The whole library after the import: what was there, then what came in. */
       components: Component[];
+      /** The saved canvases after the import. */
+      canvases: Component[];
       added: number;
       /** Components that were already there, identical. */
       skipped: number;
       /** Components left out because they contain themselves. */
       dropped: number;
-    }
-  | {
-      ok: true;
-      kind: "canvas";
-      /** The circuit of the file, with its placed components following the ids they ended up with. */
-      canvas: Circuit;
-      /** The whole library after the import. */
-      components: Component[];
-      added: number;
-      skipped: number;
-      dropped: number;
+      addedCanvases: number;
+      skippedCanvases: number;
     }
   | { ok: false; error: "invalid" | "newer" | "empty" };
 
 /** Largest file the importer reads, in characters. */
 export const IMPORT_MAX_SIZE = 2_000_000;
-
-/** Name written in every canvas file. */
-export const CANVAS_FORMAT = "logic-sim-canvas";
-
-/** The canvas as a JSON file's text, with every component it uses (also through other components),
- * so the file works on its own. It carries the same version as the components file. */
-export function exportCanvas(
-  circuit: Circuit,
-  components: Component[],
-  now: Date = new Date(),
-): string {
-  const lib = libraryOf(components);
-  const used = new Set<string>();
-  const visit = (c: Circuit) => {
-    for (const p of c.parts) {
-      if (p.kind !== "custom" || !p.component || used.has(p.component))
-        continue;
-      used.add(p.component);
-      const def = lib.get(p.component);
-      if (def) visit(def.circuit);
-    }
-  };
-  visit(circuit);
-  return JSON.stringify(
-    {
-      format: CANVAS_FORMAT,
-      version: EXPORT_VERSION,
-      exportedAt: now.toISOString(),
-      canvas: circuit,
-      components: components.filter((c) => used.has(c.id)),
-    },
-    null,
-    2,
-  );
-}
 
 interface Merged {
   components: Component[];
@@ -1132,12 +1096,7 @@ function mergeComponents(
 
 type Opened =
   | { ok: false; error: "invalid" | "newer" }
-  | {
-      ok: true;
-      format: string;
-      version: number;
-      data: { canvas?: unknown; components?: unknown };
-    };
+  | { ok: true; version: number; data: FileData };
 
 /** Reads a file's text and checks it is one of ours, and not from a newer version. */
 function openFile(text: string): Opened {
@@ -1151,95 +1110,149 @@ function openFile(text: string): Opened {
   if (
     typeof data !== "object" ||
     data === null ||
-    (data.format !== EXPORT_FORMAT && data.format !== CANVAS_FORMAT) ||
+    data.format !== EXPORT_FORMAT ||
     typeof data.version !== "number" ||
     !Number.isInteger(data.version) ||
     data.version < 1
   )
     return { ok: false, error: "invalid" };
   if (data.version > EXPORT_VERSION) return { ok: false, error: "newer" };
-  return {
-    ok: true,
-    format: data.format as string,
-    version: data.version,
-    data: data as { canvas?: unknown; components?: unknown },
-  };
+  return { ok: true, version: data.version, data: data as FileData };
 }
 
-/** Merges an exported components file into the library. */
+/** Cleans a list of saved canvases read from a save or a file. They are circuits with a name; a placed
+ * component that is not in `lib` is removed, with its wires. */
+export function sanitizeCanvases(data: unknown, lib: Library): Component[] {
+  if (!Array.isArray(data)) return [];
+  const seen = new Set<string>();
+  const list: Component[] = [];
+  for (const c of data) {
+    if (
+      typeof c !== "object" ||
+      c === null ||
+      typeof c.id !== "string" ||
+      !c.id ||
+      typeof c.name !== "string" ||
+      seen.has(c.id)
+    )
+      continue;
+    seen.add(c.id);
+    list.push({ id: c.id, name: c.name, circuit: parseCircuit(c.circuit) });
+  }
+  return list.map((c) => ({
+    ...c,
+    circuit: pruneWires(
+      {
+        ...c.circuit,
+        parts: c.circuit.parts.filter(
+          (p) =>
+            p.kind !== "custom" ||
+            (p.component !== undefined && lib.has(p.component)),
+        ),
+      },
+      lib,
+    ),
+  }));
+}
+
+/** Parses the saved canvases kept in the browser. */
+export function parseCanvases(
+  raw: string | null,
+  components: Component[],
+): Component[] {
+  if (!raw) return [];
+  try {
+    return sanitizeCanvases(JSON.parse(raw), libraryOf(components));
+  } catch {
+    return [];
+  }
+}
+
+/** Adds `incoming` to `existing` by id and name, the way components are added: an identical one is
+ * skipped, one with the same id and other content comes in with a new id, and a taken name gets a number. */
+function mergeNamed(
+  incoming: Component[],
+  existing: Component[],
+  nextId: () => string,
+): { list: Component[]; added: number; skipped: number } {
+  const byId = new Map(existing.map((c) => [c.id, c]));
+  const taken = new Set(existing.map((c) => c.name.trim().toLowerCase()));
+  const added: Component[] = [];
+  let skipped = 0;
+  for (const c of incoming) {
+    const same = byId.get(c.id);
+    if (
+      same &&
+      same.name === c.name &&
+      JSON.stringify(same.circuit) === JSON.stringify(c.circuit)
+    ) {
+      skipped++;
+      continue;
+    }
+    let name = c.name.trim() || "Canvas";
+    const base = name;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} (${n})`;
+    taken.add(name.toLowerCase());
+    added.push({ ...c, id: same ? nextId() : c.id, name });
+  }
+  return { list: [...existing, ...added], added: added.length, skipped };
+}
+
+/** Merges an exported file into the library and the saved canvases. Components come in as described for
+ * `mergeComponents`; a canvas that placed a component follows the id the component ended up with, and
+ * loses it if it was left out. */
 export function importComponents(
   text: string,
   existing: Component[],
   nextId: () => string,
+  existingCanvases: Component[] = [],
 ): ImportResult {
   const file = openFile(text);
   if (file.ok === false) return file;
-  if (file.format !== EXPORT_FORMAT) return { ok: false, error: "invalid" };
-  const incoming = sanitizeComponents(
-    upgradeExport(file.version, file.data.components),
+  const data = upgradeExport(file.version, file.data);
+  const incoming = sanitizeComponents(data.components);
+  const incomingCanvases = sanitizeCanvases(
+    data.canvases,
+    libraryOf([...existing, ...incoming]),
   );
-  if (incoming.length === 0) return { ok: false, error: "empty" };
-  const m = mergeComponents(incoming, existing, nextId);
-  return {
-    ok: true,
-    kind: "components",
-    components: m.components,
-    added: m.added,
-    skipped: m.skipped,
-    dropped: m.dropped,
-  };
-}
-
-/** Reads a canvas file: its components join the library the same way a components file's do, and
- * the circuit comes back with its placed components pointing at the ids they ended up with. */
-export function importCanvas(
-  text: string,
-  existing: Component[],
-  nextId: () => string,
-): ImportResult {
-  const file = openFile(text);
-  if (file.ok === false) return file;
-  if (file.format !== CANVAS_FORMAT) return { ok: false, error: "invalid" };
-  const canvas = parseCircuit(file.data.canvas);
-  if (canvas.parts.length === 0) return { ok: false, error: "empty" };
-  const incoming = sanitizeComponents(
-    upgradeExport(file.version, file.data.components),
-  );
+  if (incoming.length === 0 && incomingCanvases.length === 0)
+    return { ok: false, error: "empty" };
   const m = mergeComponents(incoming, existing, nextId);
   const lib = libraryOf(m.components);
-  const parts = canvas.parts
-    .map((p) =>
-      p.kind === "custom" && p.component && m.idMap.has(p.component)
-        ? { ...p, component: m.idMap.get(p.component) }
-        : p,
-    )
-    .filter(
-      (p) =>
-        p.kind !== "custom" ||
-        (!!p.component && lib.has(p.component) && !m.gone.has(p.component)),
-    );
+  // The canvases follow the ids their components ended up with.
+  const followed = incomingCanvases.map((c) => ({
+    ...c,
+    circuit: pruneWires(
+      {
+        ...c.circuit,
+        parts: c.circuit.parts
+          .map((p) =>
+            p.kind === "custom" && p.component && m.idMap.has(p.component)
+              ? { ...p, component: m.idMap.get(p.component) }
+              : p,
+          )
+          .filter(
+            (p) =>
+              p.kind !== "custom" ||
+              (!!p.component &&
+                lib.has(p.component) &&
+                !m.gone.has(p.component)),
+          ),
+      },
+      lib,
+    ),
+  }));
+  const merged = mergeNamed(followed, existingCanvases, nextId);
   return {
     ok: true,
-    kind: "canvas",
-    canvas: pruneWires({ parts, wires: canvas.wires }, lib),
     components: m.components,
+    canvases: merged.list,
     added: m.added,
     skipped: m.skipped,
     dropped: m.dropped,
+    addedCanvases: merged.added,
+    skippedCanvases: merged.skipped,
   };
-}
-
-/** Reads either kind of file: a components file or a canvas file. */
-export function importAny(
-  text: string,
-  existing: Component[],
-  nextId: () => string,
-): ImportResult {
-  const file = openFile(text);
-  if (file.ok === false) return file;
-  return file.format === CANVAS_FORMAT
-    ? importCanvas(text, existing, nextId)
-    : importComponents(text, existing, nextId);
 }
 
 /** Switch parts: their first input is their power (VDD when nothing is wired to it). */
