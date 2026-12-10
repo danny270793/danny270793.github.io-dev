@@ -47,7 +47,6 @@ export const PART_KINDS: PartKind[] = [
   "power",
   "transistor",
   "transistorInv",
-  "join",
 ];
 
 const SAVED_KINDS: PartKind[] = [...PART_KINDS, "custom"];
@@ -400,8 +399,14 @@ export function simulate(
       values.set(`${p.id}:${bit}`, ((n >> (NUMBER_BITS - 1 - bit)) & 1) === 1);
   }
 
-  const sourceOf = new Map<string, string>();
-  for (const w of flat.wires) sourceOf.set(`${w.to}:${w.toPort}`, w.from);
+  // Every wire that reaches an input: the input is 1 when any of them carries 1.
+  const sourcesOf = new Map<string, string[]>();
+  for (const w of flat.wires) {
+    const key = `${w.to}:${w.toPort}`;
+    sourcesOf.set(key, [...(sourcesOf.get(key) ?? []), w.from]);
+  }
+  const anyHigh = (key: string) =>
+    (sourcesOf.get(key) ?? []).some((src) => values.get(src) === true);
 
   // What each display shows: its four inputs read as a binary number, highest bit first.
   const readDisplays = () => {
@@ -410,8 +415,7 @@ export function simulate(
       if (p.kind !== "display") continue;
       let n = 0;
       for (let bit = 0; bit < NUMBER_BITS; bit++) {
-        const src = sourceOf.get(`${p.id}:${bit}`);
-        n = n * 2 + (src !== undefined && values.get(src) === true ? 1 : 0);
+        n = n * 2 + (anyHigh(`${p.id}:${bit}`) ? 1 : 0);
       }
       numbers.set(p.id, n);
     }
@@ -430,11 +434,11 @@ export function simulate(
       )
         continue;
       const ins = Array.from({ length: inputCount(p, lib) }, (_, i) => {
-        const src = sourceOf.get(`${p.id}:${i}`);
+        const key = `${p.id}:${i}`;
         // A transistor with nothing on its power pin has its own VDD: it is 1.
-        if (src === undefined && i === 0 && TRANSISTORS.has(p.kind))
+        if (!sourcesOf.has(key) && i === 0 && TRANSISTORS.has(p.kind))
           return true;
-        return src !== undefined && values.get(src) === true;
+        return anyHigh(key);
       });
       const v =
         p.kind === "output" || p.kind === "buffer"
@@ -450,8 +454,7 @@ export function simulate(
   return { values, numbers: readDisplays(), stable: false };
 }
 
-/** Connects output `fromPort` of `from` to input `toPort` of `to`. An input takes one wire,
- * so an existing wire into that port is replaced. Refuses self-loops and missing ports. */
+/** Connects output `fromPort` of `from` to input `toPort` of `to`. Refuses self-loops and missing ports. */
 export function connect(
   circuit: Circuit,
   lib: Library,
@@ -466,12 +469,18 @@ export function connect(
   if (!source || !target || from === to) return circuit;
   if (fromPort < 0 || fromPort >= outputCount(source, lib)) return circuit;
   if (toPort < 0 || toPort >= inputCount(target, lib)) return circuit;
-  const wires = circuit.wires.filter(
-    (w) => !(w.to === to && w.toPort === toPort),
+  // An input takes any number of wires; its value is the OR of them. The same wire is not added twice.
+  const same = circuit.wires.some(
+    (w) =>
+      w.from === from &&
+      (w.fromPort ?? 0) === fromPort &&
+      w.to === to &&
+      w.toPort === toPort,
   );
+  if (same) return circuit;
   return {
     ...circuit,
-    wires: [...wires, { id: wireId, from, fromPort, to, toPort }],
+    wires: [...circuit.wires, { id: wireId, from, fromPort, to, toPort }],
   };
 }
 
@@ -1310,7 +1319,6 @@ function inParallel(key: string, name: string, kind: PartKind): Component {
     [
       piece("t1", kind, 320, 70),
       piece("t2", kind, 320, 290),
-      piece("join", "join", 580, 180),
       box("A", "pinIn", 60, 40, "A"),
       box("B", "pinIn", 60, 380, "B"),
       box("Y", "pinOut", 800, 200, "Y"),
@@ -1318,9 +1326,8 @@ function inParallel(key: string, name: string, kind: PartKind): Component {
     [
       ["A", 0, "t1", 1],
       ["B", 0, "t2", 1],
-      ["t1", 0, "join", 0],
-      ["t2", 0, "join", 1],
-      ["join", 0, "Y", 0],
+      ["t1", 0, "Y", 0],
+      ["t2", 0, "Y", 0],
     ],
   );
 }
