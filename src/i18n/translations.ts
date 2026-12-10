@@ -145,6 +145,15 @@ export interface Translations {
     outputsLabel: string;
     duplicateInput: string;
     duplicateOutput: string;
+    exportComponents: string;
+    importComponents: string;
+    exportedCount: string;
+    importedCount: string;
+    importedSkipped: string;
+    importedDropped: string;
+    importInvalid: string;
+    importNewer: string;
+    importEmpty: string;
   };
   base64: {
     label: string;
@@ -322,7 +331,8 @@ export const translations: Record<Language, Translations> = {
       sub: "Small utilities that run entirely in your browser.",
       open: "Open",
       jsonName: "JSON Viewer",
-      jsonDesc: "Paste or upload JSON and explore it as an interactive, searchable tree.",
+      jsonDesc:
+        "Paste or upload JSON and explore it as an interactive, searchable tree.",
       base64Name: "Base64",
       base64Desc: "Encode a text to Base64, or decode Base64 back to text.",
       logicName: "Logic simulator",
@@ -359,7 +369,8 @@ export const translations: Record<Language, Translations> = {
       edit: "Edit",
       saveChanges: "Save changes",
       deleteComponent: "Delete",
-      confirmDeleteComponent: "Delete this component? Every copy of it is removed too.",
+      confirmDeleteComponent:
+        "Delete this component? Every copy of it is removed too.",
       componentsTitle: "Components",
       nameRequired: "Give the component a name.",
       cycle: "A component cannot contain itself.",
@@ -382,6 +393,16 @@ export const translations: Record<Language, Translations> = {
       outputsLabel: "Outputs",
       duplicateInput: "Two input boxes cannot have the same name.",
       duplicateOutput: "Two output boxes cannot have the same name.",
+      exportComponents: "Export components",
+      importComponents: "Import components",
+      exportedCount: "components exported",
+      importedCount: "components imported",
+      importedSkipped: "already there",
+      importedDropped: "left out because they contain themselves",
+      importInvalid: "That file is not a components file from this tool.",
+      importNewer:
+        "That file was made by a newer version of this tool. Reload the page to get the latest and try again.",
+      importEmpty: "That file has no components.",
     },
     base64: {
       label: "Tool",
@@ -560,11 +581,13 @@ export const translations: Record<Language, Translations> = {
       sub: "Pequeñas utilidades que se ejecutan completamente en tu navegador.",
       open: "Abrir",
       jsonName: "Visor de JSON",
-      jsonDesc: "Pega o sube JSON y explóralo como un árbol interactivo con búsqueda.",
+      jsonDesc:
+        "Pega o sube JSON y explóralo como un árbol interactivo con búsqueda.",
       base64Name: "Base64",
       base64Desc: "Codifica un texto en Base64, o decodifica Base64 a texto.",
       logicName: "Simulador de lógica",
-      logicDesc: "Conecta compuertas AND, OR, XOR y NOT, mira el resultado en vivo.",
+      logicDesc:
+        "Conecta compuertas AND, OR, XOR y NOT, mira el resultado en vivo.",
     },
     logicSim: {
       label: "Herramienta",
@@ -597,7 +620,8 @@ export const translations: Record<Language, Translations> = {
       edit: "Editar",
       saveChanges: "Guardar cambios",
       deleteComponent: "Borrar",
-      confirmDeleteComponent: "¿Borrar este componente? También se quitan todas sus copias.",
+      confirmDeleteComponent:
+        "¿Borrar este componente? También se quitan todas sus copias.",
       componentsTitle: "Componentes",
       nameRequired: "Ponle un nombre al componente.",
       cycle: "Un componente no puede contenerse a sí mismo.",
@@ -607,7 +631,8 @@ export const translations: Record<Language, Translations> = {
       closeTab: "Cerrar",
       confirmDiscard: "¿Descartar los cambios sin guardar de este componente?",
       properties: "Propiedades",
-      nothingSelected: "Selecciona una pieza o un cable para cambiar sus opciones.",
+      nothingSelected:
+        "Selecciona una pieza o un cable para cambiar sus opciones.",
       canvasSettings: "Lienzo",
       componentSettings: "Componente",
       partsCount: "Piezas",
@@ -620,6 +645,16 @@ export const translations: Record<Language, Translations> = {
       outputsLabel: "Salidas",
       duplicateInput: "Dos cajas de entrada no pueden tener el mismo nombre.",
       duplicateOutput: "Dos cajas de salida no pueden tener el mismo nombre.",
+      exportComponents: "Exportar componentes",
+      importComponents: "Importar componentes",
+      exportedCount: "componentes exportados",
+      importedCount: "componentes importados",
+      importedSkipped: "ya estaban",
+      importedDropped: "omitidos porque se contienen a sí mismos",
+      importInvalid: "Ese archivo no es de componentes de esta herramienta.",
+      importNewer:
+        "Ese archivo lo hizo una versión más nueva de esta herramienta. Recarga la página para tener la última e inténtalo de nuevo.",
+      importEmpty: "Ese archivo no tiene componentes.",
     },
     base64: {
       label: "Herramienta",

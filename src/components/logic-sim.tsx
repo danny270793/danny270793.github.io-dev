@@ -16,6 +16,9 @@ import {
   outputKey,
   outputPorts,
   parseCircuit,
+  exportComponents,
+  importComponents,
+  IMPORT_MAX_SIZE,
   parseComponents,
   partHeight,
   partWidth,
@@ -164,6 +167,9 @@ export default function LogicSim() {
     value: string;
   } | null>(null);
   const [message, setMessage] = useState("");
+  /** Good news for the user, such as what an import brought in. */
+  const [notice, setNotice] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
   const [selected, setSelectedState] = useState<Selection>(NOTHING);
   const [drag, setDrag] = useState<Drag | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -716,6 +722,57 @@ export default function LogicSim() {
     setSelected(NOTHING);
     setNaming(null);
     setMessage("");
+    setNotice("");
+  };
+
+  // ── Sharing ──
+
+  /** Downloads every component as one JSON file, with a version so later releases can still read it. */
+  const exportAll = () => {
+    const blob = new Blob([exportComponents(components)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `logic-components-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setMessage("");
+    setNotice(`${components.length} ${t.exportedCount}`);
+  };
+
+  /** Adds the components of a file to the library. Nothing is changed unless the whole file reads. */
+  const importFile = async (file: File) => {
+    setNotice("");
+    if (file.size > IMPORT_MAX_SIZE) {
+      setMessage(t.importInvalid);
+      return;
+    }
+    const result = importComponents(await file.text(), components, newId);
+    if (result.ok === false) {
+      setMessage(
+        result.error === "newer"
+          ? t.importNewer
+          : result.error === "empty"
+            ? t.importEmpty
+            : t.importInvalid,
+      );
+      return;
+    }
+    setComponents(result.components);
+    setMessage("");
+    setNotice(
+      [
+        `${result.added} ${t.importedCount}`,
+        result.skipped > 0 ? `${result.skipped} ${t.importedSkipped}` : "",
+        result.dropped > 0 ? `${result.dropped} ${t.importedDropped}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    );
   };
 
   /** Opens a component in its own tab, or goes to the tab if it is already open. */
@@ -840,6 +897,34 @@ export default function LogicSim() {
               {t.saveAsComponent}
             </button>
           )}
+          <button
+            type="button"
+            class="ls-btn"
+            disabled={components.length === 0}
+            onClick={exportAll}
+          >
+            {t.exportComponents}
+          </button>
+          <button
+            type="button"
+            class="ls-btn"
+            onClick={() => fileRef.current?.click()}
+          >
+            {t.importComponents}
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            aria-label={t.importComponents}
+            onChange={(e) => {
+              const field = e.target as HTMLInputElement;
+              const file = field.files?.[0];
+              field.value = "";
+              if (file) void importFile(file);
+            }}
+          />
           {!sim.stable && <span class="ls-warn">{t.unstable}</span>}
         </div>
 
@@ -880,6 +965,11 @@ export default function LogicSim() {
         {message && (
           <p class="ls-warn" role="alert">
             {message}
+          </p>
+        )}
+        {notice && (
+          <p class="ls-note" role="status">
+            {notice}
           </p>
         )}
 
