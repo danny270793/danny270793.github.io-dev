@@ -3,6 +3,7 @@ import { translations } from "../i18n/translations";
 import {
   NODE_WIDTH,
   PART_KINDS,
+  autoLayout,
   clampShift,
   connect,
   copyParts,
@@ -14,6 +15,8 @@ import {
   parseComponents,
   partHeight,
   partsInRect,
+  pinsIn,
+  pinsOut,
   pasteParts,
   pruneWires,
   removeComponentInstances,
@@ -163,10 +166,29 @@ export default function LogicSim() {
   const labelOf = (part: Part): string => {
     if (part.kind === "custom") return componentName(part);
     if (part.kind === "buffer") return "";
-    const base = kindLabel(part.kind);
+    const named = part.name?.trim();
+    const isBox = ["input", "output", "pinIn", "pinOut"].includes(part.kind);
+    const base = isBox && named ? named : kindLabel(part.kind);
     return part.kind === "input" || part.kind === "pinIn"
       ? `${base} ${part.on ? 1 : 0}`
       : base;
+  };
+
+  /** Name shown when the pointer rests on a port of a placed component: the name given to the
+   * matching input or output box, or its position when it has none. */
+  const portTitle = (
+    part: Part,
+    dir: "in" | "out",
+    index: number,
+  ): string | null => {
+    if (part.kind !== "custom") return null;
+    const def = lib.get(part.component ?? "");
+    if (!def) return null;
+    const pin = (dir === "in" ? pinsIn(def.circuit) : pinsOut(def.circuit))[
+      index
+    ];
+    const fallback = `${dir === "in" ? t.pinIn : t.pinOut} ${index + 1}`;
+    return pin?.name?.trim() || fallback;
   };
 
   /** Client pixels to circuit coordinates. */
@@ -418,6 +440,16 @@ export default function LogicSim() {
 
   const hasSelection = selected.parts.length > 0 || selected.wire !== null;
 
+  /** The one selected switch, light or box, when it can be given a name. */
+  const only =
+    selected.parts.length === 1
+      ? circuit.parts.find((p) => p.id === selected.parts[0])
+      : undefined;
+  const nameable =
+    only && ["input", "output", "pinIn", "pinOut"].includes(only.kind)
+      ? only
+      : undefined;
+
   const deleteSelected = () => {
     const sel = selectedRef.current;
     if (sel.parts.length > 0) {
@@ -594,6 +626,33 @@ export default function LogicSim() {
         <button type="button" class="ls-btn" onClick={clear}>
           {t.clear}
         </button>
+        <button
+          type="button"
+          class="ls-btn"
+          disabled={circuit.parts.length < 2}
+          onClick={() => setCircuit((c) => autoLayout(c, lib, BOUNDS))}
+        >
+          {t.autoAlign}
+        </button>
+        {nameable && (
+          <input
+            class="ls-input ls-rename"
+            type="text"
+            maxLength={24}
+            placeholder={t.boxName}
+            aria-label={t.boxName}
+            value={nameable.name ?? ""}
+            onInput={(e) => {
+              const name = (e.target as HTMLInputElement).value;
+              setCircuit((c) => ({
+                ...c,
+                parts: c.parts.map((p) =>
+                  p.id === nameable.id ? { ...p, name: name || undefined } : p,
+                ),
+              }));
+            }}
+          />
+        )}
         {!editing && naming === null && (
           <button
             type="button"
@@ -803,7 +862,9 @@ export default function LogicSim() {
                     r={7}
                     class="ls-port"
                     data-in={`${part.id}:${i}`}
-                  />
+                  >
+                    <title>{portTitle(part, "in", i) ?? ""}</title>
+                  </circle>
                 ))}
                 {outputPorts(part, lib).map((p, i) => {
                   const key = outputKey(part, i, lib);
@@ -816,7 +877,9 @@ export default function LogicSim() {
                       r={7}
                       class={`ls-port ls-out${on ? " ls-on" : ""}`}
                       onPointerDown={onOutputPointerDown(part, i)}
-                    />
+                    >
+                      <title>{portTitle(part, "out", i) ?? ""}</title>
+                    </circle>
                   );
                 })}
                 {part.kind === "custom" && (
