@@ -48,6 +48,7 @@ import {
 } from "../libraries/logic-circuit";
 import { useLang } from "./use-lang";
 import {
+  BjtSymbol,
   GateSymbol,
   PieceSymbol,
   type PieceKind,
@@ -69,6 +70,7 @@ const PIECE_KINDS: PartKind[] = [
   "transistor",
   "transistorInv",
   "join",
+  "bjt",
 ];
 
 /** Truth table of each gate: the output for the inputs in order, A and B. */
@@ -175,7 +177,11 @@ const PARTS_LIST: PartKind[] = [
       kind !== "pinIn" &&
       kind !== "pinOut" &&
       kind !== "input" &&
-      kind !== "output",
+      kind !== "output" &&
+      // The first loose pieces: old circuits keep them, the palette no longer offers them.
+      kind !== "power" &&
+      kind !== "transistor" &&
+      kind !== "transistorInv",
   ),
 ];
 
@@ -1444,7 +1450,7 @@ export default function LogicSim() {
                     width={w}
                     height={h}
                     rx={10}
-                    class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}${GATE_KINDS.includes(part.kind) || PIECE_KINDS.includes(part.kind) ? " ls-gate-hit" : ""}`}
+                    class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}${GATE_KINDS.includes(part.kind) || PIECE_KINDS.includes(part.kind) || part.kind === "bjt" ? " ls-gate-hit" : ""}`}
                   />
                   {part.kind === "display" ? (
                     <>
@@ -1568,6 +1574,8 @@ export default function LogicSim() {
                         </text>
                       ))}
                     </>
+                  ) : part.kind === "bjt" ? (
+                    <BjtSymbol x={part.x} y={part.y} selected={isSelected} />
                   ) : PIECE_KINDS.includes(part.kind) ? (
                     <PieceSymbol
                       kind={part.kind as PieceKind}
