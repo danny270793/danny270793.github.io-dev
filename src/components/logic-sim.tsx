@@ -329,11 +329,17 @@ export default function LogicSim() {
     id: string;
     value: string;
   } | null>(null);
+  /** A question the page asks in its own dialog, and what happens on OK. */
+  const [asking, setAsking] = useState<{
+    text: string;
+    yes: () => void;
+  } | null>(null);
   const [message, setMessage] = useState("");
   /** Good news for the user, such as what an import brought in. */
   const [notice, setNotice] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const askOkRef = useRef<HTMLButtonElement>(null);
   const menuBarRef = useRef<HTMLDivElement>(null);
   /** Which menu of the menu bar is open, if any. */
   const [openMenu, setOpenMenu] = useState<"file" | "components" | null>(null);
@@ -376,6 +382,11 @@ export default function LogicSim() {
       window.removeEventListener("keydown", onKey);
     };
   }, [openMenu]);
+
+  // The OK button has the focus when a question opens, so Enter confirms it.
+  useEffect(() => {
+    if (asking) askOkRef.current?.focus();
+  }, [asking]);
 
   const lib = useMemo(() => libraryOf(components), [components]);
   /** Saved components and the gates' own definitions: what a tab can show. */
@@ -1157,10 +1168,18 @@ export default function LogicSim() {
 
   const clear = () => {
     if (readOnly) return;
-    if (realCircuit.parts.length === 0 || confirm(t.confirmClear)) {
+    const empty = () => {
       setCircuit(EMPTY);
       setSelected(NOTHING);
-    }
+    };
+    if (realCircuit.parts.length === 0) empty();
+    else ask(t.confirmClear, empty);
+  };
+
+  /** Asks a question in the page's own dialog; `yes` runs only on OK. */
+  const ask = (text: string, yes: () => void) => {
+    setOpenMenu(null);
+    setAsking({ text, yes });
   };
 
   // ── Components ──
@@ -1303,11 +1322,11 @@ export default function LogicSim() {
       list.map((c) => (c.id === id ? { ...c, name: name.slice(0, 40) } : c)),
     );
 
-  const deleteCanvas = (saved: Component) => {
-    if (!confirm(t.confirmDeleteCanvas)) return;
-    setCanvases((list) => list.filter((c) => c.id !== saved.id));
-    closeTab(saved.id, false);
-  };
+  const deleteCanvas = (saved: Component) =>
+    ask(t.confirmDeleteCanvas, () => {
+      setCanvases((list) => list.filter((c) => c.id !== saved.id));
+      closeTab(saved.id, false);
+    });
 
   /** Asks for a name for a new component. A copy of a component starts from its own name. */
   const askForName = () => {
@@ -1433,8 +1452,11 @@ export default function LogicSim() {
     switchTab(component.id);
   };
 
-  const closeTab = (id: string, ask = true) => {
-    if (ask && isDirty(id) && !confirm(t.confirmDiscard)) return;
+  const closeTab = (id: string, check = true) => {
+    if (check && isDirty(id)) {
+      ask(t.confirmDiscard, () => closeTab(id, false));
+      return;
+    }
     setOpenTabs((tabs) => tabs.filter((x) => x !== id));
     setEdits((all) => {
       const { [id]: _gone, ...rest } = all;
@@ -1501,28 +1523,28 @@ export default function LogicSim() {
     setMessage("");
   };
 
-  const deleteComponent = (component: Component) => {
-    if (!confirm(t.confirmDeleteComponent)) return;
-    setComponents((list) =>
-      list
-        .filter((c) => c.id !== component.id)
-        .map((c) => ({
-          ...c,
-          circuit: removeComponentInstances(c.circuit, component.id),
-        })),
-    );
-    setMain((m) => removeComponentInstances(m, component.id));
-    setEdits((all) =>
-      Object.fromEntries(
-        Object.entries(all)
-          .filter(([k]) => k !== component.id)
-          .map(([k, v]) => [k, removeComponentInstances(v, component.id)]),
-      ),
-    );
-    setOpenTabs((tabs) => tabs.filter((x) => x !== component.id));
-    if (activeRef.current === component.id) setActive(MAIN);
-    setSelected(NOTHING);
-  };
+  const deleteComponent = (component: Component) =>
+    ask(t.confirmDeleteComponent, () => {
+      setComponents((list) =>
+        list
+          .filter((c) => c.id !== component.id)
+          .map((c) => ({
+            ...c,
+            circuit: removeComponentInstances(c.circuit, component.id),
+          })),
+      );
+      setMain((m) => removeComponentInstances(m, component.id));
+      setEdits((all) =>
+        Object.fromEntries(
+          Object.entries(all)
+            .filter(([k]) => k !== component.id)
+            .map(([k, v]) => [k, removeComponentInstances(v, component.id)]),
+        ),
+      );
+      setOpenTabs((tabs) => tabs.filter((x) => x !== component.id));
+      if (activeRef.current === component.id) setActive(MAIN);
+      setSelected(NOTHING);
+    });
 
   // A component cannot be placed inside itself, so its own tab does not offer it.
   const listed = components.filter((c) => c.id !== active);
@@ -1762,6 +1784,50 @@ export default function LogicSim() {
                 </button>
               </div>
             </form>
+          </div>
+        )}
+
+        {asking && (
+          <div
+            class="ls-modal-backdrop"
+            onPointerDown={(e) => {
+              if (e.target === e.currentTarget) setAsking(null);
+            }}
+          >
+            <div
+              class="ls-modal"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="ls-ask-text"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setAsking(null);
+              }}
+            >
+              <p id="ls-ask-text" class="ls-modal-title">
+                {asking.text}
+              </p>
+              <div class="ls-modal-actions">
+                <button
+                  type="button"
+                  class="ls-btn"
+                  onClick={() => setAsking(null)}
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="button"
+                  class="ls-run"
+                  ref={askOkRef}
+                  onClick={() => {
+                    const yes = asking.yes;
+                    setAsking(null);
+                    yes();
+                  }}
+                >
+                  {t.confirmOk}
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
