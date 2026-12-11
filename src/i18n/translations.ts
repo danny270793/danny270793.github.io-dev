@@ -192,6 +192,8 @@ export interface Translations {
     bjt: string;
     number8: string;
     display8: string;
+    bitsField: string;
+    bitsHint: string;
     invertedOut: string;
     plainOut: string;
     transistor: string;
@@ -494,8 +496,10 @@ export const translations: Record<Language, Translations> = {
       clockStopped: "Stopped",
       clockFlip: "Flip once",
       bjt: "Transistor",
-      number8: "8 bits number",
-      display8: "8 bits display",
+      number8: "Input bits",
+      display8: "Output bits",
+      bitsField: "Bits",
+      bitsHint: "From 1 to 16. Wires to bits that disappear are removed.",
       invertedOut: "inverted",
       plainOut: "not inverted",
       transistor: "Transistor",
@@ -804,8 +808,10 @@ export const translations: Record<Language, Translations> = {
       clockStopped: "Detenido",
       clockFlip: "Cambiar una vez",
       bjt: "Transistor",
-      number8: "Número de 8 bits",
-      display8: "Visor de 8 bits",
+      number8: "Bits de entrada",
+      display8: "Bits de salida",
+      bitsField: "Bits",
+      bitsHint: "De 1 a 16. Los cables a bits que desaparecen se quitan.",
       invertedOut: "invertida",
       plainOut: "sin invertir",
       transistor: "Transistor",

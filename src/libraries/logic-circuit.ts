@@ -84,6 +84,8 @@ export interface Part {
   hz?: number;
   /** The number a `number` part shows, 0 to 15. */
   value?: number;
+  /** How many bits an input or output block has, 1 to 16; 8 when not set. */
+  bits?: number;
   /** Name given to a switch, light or input/output box. A placed component shows it on its port. */
   name?: string;
 }
@@ -141,20 +143,34 @@ export const NUMBER_HEADER = 40;
 export const NUMBER_WIDTH = 150;
 export const NUMBER_BITS = 4;
 export const NUMBER_MAX = 15;
-/** The 8 bits number and display: a whole byte, 0 to 255. */
+/** The input and output blocks of a canvas: a byte by default, from 1 to 16 bits. */
 export const BYTE_BITS = 8;
-export const BYTE_MAX = 255;
+export const MAX_BITS = 16;
 
-/** The biggest number a number part can show. */
-export function numberLimit(kind: PartKind): number {
-  return kind === "number8" ? BYTE_MAX : NUMBER_MAX;
+/** How many bits a block has: its own setting, or a byte. */
+export function bitsOf(part: { kind: PartKind; bits?: number }): number {
+  if (part.kind !== "number8" && part.kind !== "display8") return BYTE_BITS;
+  const v = Number(part.bits ?? BYTE_BITS);
+  return Number.isFinite(v)
+    ? Math.min(MAX_BITS, Math.max(1, Math.round(v)))
+    : BYTE_BITS;
+}
+
+/** The biggest number a number part can show: 15 for the 4 bits one, all ones for an 8 bits one or more. */
+export function numberLimit(part: { kind: PartKind; bits?: number }): number {
+  if (part.kind === "number8") return 2 ** bitsOf(part) - 1;
+  return NUMBER_MAX;
 }
 
 /** The number a number part shows, kept whole and between 0 and its limit even when the save was edited by hand. */
-export function partNumber(part: { kind: PartKind; value?: number }): number {
+export function partNumber(part: {
+  kind: PartKind;
+  value?: number;
+  bits?: number;
+}): number {
   const v = Number(part.value);
   return Number.isFinite(v)
-    ? Math.min(numberLimit(part.kind), Math.max(0, Math.round(v)))
+    ? Math.min(numberLimit(part), Math.max(0, Math.round(v)))
     : 0;
 }
 
@@ -331,7 +347,7 @@ export function inputCount(part: Typed, lib: Library): number {
     case "display":
       return NUMBER_BITS;
     case "display8":
-      return BYTE_BITS;
+      return bitsOf(part);
     case "bjt":
       return 2;
     case "custom": {
@@ -354,7 +370,7 @@ export function outputCount(part: Typed, lib: Library): number {
     case "number":
       return NUMBER_BITS;
     case "number8":
-      return BYTE_BITS;
+      return bitsOf(part);
     case "bjt":
       return 2;
     case "custom": {
@@ -385,11 +401,11 @@ export function portGroups(part: Typed, lib: Library): PortGroup[] {
   if (part.kind === "number")
     return [{ dir: "out", name: "", start: 0, count: NUMBER_BITS }];
   if (part.kind === "number8")
-    return [{ dir: "out", name: "", start: 0, count: BYTE_BITS }];
+    return [{ dir: "out", name: "", start: 0, count: bitsOf(part) }];
   if (part.kind === "display")
     return [{ dir: "in", name: "", start: 0, count: NUMBER_BITS }];
   if (part.kind === "display8")
-    return [{ dir: "in", name: "", start: 0, count: BYTE_BITS }];
+    return [{ dir: "in", name: "", start: 0, count: bitsOf(part) }];
   if (part.kind !== "custom" || !part.component) return [];
   const def = lib.get(part.component);
   if (!def) return [];
@@ -677,7 +693,7 @@ export function outputKey(
   if (part.kind === "number")
     return port >= 0 && port < NUMBER_BITS ? `${part.id}:${port}` : null;
   if (part.kind === "number8")
-    return port >= 0 && port < BYTE_BITS ? `${part.id}:${port}` : null;
+    return port >= 0 && port < bitsOf(part) ? `${part.id}:${port}` : null;
   if (part.kind === "bjt")
     return port === 0 || port === 1 ? `${part.id}:${port}` : null;
   if (part.kind !== "custom")
@@ -739,7 +755,7 @@ export function flatten(
       from = bit < NUMBER_BITS ? `${prefix}${source.id}:${bit}` : null;
     } else if (source.kind === "number8") {
       const bit = w.fromPort ?? 0;
-      from = bit < BYTE_BITS ? `${prefix}${source.id}:${bit}` : null;
+      from = bit < bitsOf(source) ? `${prefix}${source.id}:${bit}` : null;
     } else if (source.kind === "bjt") {
       const out = w.fromPort ?? 0;
       from = out < 2 ? `${prefix}${source.id}:${out}` : null;
@@ -821,7 +837,7 @@ export function simulate(
   for (const p of flat.parts) {
     if (p.kind !== "number8") continue;
     const n = partNumber(p);
-    for (let bit = 0; bit < BYTE_BITS; bit++)
+    for (let bit = 0; bit < bitsOf(p); bit++)
       values.set(`${p.id}:${bit}`, ((n >> bit) & 1) === 1);
   }
 
@@ -841,7 +857,7 @@ export function simulate(
       if (p.kind === "display8") {
         // Eight inputs, the lowest bit first.
         let byte = 0;
-        for (let bit = 0; bit < BYTE_BITS; bit++)
+        for (let bit = 0; bit < bitsOf(p); bit++)
           if (anyHigh(`${p.id}:${bit}`)) byte += 2 ** bit;
         numbers.set(p.id, byte);
         continue;
