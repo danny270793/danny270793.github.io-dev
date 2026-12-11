@@ -170,6 +170,10 @@ export interface Translations {
     openInside: string;
     builtinNote: string;
     power: string;
+    clock: string;
+    clockSpeed: string;
+    clockStopped: string;
+    clockFlip: string;
     bjt: string;
     number8: string;
     display8: string;
@@ -454,6 +458,10 @@ export const translations: Record<Language, Translations> = {
       builtinNote:
         "This is how the gate is built. Flip the switches to see the current go through. It cannot be changed here: use Save as new component to make a copy of your own.",
       power: "Power supply",
+      clock: "Clock",
+      clockSpeed: "Speed",
+      clockStopped: "Stopped",
+      clockFlip: "Flip once",
       bjt: "Transistor",
       number8: "8 bits number",
       display8: "8 bits display",
@@ -743,6 +751,10 @@ export const translations: Record<Language, Translations> = {
       builtinNote:
         "Así está hecha la compuerta. Cambia los interruptores para ver pasar la corriente. Aquí no se puede modificar: usa Guardar como componente nuevo para hacerte una copia propia.",
       power: "Fuente de alimentación",
+      clock: "Reloj",
+      clockSpeed: "Velocidad",
+      clockStopped: "Detenido",
+      clockFlip: "Cambiar una vez",
       bjt: "Transistor",
       number8: "Número de 8 bits",
       display8: "Visor de 8 bits",
