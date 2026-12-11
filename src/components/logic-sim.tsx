@@ -401,7 +401,12 @@ export default function LogicSim() {
   /** With the insides shown, every box is replaced by what it is made of and laid out again. */
   const expanded = useMemo(() => {
     if (!showInternals && !showBasic) return null;
-    const opened = expandView(realCircuit, lib, !showInternals);
+    const view = expandView(realCircuit, lib, !showInternals);
+    // Locks belong to the real circuit: the view is always tidied from scratch.
+    const opened = {
+      ...view,
+      parts: view.parts.map(({ locked: _locked, ...rest }) => rest),
+    };
     return autoLayout(opened, lib, {
       width: Math.max(stage.w, 1200),
       height: stage.h,
@@ -903,6 +908,33 @@ export default function LogicSim() {
     };
 
   const hasSelection = selected.parts.length > 0 || selected.wire !== null;
+  /** The check that keeps the selected parts where they are when the canvas is auto-aligned. */
+  const lockCheck = () => {
+    const picked = circuit.parts.filter((p) => selected.parts.includes(p.id));
+    const all = picked.length > 0 && picked.every((p) => p.locked === true);
+    return (
+      <label class="ls-check">
+        <input
+          type="checkbox"
+          disabled={readOnly}
+          checked={all}
+          onChange={(e) => {
+            const locked = (e.target as HTMLInputElement).checked;
+            const ids = new Set(selected.parts);
+            setCircuit((c) => ({
+              ...c,
+              parts: c.parts.map((p) => {
+                if (!ids.has(p.id)) return p;
+                const { locked: _old, ...rest } = p;
+                return locked ? { ...rest, locked: true } : rest;
+              }),
+            }));
+          }}
+        />
+        <span>{t.lockedField}</span>
+      </label>
+    );
+  };
 
   /** The one selected switch, light or box, when it can be given a name. */
   const only =
@@ -2057,6 +2089,16 @@ export default function LogicSim() {
                       />
                     );
                   })}
+                  {part.locked && (
+                    <text
+                      x={part.x + 4}
+                      y={part.y - 4}
+                      class="ls-lock"
+                      aria-label={t.lockedField}
+                    >
+                      🔒
+                    </text>
+                  )}
                   {part.kind === "custom" && (
                     <g
                       class="ls-edit"
@@ -2250,6 +2292,7 @@ export default function LogicSim() {
             <strong>
               {selected.parts.length} {t.partsSelected}
             </strong>
+            {lockCheck()}
             <button
               type="button"
               class="ls-btn"
@@ -2271,6 +2314,7 @@ export default function LogicSim() {
                 <strong>
                   {def ? def.name : kindLabel(only.kind as Named)}
                 </strong>
+                {lockCheck()}
                 {nameable && (
                   <label class="ls-field">
                     <span>{t.nameField}</span>
