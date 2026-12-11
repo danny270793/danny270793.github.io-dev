@@ -2807,62 +2807,64 @@ export default function LogicSim() {
             })}
 
             {!readOnly &&
-              canvasBuses(circuit).map((bus) => {
-                const spots = bus.members
-                  .map((p) =>
+              canvasBuses(circuit, active === MAIN || isCanvasId(active)).map(
+                (bus) => {
+                  const spots = bus.members
+                    .map((p) =>
+                      bus.kind === "input"
+                        ? outputPorts(p, lib)[0]
+                        : inputPorts(p, lib)[0],
+                    )
+                    .filter((q): q is { x: number; y: number } => !!q);
+                  if (spots.length === 0) return null;
+                  const dir = bus.kind === "input" ? 1 : -1;
+                  const edge =
                     bus.kind === "input"
-                      ? outputPorts(p, lib)[0]
-                      : inputPorts(p, lib)[0],
-                  )
-                  .filter((q): q is { x: number; y: number } => !!q);
-                if (spots.length === 0) return null;
-                const dir = bus.kind === "input" ? 1 : -1;
-                const edge =
-                  bus.kind === "input"
-                    ? Math.max(...spots.map((q) => q.x))
-                    : Math.min(...spots.map((q) => q.x));
-                const top = Math.min(...spots.map((q) => q.y));
-                const bottom = Math.max(...spots.map((q) => q.y));
-                const reach = 16;
-                const bx = edge + dir * reach;
-                const mid = (top + bottom) / 2;
-                return (
-                  <g
-                    key={`bus-${bus.kind}-${bus.name}`}
-                    class="ls-group ls-bus"
-                  >
-                    <path
-                      class="ls-group-bracket"
-                      d={`M ${edge} ${top} L ${bx} ${top} L ${bx} ${bottom} L ${edge} ${bottom}`}
-                    />
-                    <text x={bx} y={top - 10} class="ls-group-name">
-                      {bus.name.slice(0, 16)}
-                    </text>
-                    <rect
-                      x={bx - 7}
-                      y={mid - 7}
-                      width={14}
-                      height={14}
-                      rx={3}
-                      class="ls-group-handle"
-                      data-in-bus={
-                        bus.kind === "output"
-                          ? bus.members.map((p) => p.id).join(",")
-                          : undefined
-                      }
-                      onPointerDown={
-                        bus.kind === "input"
-                          ? onBusPointerDown(bus.members)
-                          : undefined
-                      }
+                      ? Math.max(...spots.map((q) => q.x))
+                      : Math.min(...spots.map((q) => q.x));
+                  const top = Math.min(...spots.map((q) => q.y));
+                  const bottom = Math.max(...spots.map((q) => q.y));
+                  const reach = 16;
+                  const bx = edge + dir * reach;
+                  const mid = (top + bottom) / 2;
+                  return (
+                    <g
+                      key={`bus-${bus.kind}-${bus.name}`}
+                      class="ls-group ls-bus"
                     >
-                      <title>
-                        {bus.name} · {bus.members.length}
-                      </title>
-                    </rect>
-                  </g>
-                );
-              })}
+                      <path
+                        class="ls-group-bracket"
+                        d={`M ${edge} ${top} L ${bx} ${top} L ${bx} ${bottom} L ${edge} ${bottom}`}
+                      />
+                      <text x={bx} y={top - 10} class="ls-group-name">
+                        {bus.name.slice(0, 16)}
+                      </text>
+                      <rect
+                        x={bx - 7}
+                        y={mid - 7}
+                        width={14}
+                        height={14}
+                        rx={3}
+                        class="ls-group-handle"
+                        data-in-bus={
+                          bus.kind === "output"
+                            ? bus.members.map((p) => p.id).join(",")
+                            : undefined
+                        }
+                        onPointerDown={
+                          bus.kind === "input"
+                            ? onBusPointerDown(bus.members)
+                            : undefined
+                        }
+                      >
+                        <title>
+                          {bus.name} · {bus.members.length}
+                        </title>
+                      </rect>
+                    </g>
+                  );
+                },
+              )}
             {drag?.type === "box" && drag.moved && (
               <rect
                 x={Math.min(drag.x1, drag.x2)}
