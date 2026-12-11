@@ -797,3 +797,11 @@
   pointer-events: none;
   user-select: none;
 }
+
+/* A component with a gate icon: its name goes over the symbol. */
+.ls-icon-name {
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+  pointer-events: none;
+}
