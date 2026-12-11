@@ -5,6 +5,8 @@ import {
   PART_HEADER,
   partNumber,
   PART_KINDS,
+  COMPONENT_ICONS,
+  type ComponentIcon,
   autoLayout,
   expandView,
   clampShift,
@@ -377,10 +379,11 @@ export default function LogicSim() {
   );
   /** Shows every part opened up to the transistors instead of as a box. It is a view: nothing can be edited. */
   const [showInternals, setShowInternals] = useState(false);
+  const [showBasic, setShowBasic] = useState(false);
   /** A gate's insides are for looking at: they cannot be changed, only played with. The same goes for
    * the view of all the insides. */
   const isBuiltin = isBuiltinId(active);
-  const readOnly = isBuiltin || showInternals;
+  const readOnly = isBuiltin || showInternals || showBasic;
   const readOnlyRef = useRef(false);
   readOnlyRef.current = readOnly;
   const lastTap = useRef({ id: "", at: 0 });
@@ -397,13 +400,13 @@ export default function LogicSim() {
   const realCircuit = active === MAIN ? main : (edits[active] ?? EMPTY);
   /** With the insides shown, every box is replaced by what it is made of and laid out again. */
   const expanded = useMemo(() => {
-    if (!showInternals) return null;
-    const opened = expandView(realCircuit, lib);
+    if (!showInternals && !showBasic) return null;
+    const opened = expandView(realCircuit, lib, !showInternals);
     return autoLayout(opened, lib, {
       width: Math.max(stage.w, 1200),
       height: stage.h,
     });
-  }, [showInternals, realCircuit, lib, stage.w, stage.h]);
+  }, [showInternals, showBasic, realCircuit, lib, stage.w, stage.h]);
   /** What is drawn: the circuit, or its insides. */
   const circuit = expanded ?? realCircuit;
   /** Inputs that have at least one wire, as "id:port". */
@@ -529,7 +532,7 @@ export default function LogicSim() {
   // What the gates held last time, per tab, so a loop (a latch) keeps its state while switches change.
   const memory = useRef(new Map<string, Map<string, boolean>>());
   const sim = useMemo(() => {
-    const key = `${active}${expanded ? "*" : ""}`;
+    const key = `${active}${expanded ? (showInternals ? "*" : "+") : ""}`;
     const result = simulate(circuit, lib, memory.current.get(key));
     memory.current.set(key, result.values);
     return result;
@@ -1672,8 +1675,12 @@ export default function LogicSim() {
           <div class="ls-component" key={component.id}>
             <button
               type="button"
-              class="ls-chip ls-chip-custom"
-              title={component.name}
+              class={`ls-chip ls-chip-custom${component.basic ? " ls-chip-basic" : ""}`}
+              title={
+                component.basic
+                  ? `${component.name} · ${t.basicField}`
+                  : component.name
+              }
               onPointerDown={onPalettePointerDown(
                 "custom",
                 component.name,
@@ -1945,13 +1952,31 @@ export default function LogicSim() {
                       </>
                     ) : part.kind === "custom" && def ? (
                       <>
-                        <text
-                          x={part.x + 12}
-                          y={part.y + PART_HEADER / 2 + 1}
-                          class="ls-label ls-title-text"
-                        >
-                          {def.name.slice(0, 22)}
-                        </text>
+                        {def.icon ? (
+                          <GateSymbol
+                            kind={def.icon}
+                            x={part.x}
+                            y={part.y}
+                            h={h}
+                            width={w}
+                            selected={isSelected}
+                            on={
+                              live?.values.get(
+                                outputKey(part, 0, lib) ?? "",
+                              ) === true
+                            }
+                            inputYs={inputPorts(part, lib).map((p) => p.y)}
+                            outputYs={outputPorts(part, lib).map((p) => p.y)}
+                          />
+                        ) : (
+                          <text
+                            x={part.x + 12}
+                            y={part.y + PART_HEADER / 2 + 1}
+                            class="ls-label ls-title-text"
+                          >
+                            {def.name.slice(0, 22)}
+                          </text>
+                        )}
                         {inputPorts(part, lib).map((p, i) => (
                           <text
                             key={`in${i}`}
@@ -2100,16 +2125,77 @@ export default function LogicSim() {
                 )}
               </label>
             )}
+            {activeComponent && (
+              <label class="ls-field">
+                <span>{t.iconField}</span>
+                <select
+                  disabled={readOnly}
+                  value={activeComponent.icon ?? ""}
+                  onChange={(e) => {
+                    const value = (e.target as HTMLSelectElement).value;
+                    setComponents((list) =>
+                      list.map((c) => {
+                        if (c.id !== activeComponent.id) return c;
+                        const { icon: _old, ...rest } = c;
+                        return value
+                          ? { ...rest, icon: value as ComponentIcon }
+                          : rest;
+                      }),
+                    );
+                  }}
+                >
+                  <option value="">{t.iconNone}</option>
+                  {COMPONENT_ICONS.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {t[kind]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {activeComponent && (
+              <label class="ls-check">
+                <input
+                  type="checkbox"
+                  disabled={readOnly}
+                  checked={activeComponent.basic === true}
+                  onChange={(e) => {
+                    const basic = (e.target as HTMLInputElement).checked;
+                    setComponents((list) =>
+                      list.map((c) => {
+                        if (c.id !== activeComponent.id) return c;
+                        const { basic: _old, ...rest } = c;
+                        return basic ? { ...rest, basic: true } : rest;
+                      }),
+                    );
+                  }}
+                />
+                <span>{t.basicField}</span>
+              </label>
+            )}
             <label class="ls-check">
               <input
                 type="checkbox"
                 checked={showInternals}
                 onChange={(e) => {
                   setShowInternals((e.target as HTMLInputElement).checked);
+                  setShowBasic(false);
                   setSelected(NOTHING);
                 }}
               />
               <span>{t.showInternals}</span>
+            </label>
+            <label class="ls-check">
+              <input
+                type="checkbox"
+                checked={showBasic}
+                onChange={(e) => {
+                  setShowBasic((e.target as HTMLInputElement).checked);
+                  setShowInternals(false);
+                  setSelected(NOTHING);
+                }}
+              />
+              <span>{t.showBasic}</span>
             </label>
             <dl class="ls-ports">
               <dt>{t.partsCount}</dt>
@@ -2138,9 +2224,11 @@ export default function LogicSim() {
             <p class="ls-muted">
               {isBuiltin
                 ? t.builtinNote
-                : showInternals
-                  ? t.internalsNote
-                  : t.nothingSelected}
+                : showBasic
+                  ? t.basicNote
+                  : showInternals
+                    ? t.internalsNote
+                    : t.nothingSelected}
             </p>
           </>
         )}
