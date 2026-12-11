@@ -1469,6 +1469,21 @@ export default function LogicSim() {
     );
   };
 
+  /** Moves an open tab to where another one is. The canvas tab stays first. */
+  const moveTab = (from: string, to: string) => {
+    if (from === to) return;
+    setOpenTabs((tabs) => {
+      const without = tabs.filter((x) => x !== from);
+      const at = without.indexOf(to);
+      if (at < 0 || !tabs.includes(from)) return tabs;
+      without.splice(at, 0, from);
+      return without;
+    });
+  };
+  /** The tab being dragged, and the tab it is over. */
+  const [dragTab, setDragTab] = useState<string | null>(null);
+  const [overTab, setOverTab] = useState<string | null>(null);
+
   const switchTab = (id: string) => {
     if (id === active) return;
     setActive(id);
@@ -1999,7 +2014,20 @@ export default function LogicSim() {
           </p>
         )}
 
-        <div class="ls-tabs" role="tablist">
+        <div
+          class="ls-tabs"
+          role="tablist"
+          data-lenis-prevent
+          onWheel={(e) => {
+            // A wheel turned up or down moves the tabs sideways, as a mouse does on a horizontal list.
+            const el = e.currentTarget as HTMLElement;
+            if (el.scrollWidth <= el.clientWidth) return;
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+              e.preventDefault();
+              el.scrollLeft += e.deltaY;
+            }
+          }}
+        >
           <button
             type="button"
             role="tab"
@@ -2015,7 +2043,32 @@ export default function LogicSim() {
               canvases.find((c) => c.id === id)?.name ??
               "?";
             return (
-              <div class="ls-tab-wrap" key={id}>
+              <div
+                class={`ls-tab-wrap${overTab === id && dragTab && dragTab !== id ? " ls-tab-over" : ""}`}
+                key={id}
+                draggable
+                onDragStart={(e) => {
+                  setDragTab(id);
+                  e.dataTransfer?.setData("text/plain", id);
+                  if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+                }}
+                onDragOver={(e) => {
+                  if (!dragTab) return;
+                  e.preventDefault();
+                  setOverTab(id);
+                }}
+                onDragLeave={() => setOverTab((o) => (o === id ? null : o))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragTab) moveTab(dragTab, id);
+                  setDragTab(null);
+                  setOverTab(null);
+                }}
+                onDragEnd={() => {
+                  setDragTab(null);
+                  setOverTab(null);
+                }}
+              >
                 <button
                   type="button"
                   role="tab"
