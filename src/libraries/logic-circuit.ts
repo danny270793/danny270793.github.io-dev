@@ -674,7 +674,7 @@ export function simulate(
   return { values, numbers: readDisplays(), stable: false };
 }
 
-/** Connects output `fromPort` of `from` to input `toPort` of `to`. Refuses self-loops and missing ports. */
+/** Connects output `fromPort` of `from` to input `toPort` of `to`. Refuses missing ports; a part may feed its own input (a loop is how memory works). */
 export function connect(
   circuit: Circuit,
   lib: Library,
@@ -686,7 +686,7 @@ export function connect(
 ): Circuit {
   const source = circuit.parts.find((p) => p.id === from);
   const target = circuit.parts.find((p) => p.id === to);
-  if (!source || !target || from === to) return circuit;
+  if (!source || !target) return circuit;
   if (fromPort < 0 || fromPort >= outputCount(source, lib)) return circuit;
   if (toPort < 0 || toPort >= inputCount(target, lib)) return circuit;
   // An input takes any number of wires; its value is the OR of them. The same wire is not added twice.
