@@ -187,10 +187,16 @@ const PARTS_LIST: PartKind[] = [
   "pinIn",
   "pinOut",
   "power",
+  "clock",
   "bjt",
   "number8",
   "display8",
 ];
+
+/** The speeds a clock can run at, in flips per second. */
+const CLOCK_SPEEDS = [0.5, 1, 2, 4];
+/** How often the clocks are looked at, in milliseconds. */
+const CLOCK_STEP = 125;
 
 const EMPTY: Circuit = { parts: [], wires: [] };
 /** Id of the main canvas tab. Component tabs use the component's id. */
@@ -528,6 +534,27 @@ export default function LogicSim() {
     memory.current.set(key, result.values);
     return result;
   }, [circuit, lib]);
+  // Clocks flip by themselves: one look every CLOCK_STEP ms, each clock flips when its half period has passed.
+  const hasClock =
+    !readOnly &&
+    realCircuit.parts.some((p) => p.kind === "clock" && (p.hz ?? 0) > 0);
+  useEffect(() => {
+    if (!hasClock) return;
+    let n = 0;
+    const timer = setInterval(() => {
+      n++;
+      setCircuit((c) => ({
+        ...c,
+        parts: c.parts.map((p) => {
+          const hz = p.kind === "clock" ? (p.hz ?? 0) : 0;
+          if (hz <= 0) return p;
+          const every = Math.max(1, Math.round(500 / hz / CLOCK_STEP));
+          return n % every === 0 ? { ...p, on: !p.on } : p;
+        }),
+      }));
+    }, CLOCK_STEP);
+    return () => clearInterval(timer);
+  }, [hasClock, active]);
   // The simulation always runs: every change shows its result at once.
   const live = sim;
 
@@ -540,7 +567,9 @@ export default function LogicSim() {
     const named = part.name?.trim();
     const isBox = ["input", "output", "pinIn", "pinOut"].includes(part.kind);
     const base = isBox && named ? named : kindLabel(part.kind);
-    return part.kind === "input" || part.kind === "pinIn"
+    return part.kind === "input" ||
+      part.kind === "pinIn" ||
+      part.kind === "clock"
       ? `${base} ${part.on ? 1 : 0}`
       : base;
   };
@@ -592,7 +621,10 @@ export default function LogicSim() {
           Math.round(y),
         ),
       ),
-      ...(kind === "input" || kind === "pinIn" ? { on: false } : {}),
+      ...(kind === "input" || kind === "pinIn" || kind === "clock"
+        ? { on: false }
+        : {}),
+      ...(kind === "clock" ? { hz: 1 } : {}),
       ...(component ? { component } : {}),
     };
     setCircuit((c) => ({ ...c, parts: [...c.parts, part] }));
@@ -691,7 +723,11 @@ export default function LogicSim() {
             setSelected({ parts: [d.id], wire: null });
           }
           const part = circuitRef.current.parts.find((p) => p.id === d.id);
-          if (part?.kind === "input" || part?.kind === "pinIn") {
+          if (
+            part?.kind === "input" ||
+            part?.kind === "pinIn" ||
+            part?.kind === "clock"
+          ) {
             setCircuit((c) => ({
               ...c,
               parts: c.parts.map((p) =>
@@ -794,7 +830,11 @@ export default function LogicSim() {
     setSelected({ parts, wire: null });
     if (readOnlyRef.current) {
       // Inside a gate only the switches can be played with.
-      if (part.kind === "input" || part.kind === "pinIn")
+      if (
+        part.kind === "input" ||
+        part.kind === "pinIn" ||
+        part.kind === "clock"
+      )
         updatePart(part.id, { on: !part.on });
       return;
     }
@@ -1784,7 +1824,9 @@ export default function LogicSim() {
               const value = live?.values.get(part.id) === true;
               const isSelected = selected.parts.includes(part.id);
               const showsValue =
-                part.kind === "input" || part.kind === "pinIn"
+                part.kind === "input" ||
+                part.kind === "pinIn" ||
+                part.kind === "clock"
                   ? part.on === true
                   : part.kind === "output" || part.kind === "pinOut"
                     ? value
@@ -2197,6 +2239,35 @@ export default function LogicSim() {
                     />
                     <span>{t.valueOn}</span>
                   </label>
+                )}
+                {only.kind === "clock" && (
+                  <>
+                    <label class="ls-field">
+                      <span>{t.clockSpeed}</span>
+                      <select
+                        value={String(only.hz ?? 1)}
+                        onChange={(e) =>
+                          updatePart(only.id, {
+                            hz: Number((e.target as HTMLSelectElement).value),
+                          })
+                        }
+                      >
+                        <option value="0">{t.clockStopped}</option>
+                        {CLOCK_SPEEDS.map((hz) => (
+                          <option key={hz} value={String(hz)}>
+                            {hz} Hz
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      class="ls-btn"
+                      onClick={() => updatePart(only.id, { on: !only.on })}
+                    >
+                      {t.clockFlip}
+                    </button>
+                  </>
                 )}
                 {def && (
                   <>
