@@ -1102,6 +1102,173 @@ export function autoLayout(
   };
 }
 
+/** A dotted frame around the parts of one opened component, in circuit coordinates. */
+export interface GroupBox {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** 0 for a component placed on the circuit, 1 for one inside it... */
+  depth: number;
+}
+
+const GROUP_PAD = 18;
+const GROUP_TITLE = 26;
+
+/** Lays out a circuit whose parts belong to opened components (see `expandView`): every group is kept
+ * together inside its own frame, frames sit inside the frame of the component they came from, and what is
+ * inside each frame is tidied like `autoLayout` does. Wires between groups are not considered. */
+export function autoLayoutGroups(
+  circuit: Circuit,
+  lib: Library,
+  bounds: { width: number; height: number },
+  groups: ViewGroup[],
+): { circuit: Circuit; boxes: GroupBox[] } {
+  if (circuit.parts.length === 0) return { circuit, boxes: [] };
+  const margin = 24;
+  const owner = (id: string): string | null => {
+    // The deepest group whose prefix starts the id.
+    let best: ViewGroup | null = null;
+    for (const g of groups)
+      if (
+        id.startsWith(g.prefix) &&
+        (!best || g.prefix.length > best.prefix.length)
+      )
+        best = g;
+    return best ? best.id : null;
+  };
+  const partsOf = new Map<string | null, Part[]>();
+  for (const p of circuit.parts) {
+    const key = owner(p.id);
+    partsOf.set(key, [...(partsOf.get(key) ?? []), p]);
+  }
+  const childrenOf = new Map<string | null, ViewGroup[]>();
+  for (const g of groups)
+    childrenOf.set(g.parent, [...(childrenOf.get(g.parent) ?? []), g]);
+
+  interface Unit {
+    at: Map<string, { x: number; y: number }>;
+    boxes: GroupBox[];
+    width: number;
+    height: number;
+    order: number;
+  }
+
+  /** One scope: the parts placed directly in a group (or on the circuit) and the groups inside it. */
+  const scope = (
+    key: string | null,
+    depth: number,
+    rowTarget: number,
+  ): Unit => {
+    const direct = partsOf.get(key) ?? [];
+    const ids = new Set(direct.map((p) => p.id));
+    const wires = circuit.wires.filter((w) => ids.has(w.from) && ids.has(w.to));
+
+    // Parts joined by wires stay together, like in autoLayout.
+    const root = new Map(direct.map((p) => [p.id, p.id]));
+    const find = (id: string): string => {
+      let r = id;
+      while (root.get(r) !== r) r = root.get(r)!;
+      root.set(id, r);
+      return r;
+    };
+    for (const w of wires) root.set(find(w.from), find(w.to));
+    const clusters = new Map<string, Part[]>();
+    for (const p of direct)
+      clusters.set(find(p.id), [...(clusters.get(find(p.id)) ?? []), p]);
+
+    const units: Unit[] = [];
+    for (const members of clusters.values()) {
+      const mids = new Set(members.map((p) => p.id));
+      const block = layoutBlock(
+        members,
+        wires.filter((w) => mids.has(w.from) && mids.has(w.to)),
+        lib,
+      );
+      units.push({
+        at: block.at,
+        boxes: [],
+        width: block.width,
+        height: block.height,
+        order:
+          (members.length === 1 ? 2e6 : 0) +
+          Math.min(...members.map((p) => p.y)),
+      });
+    }
+    for (const g of childrenOf.get(key) ?? []) {
+      const inner = scope(g.id, depth + 1, 560);
+      const shifted = new Map<string, { x: number; y: number }>();
+      for (const [id, spot] of inner.at)
+        shifted.set(id, { x: spot.x + GROUP_PAD, y: spot.y + GROUP_TITLE });
+      const width = inner.width + GROUP_PAD * 2;
+      const height = inner.height + GROUP_TITLE + GROUP_PAD;
+      units.push({
+        at: shifted,
+        boxes: [
+          { id: g.id, name: g.name, x: 0, y: 0, width, height, depth },
+          ...inner.boxes.map((b) => ({
+            ...b,
+            x: b.x + GROUP_PAD,
+            y: b.y + GROUP_TITLE,
+          })),
+        ],
+        width,
+        height,
+        order: 1e6,
+      });
+    }
+    units.sort((a, b) => a.order - b.order);
+
+    // Rows: along while they fit, then on to the next.
+    const widest = Math.max(0, ...units.map((u) => u.width));
+    const rowWidth = Math.max(rowTarget, widest);
+    const at = new Map<string, { x: number; y: number }>();
+    const boxes: GroupBox[] = [];
+    let x = 0;
+    let y = 0;
+    let rowHeight = 0;
+    let right = 0;
+    for (const u of units) {
+      if (x > 0 && x + u.width > rowWidth) {
+        x = 0;
+        y += rowHeight + LAYOUT_GAP_GROUP / 2;
+        rowHeight = 0;
+      }
+      for (const [id, spot] of u.at)
+        at.set(id, { x: x + spot.x, y: y + spot.y });
+      for (const b of u.boxes) boxes.push({ ...b, x: x + b.x, y: y + b.y });
+      right = Math.max(right, x + u.width);
+      rowHeight = Math.max(rowHeight, u.height);
+      x += u.width + LAYOUT_GAP_GROUP / 2;
+    }
+    return { at, boxes, width: right, height: y + rowHeight, order: 0 };
+  };
+
+  const top = scope(null, 0, Math.max(bounds.width - margin * 2, 560));
+  return {
+    circuit: {
+      ...circuit,
+      parts: circuit.parts.map((p) => {
+        const spot = top.at.get(p.id);
+        return spot
+          ? {
+              ...p,
+              x: Math.round(spot.x + margin),
+              y: Math.round(spot.y + margin),
+            }
+          : p;
+      }),
+    },
+    boxes: top.boxes.map((b) => ({
+      ...b,
+      x: Math.round(b.x + margin),
+      y: Math.round(b.y + margin),
+    })),
+  };
+}
+
 const isNumber = (n: unknown): n is number =>
   typeof n === "number" && Number.isFinite(n);
 
@@ -1786,11 +1953,22 @@ interface Endpoint {
  * transistors, so the whole complexity of a circuit can be looked at. The result is a plain circuit with
  * no placed components. Its parts keep the positions they had inside what they came from, so lay it out
  * again before showing it. Wires into and out of the insides follow the pins of what was opened. */
+/** A placed component that was opened in a view: its parts are the ones whose ids start with `prefix`. */
+export interface ViewGroup {
+  id: string;
+  name: string;
+  /** The group it sits in, or null when it is placed on the circuit itself. */
+  parent: string | null;
+  prefix: string;
+}
+
 export function expandView(
   circuit: Circuit,
   lib: Library,
   /** Stop at the components marked as basic, and leave the gates closed, instead of going down to transistors. */
   basicOnly = false,
+  /** Receives one group for every placed component that gets opened, outermost first. */
+  groupsOut?: ViewGroup[],
 ): Circuit {
   const parts: Part[] = [];
   const wires: Wire[] = [];
@@ -1807,12 +1985,32 @@ export function expandView(
     return madeOf(p, lib);
   };
 
-  const open = (c: Circuit, prefix: string, inside: boolean, depth: number) => {
+  const open = (
+    c: Circuit,
+    prefix: string,
+    inside: boolean,
+    depth: number,
+    group: string | null,
+  ) => {
     const own = new Map(c.parts.map((p) => [p.id, p]));
     for (const p of c.parts) {
       const def = opens(p, depth);
       if (def) {
-        open(def.circuit, `${prefix}${p.id}/`, true, depth + 1);
+        const inner = `${prefix}${p.id}/`;
+        if (p.kind === "custom")
+          groupsOut?.push({
+            id: inner,
+            name: def.name,
+            parent: group,
+            prefix: inner,
+          });
+        open(
+          def.circuit,
+          inner,
+          true,
+          depth + 1,
+          p.kind === "custom" ? inner : group,
+        );
       } else if (p.kind !== "custom" || keeps(p)) {
         // Inside something, the input and output boxes are only the places wires cross: they become
         // buffers, which are taken out below.
@@ -1859,7 +2057,7 @@ export function expandView(
         });
     }
   };
-  open(circuit, "", false, 0);
+  open(circuit, "", false, 0, null);
 
   // Take the buffers out: whatever fed one now feeds whatever it fed.
   let current = wires;
