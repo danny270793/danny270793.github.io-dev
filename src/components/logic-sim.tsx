@@ -334,12 +334,17 @@ export default function LogicSim() {
     text: string;
     yes: () => void;
   } | null>(null);
+  /** The result of an export or an import, told in a dialog of its own. */
+  const [info, setInfo] = useState<{ text: string; error: boolean } | null>(
+    null,
+  );
   const [message, setMessage] = useState("");
   /** Good news for the user, such as what an import brought in. */
   const [notice, setNotice] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const askOkRef = useRef<HTMLButtonElement>(null);
+  const infoOkRef = useRef<HTMLButtonElement>(null);
   const menuBarRef = useRef<HTMLDivElement>(null);
   /** Which menu of the menu bar is open, if any. */
   const [openMenu, setOpenMenu] = useState<"file" | "components" | null>(null);
@@ -387,6 +392,9 @@ export default function LogicSim() {
   useEffect(() => {
     if (asking) askOkRef.current?.focus();
   }, [asking]);
+  useEffect(() => {
+    if (info) infoOkRef.current?.focus();
+  }, [info]);
 
   const lib = useMemo(() => libraryOf(components), [components]);
   /** Saved components and the gates' own definitions: what a tab can show. */
@@ -1383,14 +1391,15 @@ export default function LogicSim() {
       `logic-components-${today()}.json`,
     );
     setMessage("");
-    setNotice(
-      [
+    setInfo({
+      error: false,
+      text: [
         components.length > 0 ? `${components.length} ${t.exportedCount}` : "",
         canvases.length > 0 ? `${canvases.length} ${t.exportedCanvases}` : "",
       ]
         .filter(Boolean)
         .join(" · "),
-    );
+    });
   };
 
   /** What the Save item does on its own: save the canvas under a name, or save the open component. */
@@ -1405,7 +1414,7 @@ export default function LogicSim() {
   const importFile = async (file: File) => {
     setNotice("");
     if (file.size > IMPORT_MAX_SIZE) {
-      setMessage(t.importInvalid);
+      setInfo({ error: true, text: t.importInvalid });
       return;
     }
     const result = importComponents(
@@ -1415,20 +1424,23 @@ export default function LogicSim() {
       canvases,
     );
     if (result.ok === false) {
-      setMessage(
-        result.error === "newer"
-          ? t.importNewer
-          : result.error === "empty"
-            ? t.importEmpty
-            : t.importInvalid,
-      );
+      setInfo({
+        error: true,
+        text:
+          result.error === "newer"
+            ? t.importNewer
+            : result.error === "empty"
+              ? t.importEmpty
+              : t.importInvalid,
+      });
       return;
     }
     setComponents(result.components);
     setCanvases(result.canvases);
     setMessage("");
-    setNotice(
-      [
+    setInfo({
+      error: false,
+      text: [
         result.added > 0 ? `${result.added} ${t.importedCount}` : "",
         result.addedCanvases > 0
           ? `${result.addedCanvases} ${t.importedCanvases}`
@@ -1440,7 +1452,7 @@ export default function LogicSim() {
       ]
         .filter(Boolean)
         .join(" · "),
-    );
+    });
   };
 
   /** Opens a component in its own tab, or goes to the tab if it is already open. */
@@ -1823,6 +1835,39 @@ export default function LogicSim() {
                     setAsking(null);
                     yes();
                   }}
+                >
+                  {t.confirmOk}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {info && (
+          <div
+            class="ls-modal-backdrop"
+            onPointerDown={(e) => {
+              if (e.target === e.currentTarget) setInfo(null);
+            }}
+          >
+            <div
+              class="ls-modal"
+              role={info.error ? "alertdialog" : "dialog"}
+              aria-modal="true"
+              aria-labelledby="ls-info-text"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setInfo(null);
+              }}
+            >
+              <p id="ls-info-text" class="ls-modal-title">
+                {info.text}
+              </p>
+              <div class="ls-modal-actions">
+                <button
+                  type="button"
+                  class="ls-run"
+                  ref={infoOkRef}
+                  onClick={() => setInfo(null)}
                 >
                   {t.confirmOk}
                 </button>
