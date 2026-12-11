@@ -452,15 +452,14 @@ const busSide = (kind: PartKind): "input" | "output" | null =>
       ? "output"
       : null;
 
-/** The buses of a circuit: the input and output boxes on it that have a group, one bus per group. On a
- * canvas the boxes of the palette (`pinIn`, `pinOut`) are inputs and outputs of the circuit and count; in a
- * component they are the groups of the component's own ports, so only `canvas` circuits include them. */
-export function canvasBuses(circuit: Circuit, canvas = false): Bus[] {
+/** The buses of a circuit: the input and output boxes on it that have a group, one bus per group. Both the
+ * switches of a canvas and the boxes of a component's tab are sources and sinks of the circuit being edited,
+ * so both kinds count. */
+export function canvasBuses(circuit: Circuit): Bus[] {
   const found = new Map<string, Bus>();
   for (const p of circuit.parts) {
     const side = busSide(p.kind);
     if (!side) continue;
-    if (!canvas && (p.kind === "pinIn" || p.kind === "pinOut")) continue;
     const name = text(p.group);
     if (!name) continue;
     const key = `${side}:${name}`;
