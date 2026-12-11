@@ -8,7 +8,9 @@ import {
   COMPONENT_ICONS,
   type ComponentIcon,
   autoLayout,
+  autoLayoutGroups,
   expandView,
+  type ViewGroup,
   clampShift,
   connect,
   copyParts,
@@ -397,19 +399,25 @@ export default function LogicSim() {
   /** The circuit of the open tab: the main canvas, or the component. This is what gets saved. */
   const realCircuit = active === MAIN ? main : (edits[active] ?? EMPTY);
   /** With the insides shown, every box is replaced by what it is made of and laid out again. */
-  const expanded = useMemo(() => {
+  const view = useMemo(() => {
     if (!showInternals && !showBasic) return null;
-    const view = expandView(realCircuit, lib, !showInternals);
+    const groups: ViewGroup[] = [];
+    const opened = expandView(realCircuit, lib, !showInternals, groups);
     // Locks belong to the real circuit: the view is always tidied from scratch.
-    const opened = {
-      ...view,
-      parts: view.parts.map(({ locked: _locked, ...rest }) => rest),
+    const plain = {
+      ...opened,
+      parts: opened.parts.map(({ locked: _locked, ...rest }) => rest),
     };
-    return autoLayout(opened, lib, {
-      width: Math.max(stage.w, 1200),
-      height: stage.h,
-    });
+    const bounds = { width: Math.max(stage.w, 1200), height: stage.h };
+    // The basic view keeps the frame of every component it opened, so the groups stay readable.
+    if (showBasic && groups.length > 0) {
+      const laid = autoLayoutGroups(plain, lib, bounds, groups);
+      return { circuit: laid.circuit, boxes: laid.boxes };
+    }
+    return { circuit: autoLayout(plain, lib, bounds), boxes: [] };
   }, [showInternals, showBasic, realCircuit, lib, stage.w, stage.h]);
+  const expanded = view?.circuit ?? null;
+  const frames = view?.boxes ?? [];
   /** What is drawn: the circuit, or its insides. */
   const circuit = expanded ?? realCircuit;
   /** Inputs that have at least one wire, as "id:port". */
@@ -1899,6 +1907,23 @@ export default function LogicSim() {
                 ) : null;
               })()}
 
+            {frames.map((frame) => (
+              <g
+                key={frame.id}
+                class={`ls-frame ls-frame-${Math.min(frame.depth, 3)}`}
+              >
+                <rect
+                  x={frame.x}
+                  y={frame.y}
+                  width={frame.width}
+                  height={frame.height}
+                  rx={12}
+                />
+                <text x={frame.x + 10} y={frame.y + 16} class="ls-frame-name">
+                  {frame.name.slice(0, 24)}
+                </text>
+              </g>
+            ))}
             {circuit.parts.map((part) => {
               const h = partHeight(part, lib);
               const w = partWidth(part, lib);
