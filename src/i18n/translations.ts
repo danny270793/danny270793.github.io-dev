@@ -177,6 +177,10 @@ export interface Translations {
     iconField: string;
     basicField: string;
     lockedField: string;
+    groupField: string;
+    groupNone: string;
+    groupDefault: string;
+    groupMismatch: string;
     rotatedField: string;
     iconNone: string;
     clock: string;
@@ -475,6 +479,10 @@ export const translations: Record<Language, Translations> = {
       iconField: "Icon",
       basicField: "Basic component",
       lockedField: "Locked (auto-align does not move it)",
+      groupField: "Group",
+      groupNone: "No group",
+      groupDefault: "All the bits",
+      groupMismatch: "Both groups need the same number of ports.",
       rotatedField: "Vertical (inputs on top) · R",
       iconNone: "None (box with its name)",
       clock: "Clock",
@@ -778,6 +786,10 @@ export const translations: Record<Language, Translations> = {
       iconField: "Icono",
       basicField: "Componente básico",
       lockedField: "Bloqueado (alinear no lo mueve)",
+      groupField: "Grupo",
+      groupNone: "Sin grupo",
+      groupDefault: "Todos los bits",
+      groupMismatch: "Los dos grupos necesitan la misma cantidad de puertos.",
       rotatedField: "Vertical (entradas arriba) · R",
       iconNone: "Ninguno (caja con su nombre)",
       clock: "Reloj",
