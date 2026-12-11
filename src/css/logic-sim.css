@@ -869,3 +869,12 @@
   filter: blur(0.6px);
   cursor: not-allowed;
 }
+
+/* Tabs can be dragged to another place in the row. */
+.ls-tab-wrap[draggable="true"] {
+  cursor: grab;
+}
+
+.ls-tab-over {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
