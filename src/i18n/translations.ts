@@ -138,6 +138,7 @@ export interface Translations {
     toolPanHint: string;
     newComponent: string;
     confirmNewCanvas: string;
+    confirmOk: string;
     canvasNameLabel: string;
     confirmOpenCanvas: string;
     confirmDeleteCanvas: string;
@@ -431,6 +432,7 @@ export const translations: Record<Language, Translations> = {
       toolPanHint:
         "Drag the canvas to move around. Holding Space or the middle button does the same.",
       newComponent: "New component",
+      confirmOk: "OK",
       confirmNewCanvas:
         "Start a new canvas? What is on the canvas now is not saved and will be lost.",
       canvasNameLabel: "Canvas name",
@@ -731,6 +733,7 @@ export const translations: Record<Language, Translations> = {
       toolPanHint:
         "Arrastra el lienzo para recorrerlo. Mantener Espacio o el botón central hace lo mismo.",
       newComponent: "Nuevo componente",
+      confirmOk: "Aceptar",
       confirmNewCanvas:
         "¿Empezar un lienzo nuevo? Lo que hay ahora en el lienzo no está guardado y se perderá.",
       canvasNameLabel: "Nombre del lienzo",
