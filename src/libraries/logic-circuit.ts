@@ -73,6 +73,8 @@ export interface Part {
   on?: boolean;
   /** Which saved component a `custom` part is an instance of. */
   component?: string;
+  /** Drawn vertically: inputs on top, outputs at the bottom. Only gates and placed components turn. */
+  rotated?: boolean;
   /** Auto-align leaves a locked part where it is and arranges the others around it. */
   locked?: boolean;
   /** How many times a second a `clock` flips; 0 leaves it stopped. */
@@ -166,7 +168,7 @@ const CHAR = 7;
 const MAX_DEPTH = 24;
 
 type Located = { x: number; y: number };
-type Typed = { kind: PartKind; component?: string };
+type Typed = { kind: PartKind; component?: string; rotated?: boolean };
 
 const byPosition = (a: Located, b: Located) => a.y - b.y || a.x - b.x;
 
@@ -349,8 +351,28 @@ export function iconOf(part: Typed, lib: Library): ComponentIcon | undefined {
   return lib.get(part.component)?.icon;
 }
 
+/** The kinds that can run top to bottom as well as left to right. */
+export function canRotate(kind: PartKind): boolean {
+  return (
+    kind === "custom" ||
+    kind === "not" ||
+    kind === "and" ||
+    kind === "or" ||
+    kind === "xor" ||
+    kind === "nand" ||
+    kind === "nor"
+  );
+}
+
+/** Whether the part is drawn vertically. */
+export function isTurned(part: Typed): boolean {
+  return part.rotated === true && canRotate(part.kind);
+}
+
 function headerOf(part: Typed, lib: Library): number {
-  if (part.kind === "custom") return iconOf(part, lib) ? 0 : PART_HEADER;
+  // Turned on its side there is no room for a title bar: the name goes inside.
+  if (part.kind === "custom")
+    return iconOf(part, lib) || isTurned(part) ? 0 : PART_HEADER;
   if (part.kind === "number" || part.kind === "number8") return NUMBER_HEADER;
   return 0;
 }
@@ -376,7 +398,8 @@ const BJT_HEIGHT = 120;
 const BJT_INPUT_Y = [60, 8];
 const BJT_OUTPUT_Y = [34, 86];
 
-export function partHeight(part: Typed, lib: Library): number {
+/** Height of the part before it is turned: the rows of its ports. */
+function frameHeight(part: Typed, lib: Library): number {
   if (part.kind === "bjt") return BJT_HEIGHT;
   return (
     Math.max(inputCount(part, lib), outputCount(part, lib), 1) * ROW +
@@ -385,8 +408,9 @@ export function partHeight(part: Typed, lib: Library): number {
   );
 }
 
-/** Width of a part. A placed component is as wide as its longest input and output names need. */
-export function partWidth(part: Typed, lib: Library): number {
+/** Width of a part before it is turned. A placed component is as wide as its longest input and output
+ * names need. */
+function frameWidth(part: Typed, lib: Library): number {
   if (part.kind === "number" || part.kind === "number8") return NUMBER_WIDTH;
   if (part.kind === "bjt") return BJT_WIDTH;
   if (part.kind !== "custom") return NODE_WIDTH;
@@ -404,11 +428,35 @@ export function partWidth(part: Typed, lib: Library): number {
   );
 }
 
-/** Port centres, in circuit coordinates. Inputs stack from the top; a lone output sits in the middle. */
-export function inputPorts(
-  part: Part,
+/** The size a part is drawn at before it is turned: what a symbol or a box is laid out in. */
+export function frameSize(
+  part: Typed,
   lib: Library,
-): { x: number; y: number }[] {
+): { width: number; height: number } {
+  return { width: frameWidth(part, lib), height: frameHeight(part, lib) };
+}
+
+export function partHeight(part: Typed, lib: Library): number {
+  return isTurned(part) ? frameWidth(part, lib) : frameHeight(part, lib);
+}
+
+export function partWidth(part: Typed, lib: Library): number {
+  return isTurned(part) ? frameHeight(part, lib) : frameWidth(part, lib);
+}
+
+type Point = { x: number; y: number };
+
+/** Turning swaps the two axes around the corner of the part: the left edge becomes the top edge. */
+function turn(part: Part, points: Point[]): Point[] {
+  if (!isTurned(part)) return points;
+  return points.map((q) => ({
+    x: part.x + (q.y - part.y),
+    y: part.y + (q.x - part.x),
+  }));
+}
+
+/** Port centres before the part is turned, in circuit coordinates: what its symbol is drawn against. */
+export function flatInputPorts(part: Part, lib: Library): Point[] {
   if (part.kind === "bjt")
     return BJT_INPUT_Y.map((dy) => ({ x: part.x, y: part.y + dy }));
   const top = part.y + headerOf(part, lib) + 22;
@@ -419,20 +467,27 @@ export function inputPorts(
   }));
 }
 
-export function outputPorts(
-  part: Part,
-  lib: Library,
-): { x: number; y: number }[] {
+export function flatOutputPorts(part: Part, lib: Library): Point[] {
   const n = outputCount(part, lib);
-  const x = part.x + partWidth(part, lib);
+  const x = part.x + frameWidth(part, lib);
   if (part.kind === "bjt")
     return BJT_OUTPUT_Y.map((dy) => ({ x, y: part.y + dy }));
-  if (n === 1) return [{ x, y: part.y + partHeight(part, lib) / 2 }];
+  if (n === 1) return [{ x, y: part.y + frameHeight(part, lib) / 2 }];
   const top = part.y + headerOf(part, lib) + 22;
   return Array.from({ length: n }, (_, i) => ({
     x,
     y: top + rowOf(part, i, n) * ROW,
   }));
+}
+
+/** Port centres, in circuit coordinates. Inputs stack from the top (or the left, when turned); a lone
+ * output sits in the middle. */
+export function inputPorts(part: Part, lib: Library): Point[] {
+  return turn(part, flatInputPorts(part, lib));
+}
+
+export function outputPorts(part: Part, lib: Library): Point[] {
+  return turn(part, flatOutputPorts(part, lib));
 }
 
 export function applyGate(kind: PartKind, ins: boolean[]): boolean {
