@@ -99,7 +99,6 @@ export interface Translations {
     clear: string;
     confirmClear: string;
     palette: string;
-    hint: string;
     unstable: string;
     input: string;
     output: string;
@@ -109,6 +108,11 @@ export interface Translations {
     xor: string;
     nand: string;
     nor: string;
+    number: string;
+    display: string;
+    up: string;
+    down: string;
+    numberValue: string;
     pinIn: string;
     pinOut: string;
     saveAsComponent: string;
@@ -116,7 +120,26 @@ export interface Translations {
     save: string;
     cancel: string;
     edit: string;
-    saveChanges: string;
+    saveCanvas: string;
+    saveAsNew: string;
+    menuFile: string;
+    menuComponents: string;
+    canvasSaved: string;
+    canvasesTitle: string;
+    newCanvas: string;
+    showInternals: string;
+    internalsNote: string;
+    toolsLabel: string;
+    toolSelect: string;
+    toolPan: string;
+    toolPanHint: string;
+    newComponent: string;
+    confirmNewCanvas: string;
+    canvasNameLabel: string;
+    confirmOpenCanvas: string;
+    confirmDeleteCanvas: string;
+    exportedCanvases: string;
+    importedCanvases: string;
     deleteComponent: string;
     confirmDeleteComponent: string;
     componentsTitle: string;
@@ -124,12 +147,16 @@ export interface Translations {
     cycle: string;
     autoAlign: string;
     boxName: string;
-    help: string;
     canvasTab: string;
     closeTab: string;
     confirmDiscard: string;
     properties: string;
     nothingSelected: string;
+    canvasSettings: string;
+    componentSettings: string;
+    partsCount: string;
+    transistorsCount: string;
+    wiresCount: string;
     wireSelected: string;
     partsSelected: string;
     nameField: string;
@@ -138,6 +165,27 @@ export interface Translations {
     outputsLabel: string;
     duplicateInput: string;
     duplicateOutput: string;
+    exportComponents: string;
+    transistors: string;
+    openInside: string;
+    builtinNote: string;
+    power: string;
+    bjt: string;
+    number8: string;
+    display8: string;
+    invertedOut: string;
+    plainOut: string;
+    transistor: string;
+    transistorInv: string;
+    join: string;
+    importComponents: string;
+    exportedCount: string;
+    importedCount: string;
+    importedSkipped: string;
+    importedDropped: string;
+    importInvalid: string;
+    importNewer: string;
+    importEmpty: string;
   };
   base64: {
     label: string;
@@ -315,7 +363,8 @@ export const translations: Record<Language, Translations> = {
       sub: "Small utilities that run entirely in your browser.",
       open: "Open",
       jsonName: "JSON Viewer",
-      jsonDesc: "Paste or upload JSON and explore it as an interactive, searchable tree.",
+      jsonDesc:
+        "Paste or upload JSON and explore it as an interactive, searchable tree.",
       base64Name: "Base64",
       base64Desc: "Encode a text to Base64, or decode Base64 back to text.",
       logicName: "Logic simulator",
@@ -329,7 +378,6 @@ export const translations: Record<Language, Translations> = {
       clear: "Clear",
       confirmClear: "Remove everything from the canvas?",
       palette: "Parts",
-      hint: "Drag parts from the list onto the canvas (or tap one to add it). Drag from a filled dot on the right of a part to an empty dot on the left of another to wire them. Click a switch to flip it. Drag on empty space (or hold Shift) to select several parts, move them together, and use Ctrl+C, Ctrl+X and Ctrl+V (⌘ on Mac) to copy, cut and paste. Delete removes the selection. To build your own part, add input and output boxes, wire the circuit between them and press 'Save canvas as component': it joins the list as one box, the canvas is cleared and the component opens in its own tab, where Save changes updates every copy. The pencil opens a component in a tab later. Select an input or output box to name it in the Properties panel: the name is written beside that port on the component.",
       unstable: "This circuit never settles: it keeps changing.",
       input: "Switch",
       output: "Light",
@@ -339,27 +387,59 @@ export const translations: Record<Language, Translations> = {
       xor: "XOR",
       nand: "NAND",
       nor: "NOR",
-      pinIn: "Input box",
-      pinOut: "Output box",
-      saveAsComponent: "Save canvas as component",
+      number: "4 bits number",
+      display: "4 bits display",
+      up: "Up",
+      down: "Down",
+      numberValue: "Number",
+      pinIn: "Input",
+      pinOut: "Output",
+      saveAsComponent: "Save as component…",
       nameLabel: "Component name",
       save: "Save",
       cancel: "Cancel",
       edit: "Edit",
-      saveChanges: "Save changes",
+      saveCanvas: "Save canvas…",
+      saveAsNew: "Save as new component…",
+      menuFile: "File",
+      menuComponents: "Components",
+      canvasSaved: "Canvas saved in this browser",
+      canvasesTitle: "Canvases",
+      newCanvas: "New canvas",
+      showInternals: "Show internals",
+      internalsNote:
+        "Every box is opened up to its transistors, to see how much is inside. This is only a view: turn the check off to edit. The input switches still work.",
+      toolsLabel: "Canvas tools",
+      toolSelect: "Select",
+      toolPan: "Pan",
+      toolPanHint:
+        "Drag the canvas to move around. Holding Space or the middle button does the same.",
+      newComponent: "New component",
+      confirmNewCanvas:
+        "Start a new canvas? What is on the canvas now is not saved and will be lost.",
+      canvasNameLabel: "Canvas name",
+      confirmOpenCanvas: "Replace what is on the canvas with this saved one?",
+      confirmDeleteCanvas: "Delete this saved canvas?",
+      exportedCanvases: "canvases exported",
+      importedCanvases: "canvases imported",
       deleteComponent: "Delete",
-      confirmDeleteComponent: "Delete this component? Every copy of it is removed too.",
+      confirmDeleteComponent:
+        "Delete this component? Every copy of it is removed too.",
       componentsTitle: "Components",
       nameRequired: "Give the component a name.",
       cycle: "A component cannot contain itself.",
       autoAlign: "Auto-align",
       boxName: "Name of the selected box",
-      help: "Help",
       canvasTab: "Canvas",
       closeTab: "Close",
       confirmDiscard: "Discard the unsaved changes to this component?",
       properties: "Properties",
       nothingSelected: "Select a part or a wire to change its options.",
+      canvasSettings: "Canvas",
+      componentSettings: "Component",
+      partsCount: "Gates",
+      transistorsCount: "Transistors",
+      wiresCount: "Wires",
       wireSelected: "Wire",
       partsSelected: "parts selected",
       nameField: "Name",
@@ -368,6 +448,29 @@ export const translations: Record<Language, Translations> = {
       outputsLabel: "Outputs",
       duplicateInput: "Two input boxes cannot have the same name.",
       duplicateOutput: "Two output boxes cannot have the same name.",
+      exportComponents: "Export",
+      transistors: "Transistors",
+      openInside: "Open inside",
+      builtinNote:
+        "This is how the gate is built. Flip the switches to see the current go through. It cannot be changed here: use Save as new component to make a copy of your own.",
+      power: "Power supply",
+      bjt: "Transistor",
+      number8: "8 bits number",
+      display8: "8 bits display",
+      invertedOut: "inverted",
+      plainOut: "not inverted",
+      transistor: "Transistor",
+      transistorInv: "Inverting transistor",
+      join: "Join",
+      importComponents: "Import",
+      exportedCount: "components exported",
+      importedCount: "components imported",
+      importedSkipped: "already there",
+      importedDropped: "left out because they contain themselves",
+      importInvalid: "That file is not a components file from this tool.",
+      importNewer:
+        "That file was made by a newer version of this tool. Reload the page to get the latest and try again.",
+      importEmpty: "That file has no components.",
     },
     base64: {
       label: "Tool",
@@ -546,11 +649,13 @@ export const translations: Record<Language, Translations> = {
       sub: "Pequeñas utilidades que se ejecutan completamente en tu navegador.",
       open: "Abrir",
       jsonName: "Visor de JSON",
-      jsonDesc: "Pega o sube JSON y explóralo como un árbol interactivo con búsqueda.",
+      jsonDesc:
+        "Pega o sube JSON y explóralo como un árbol interactivo con búsqueda.",
       base64Name: "Base64",
       base64Desc: "Codifica un texto en Base64, o decodifica Base64 a texto.",
       logicName: "Simulador de lógica",
-      logicDesc: "Conecta compuertas AND, OR, XOR y NOT, mira el resultado en vivo.",
+      logicDesc:
+        "Conecta compuertas AND, OR, XOR y NOT, mira el resultado en vivo.",
     },
     logicSim: {
       label: "Herramienta",
@@ -560,7 +665,6 @@ export const translations: Record<Language, Translations> = {
       clear: "Limpiar",
       confirmClear: "¿Quitar todo del lienzo?",
       palette: "Piezas",
-      hint: "Arrastra piezas de la lista al lienzo (o toca una para agregarla). Arrastra desde el punto lleno a la derecha de una pieza hasta el punto vacío a la izquierda de otra para conectarlas. Haz clic en un interruptor para cambiarlo. Arrastra sobre un espacio vacío (o mantén Shift) para seleccionar varias piezas, muévelas juntas y usa Ctrl+C, Ctrl+X y Ctrl+V (⌘ en Mac) para copiar, cortar y pegar. Suprimir borra la selección. Para crear tu propia pieza, agrega cajas de entrada y de salida, conecta el circuito entre ellas y pulsa 'Guardar lienzo como componente': aparece en la lista como una sola caja, el lienzo se limpia y el componente se abre en su propia pestaña, donde Guardar cambios actualiza todas las copias. El lápiz abre un componente en una pestaña más adelante. Selecciona una caja de entrada o de salida para ponerle nombre en el panel de Propiedades: el nombre se escribe junto a ese puerto del componente.",
       unstable: "Este circuito nunca se estabiliza: sigue cambiando.",
       input: "Interruptor",
       output: "Luz",
@@ -570,27 +674,61 @@ export const translations: Record<Language, Translations> = {
       xor: "XOR",
       nand: "NAND",
       nor: "NOR",
-      pinIn: "Caja de entrada",
-      pinOut: "Caja de salida",
-      saveAsComponent: "Guardar lienzo como componente",
+      number: "Número de 4 bits",
+      display: "Visor de 4 bits",
+      up: "Subir",
+      down: "Bajar",
+      numberValue: "Número",
+      pinIn: "Entrada",
+      pinOut: "Salida",
+      saveAsComponent: "Guardar como componente…",
       nameLabel: "Nombre del componente",
       save: "Guardar",
       cancel: "Cancelar",
       edit: "Editar",
-      saveChanges: "Guardar cambios",
+      saveCanvas: "Guardar lienzo…",
+      saveAsNew: "Guardar como componente nuevo…",
+      menuFile: "Archivo",
+      menuComponents: "Componentes",
+      canvasSaved: "Lienzo guardado en este navegador",
+      canvasesTitle: "Lienzos",
+      newCanvas: "Nuevo lienzo",
+      showInternals: "Ver por dentro",
+      internalsNote:
+        "Cada caja se abre hasta sus transistores, para ver cuánto hay adentro. Es solo una vista: quita la marca para editar. Los interruptores de entrada siguen funcionando.",
+      toolsLabel: "Herramientas del lienzo",
+      toolSelect: "Seleccionar",
+      toolPan: "Mover",
+      toolPanHint:
+        "Arrastra el lienzo para recorrerlo. Mantener Espacio o el botón central hace lo mismo.",
+      newComponent: "Nuevo componente",
+      confirmNewCanvas:
+        "¿Empezar un lienzo nuevo? Lo que hay ahora en el lienzo no está guardado y se perderá.",
+      canvasNameLabel: "Nombre del lienzo",
+      confirmOpenCanvas:
+        "¿Reemplazar lo que hay en el lienzo por este guardado?",
+      confirmDeleteCanvas: "¿Borrar este lienzo guardado?",
+      exportedCanvases: "lienzos exportados",
+      importedCanvases: "lienzos importados",
       deleteComponent: "Borrar",
-      confirmDeleteComponent: "¿Borrar este componente? También se quitan todas sus copias.",
+      confirmDeleteComponent:
+        "¿Borrar este componente? También se quitan todas sus copias.",
       componentsTitle: "Componentes",
       nameRequired: "Ponle un nombre al componente.",
       cycle: "Un componente no puede contenerse a sí mismo.",
       autoAlign: "Alinear automáticamente",
       boxName: "Nombre de la caja seleccionada",
-      help: "Ayuda",
       canvasTab: "Lienzo",
       closeTab: "Cerrar",
       confirmDiscard: "¿Descartar los cambios sin guardar de este componente?",
       properties: "Propiedades",
-      nothingSelected: "Selecciona una pieza o un cable para cambiar sus opciones.",
+      nothingSelected:
+        "Selecciona una pieza o un cable para cambiar sus opciones.",
+      canvasSettings: "Lienzo",
+      componentSettings: "Componente",
+      partsCount: "Compuertas",
+      transistorsCount: "Transistores",
+      wiresCount: "Cables",
       wireSelected: "Cable",
       partsSelected: "piezas seleccionadas",
       nameField: "Nombre",
@@ -599,6 +737,29 @@ export const translations: Record<Language, Translations> = {
       outputsLabel: "Salidas",
       duplicateInput: "Dos cajas de entrada no pueden tener el mismo nombre.",
       duplicateOutput: "Dos cajas de salida no pueden tener el mismo nombre.",
+      exportComponents: "Exportar",
+      transistors: "Transistores",
+      openInside: "Abrir por dentro",
+      builtinNote:
+        "Así está hecha la compuerta. Cambia los interruptores para ver pasar la corriente. Aquí no se puede modificar: usa Guardar como componente nuevo para hacerte una copia propia.",
+      power: "Fuente de alimentación",
+      bjt: "Transistor",
+      number8: "Número de 8 bits",
+      display8: "Visor de 8 bits",
+      invertedOut: "invertida",
+      plainOut: "sin invertir",
+      transistor: "Transistor",
+      transistorInv: "Transistor inverso",
+      join: "Unión",
+      importComponents: "Importar",
+      exportedCount: "componentes exportados",
+      importedCount: "componentes importados",
+      importedSkipped: "ya estaban",
+      importedDropped: "omitidos porque se contienen a sí mismos",
+      importInvalid: "Ese archivo no es de componentes de esta herramienta.",
+      importNewer:
+        "Ese archivo lo hizo una versión más nueva de esta herramienta. Recarga la página para tener la última e inténtalo de nuevo.",
+      importEmpty: "Ese archivo no tiene componentes.",
     },
     base64: {
       label: "Herramienta",

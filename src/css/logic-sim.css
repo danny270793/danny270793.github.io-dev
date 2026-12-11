@@ -35,12 +35,17 @@
   white-space: nowrap;
 }
 
-.ls-stage {
+.ls-stage-wrap {
   grid-area: stage;
   position: relative;
-  overflow: auto;
   min-width: 0;
   min-height: 0;
+}
+
+.ls-stage {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
 }
 .ls-bar {
   display: flex;
@@ -83,6 +88,7 @@
 }
 .ls-palette {
   grid-area: side;
+  min-height: 0;
   display: grid;
   gap: 0.4rem;
   align-content: start;
@@ -286,22 +292,6 @@
   pointer-events: none;
 }
 
-.ls-help {
-  margin-top: 0.5rem;
-  font-size: 0.85rem;
-  color: var(--muted, inherit);
-}
-
-.ls-help summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.ls-help p {
-  margin: 0.5rem 0 0;
-  line-height: 1.45;
-}
-
 .ls-appbar + .ls-bar,
 .ls-header > p.ls-warn {
   margin: 0;
@@ -323,8 +313,7 @@
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
-  .ls-palette-title,
-  .ls-help {
+  .ls-palette-title {
     grid-column: 1 / -1;
   }
 }
@@ -386,6 +375,7 @@
 /* Properties: the options of whatever is selected, on the right. */
 .ls-inspector {
   grid-area: inspector;
+  min-height: 0;
   display: grid;
   gap: 0.6rem;
   align-content: start;
@@ -479,4 +469,319 @@
 .ls-node.ls-error {
   stroke: #dc2626;
   stroke-width: 3;
+}
+
+/* A number part: up button, number, down button. */
+.ls-node.ls-number {
+  fill: color-mix(in srgb, #f59e0b 12%, var(--surface));
+  stroke: #f59e0b;
+}
+
+.ls-num {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+}
+
+.ls-num-btn,
+.ls-num-input {
+  box-sizing: border-box;
+  height: 28px;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.ls-num-btn {
+  width: 30px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.ls-num-input {
+  min-width: 0;
+  flex: 1;
+  text-align: center;
+  border-color: var(--accent);
+}
+
+/* A display part: four inputs on the left, the number they make in the middle. */
+.ls-node.ls-display {
+  fill: color-mix(in srgb, #0ea5e9 10%, var(--surface));
+  stroke: #0ea5e9;
+}
+
+.ls-display-value {
+  font:
+    700 28px system-ui,
+    sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+/* Good news, such as what an import brought in. */
+.ls-note {
+  margin: 0;
+  color: #15803d;
+  font-size: 0.9rem;
+}
+
+.ls-run:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ls-menu {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  z-index: 10;
+  display: grid;
+  min-width: 15rem;
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-solid, var(--surface));
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+}
+
+.ls-menu-item {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+
+.ls-menu-item:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.ls-menu-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ls-gate {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.ls-truth {
+  border-collapse: collapse;
+  justify-self: start;
+  font-size: 0.85rem;
+}
+
+.ls-truth th,
+.ls-truth td {
+  padding: 0.2rem 0.7rem;
+  text-align: center;
+  border: 1px solid var(--border);
+}
+
+/* Menu bar, like a desktop app: File and Components. */
+.ls-menubar {
+  display: flex;
+  gap: 0.15rem;
+  align-items: center;
+}
+
+.ls-menu-wrap {
+  position: relative;
+}
+
+.ls-menu-btn {
+  font: inherit;
+  cursor: pointer;
+  padding: 0.3rem 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+
+.ls-menu-btn:hover,
+.ls-menu-btn[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.ls-menu-sep {
+  height: 1px;
+  margin: 0.3rem 0.4rem;
+  background: var(--border);
+}
+
+/* Gates on the canvas are drawn with their symbol; the box only catches the pointer. */
+.ls-node.ls-gate-hit,
+.ls-node.ls-gate-hit.ls-selected,
+.ls-node.ls-gate-hit.ls-error {
+  fill: transparent;
+  stroke: none;
+}
+
+.gs-body {
+  fill: var(--surface-solid, var(--surface));
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.gs-lead,
+.gs-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.gs-bubble {
+  fill: var(--surface-solid, var(--surface));
+  stroke: currentColor;
+  stroke-width: 2.2;
+  pointer-events: none;
+}
+
+.gs-selected .gs-body,
+.gs-selected .gs-lead,
+.gs-selected .gs-line,
+.gs-selected .gs-bubble {
+  stroke: var(--accent);
+}
+
+.gs-on .gs-body {
+  fill: color-mix(in srgb, #22c55e 28%, var(--surface-solid, var(--surface)));
+}
+
+/* The simple pieces gates are made of. */
+.gs-power {
+  fill: #facc15;
+  stroke: #a16207;
+}
+
+.gs-dot {
+  fill: currentColor;
+  pointer-events: none;
+}
+
+.gs-tag {
+  font:
+    10px system-ui,
+    sans-serif;
+  fill: currentColor;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* The supply triangle on a transistor with nothing wired to its supply pin. */
+.gs-supply {
+  fill: #facc15;
+  stroke: #a16207;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* The name dialog: it covers the screen and is closed with Escape, Cancel or a click outside. */
+.ls-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgb(2 6 23 / 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.ls-modal {
+  display: grid;
+  gap: 1rem;
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface-solid, var(--surface));
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.3);
+}
+
+.ls-modal-title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.ls-modal .ls-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ls-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/* Saved canvases in the sidebar: a name to open and a button to delete. */
+.ls-canvas-row {
+  grid-template-columns: 1fr auto;
+}
+
+.ls-chip-canvas {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-color: #0ea5e9;
+}
+
+/* The hand and select tools, over the corner of the canvas. */
+.ls-tools {
+  position: absolute;
+  top: 0.6rem;
+  right: 1rem;
+  z-index: 5;
+  display: inline-flex;
+  padding: 0.2rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-solid, var(--surface));
+}
+
+.ls-tool {
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0.25rem 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+}
+
+.ls-tool[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* With the hand, everything on the canvas drags the view. */
+.ls-stage.ls-pan,
+.ls-stage.ls-pan .ls-canvas,
+.ls-stage.ls-pan .ls-part,
+.ls-stage.ls-pan .ls-port,
+.ls-stage.ls-pan .ls-wire-hit {
+  cursor: grab;
+}
+
+.ls-stage.ls-panning,
+.ls-stage.ls-panning * {
+  cursor: grabbing !important;
 }
