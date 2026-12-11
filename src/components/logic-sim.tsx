@@ -1669,8 +1669,9 @@ export default function LogicSim() {
       setSelected(NOTHING);
     });
 
-  // A component cannot be placed inside itself, so its own tab does not offer it.
-  const listed = components.filter((c) => c.id !== active);
+  // Every component stays in the list. The one open in a tab is shown faded and cannot be dragged onto
+  // its own canvas, since a component cannot be placed inside itself.
+  const listed = components;
 
   /** A wire leaves an output to the right, or downwards from a turned part, and enters an input from
    * the left, or from above into a turned part. */
@@ -2062,20 +2063,24 @@ export default function LogicSim() {
           <span class="ls-palette-title">{t.componentsTitle}</span>
         )}
         {listed.map((component) => (
-          <div class="ls-component" key={component.id}>
+          <div
+            class={`ls-component${component.id === active ? " ls-component-open" : ""}`}
+            key={component.id}
+          >
             <button
               type="button"
               class={`ls-chip ls-chip-custom${component.basic ? " ls-chip-basic" : ""}`}
+              disabled={component.id === active}
               title={
                 component.basic
                   ? `${component.name} · ${t.basicField}`
                   : component.name
               }
-              onPointerDown={onPalettePointerDown(
-                "custom",
-                component.name,
-                component.id,
-              )}
+              onPointerDown={
+                component.id === active
+                  ? undefined
+                  : onPalettePointerDown("custom", component.name, component.id)
+              }
             >
               {component.name}
             </button>
