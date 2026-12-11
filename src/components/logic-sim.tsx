@@ -337,6 +337,8 @@ export default function LogicSim() {
   /** What is being typed in the name field, kept apart while it clashes with another box. */
   /** The group name being typed for the selected boxes, kept apart so spaces can be typed. */
   const [groupDraft, setGroupDraft] = useState<string | null>(null);
+  /** The base name typed for several selected boxes. */
+  const [multiDraft, setMultiDraft] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState<{
     id: string;
     value: string;
@@ -1036,6 +1038,68 @@ export default function LogicSim() {
         return make ? { ...rest, rotated: true } : rest;
       }),
     }));
+  };
+  /** Renames the selected boxes at once: the name typed is the base, and the boxes are named base0, base1...
+   * in the order they sit on the canvas (top to bottom, then left to right). */
+  const multiNameField = () => {
+    if (isBuiltin) return null;
+    const picked = circuit.parts
+      .filter((p) => selected.parts.includes(p.id))
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+    if (
+      picked.length < 2 ||
+      !picked.every((p) =>
+        ["input", "output", "pinIn", "pinOut"].includes(p.kind),
+      )
+    )
+      return null;
+    const shownBase = multiDraft ?? "";
+    const apply = (base: string) => {
+      const clash = picked.some((p, i) => {
+        const name = base.trim() ? `${base.trim()}${i}` : "";
+        return (
+          name !== "" &&
+          nameTaken(circuit, p.kind as "pinIn" | "pinOut", name, p.id)
+        );
+      });
+      if (clash) {
+        setMessage(t.duplicateInput);
+        return;
+      }
+      setMessage("");
+      const ids = new Map(picked.map((p, i) => [p.id, i]));
+      setCircuit((c) => ({
+        ...c,
+        parts: c.parts.map((p) => {
+          const i = ids.get(p.id);
+          if (i === undefined) return p;
+          const name = base.trim()
+            ? `${base.trim().slice(0, 20)}${i}`
+            : undefined;
+          return { ...p, name };
+        }),
+      }));
+    };
+    return (
+      <label class="ls-field">
+        <span>{t.nameField}</span>
+        <input
+          class="ls-input"
+          type="text"
+          maxLength={20}
+          placeholder={t.multiNamePlaceholder}
+          disabled={readOnly}
+          value={shownBase}
+          onInput={(e) => {
+            const value = (e.target as HTMLInputElement).value;
+            setMultiDraft(value);
+            apply(value);
+          }}
+          onBlur={() => setMultiDraft(null)}
+        />
+        <span class="ls-muted">{t.multiNameHint}</span>
+      </label>
+    );
   };
   /** The group the selected input or output boxes are in: typing a name puts them all in that group. */
   const groupField = () => {
@@ -2872,6 +2936,7 @@ export default function LogicSim() {
             </strong>
             {lockCheck()}
             {rotateCheck()}
+            {multiNameField()}
             {groupField()}
             <button
               type="button"

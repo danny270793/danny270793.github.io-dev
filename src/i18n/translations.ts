@@ -181,6 +181,8 @@ export interface Translations {
     groupNone: string;
     groupDefault: string;
     groupMismatch: string;
+    multiNamePlaceholder: string;
+    multiNameHint: string;
     rotatedField: string;
     iconNone: string;
     clock: string;
@@ -483,6 +485,8 @@ export const translations: Record<Language, Translations> = {
       groupNone: "No group",
       groupDefault: "All the bits",
       groupMismatch: "Both groups need the same number of ports.",
+      multiNamePlaceholder: "Base name",
+      multiNameHint: "Each box gets the name and a number: NAME0, NAME1…",
       rotatedField: "Vertical (inputs on top) · R",
       iconNone: "None (box with its name)",
       clock: "Clock",
@@ -790,6 +794,9 @@ export const translations: Record<Language, Translations> = {
       groupNone: "Sin grupo",
       groupDefault: "Todos los bits",
       groupMismatch: "Los dos grupos necesitan la misma cantidad de puertos.",
+      multiNamePlaceholder: "Nombre base",
+      multiNameHint:
+        "Cada caja recibe el nombre y un número: NOMBRE0, NOMBRE1…",
       rotatedField: "Vertical (entradas arriba) · R",
       iconNone: "Ninguno (caja con su nombre)",
       clock: "Reloj",
