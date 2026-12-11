@@ -122,10 +122,24 @@ export interface Translations {
     edit: string;
     saveCanvas: string;
     saveAsNew: string;
-    saveOptions: string;
+    menuFile: string;
+    menuComponents: string;
     canvasSaved: string;
-    canvasLoaded: string;
-    confirmReplaceCanvas: string;
+    canvasesTitle: string;
+    newCanvas: string;
+    showInternals: string;
+    internalsNote: string;
+    toolsLabel: string;
+    toolSelect: string;
+    toolPan: string;
+    toolPanHint: string;
+    newComponent: string;
+    confirmNewCanvas: string;
+    canvasNameLabel: string;
+    confirmOpenCanvas: string;
+    confirmDeleteCanvas: string;
+    exportedCanvases: string;
+    importedCanvases: string;
     deleteComponent: string;
     confirmDeleteComponent: string;
     componentsTitle: string;
@@ -141,6 +155,7 @@ export interface Translations {
     canvasSettings: string;
     componentSettings: string;
     partsCount: string;
+    transistorsCount: string;
     wiresCount: string;
     wireSelected: string;
     partsSelected: string;
@@ -151,6 +166,18 @@ export interface Translations {
     duplicateInput: string;
     duplicateOutput: string;
     exportComponents: string;
+    transistors: string;
+    openInside: string;
+    builtinNote: string;
+    power: string;
+    bjt: string;
+    number8: string;
+    display8: string;
+    invertedOut: string;
+    plainOut: string;
+    transistor: string;
+    transistorInv: string;
+    join: string;
     importComponents: string;
     exportedCount: string;
     importedCount: string;
@@ -364,20 +391,37 @@ export const translations: Record<Language, Translations> = {
       display: "4 bits display",
       up: "Up",
       down: "Down",
-      numberValue: "Number from 0 to 15",
-      pinIn: "Input box",
-      pinOut: "Output box",
+      numberValue: "Number",
+      pinIn: "Input",
+      pinOut: "Output",
       saveAsComponent: "Save as component…",
       nameLabel: "Component name",
       save: "Save",
       cancel: "Cancel",
       edit: "Edit",
-      saveCanvas: "Save canvas to a file",
+      saveCanvas: "Save canvas…",
       saveAsNew: "Save as new component…",
-      saveOptions: "More ways to save",
-      canvasSaved: "Canvas saved to a file",
-      canvasLoaded: "canvas loaded",
-      confirmReplaceCanvas: "Replace the canvas with the one in the file?",
+      menuFile: "File",
+      menuComponents: "Components",
+      canvasSaved: "Canvas saved in this browser",
+      canvasesTitle: "Canvases",
+      newCanvas: "New canvas",
+      showInternals: "Show internals",
+      internalsNote:
+        "Every box is opened up to its transistors, to see how much is inside. This is only a view: turn the check off to edit. The input switches still work.",
+      toolsLabel: "Canvas tools",
+      toolSelect: "Select",
+      toolPan: "Pan",
+      toolPanHint:
+        "Drag the canvas to move around. Holding Space or the middle button does the same.",
+      newComponent: "New component",
+      confirmNewCanvas:
+        "Start a new canvas? What is on the canvas now is not saved and will be lost.",
+      canvasNameLabel: "Canvas name",
+      confirmOpenCanvas: "Replace what is on the canvas with this saved one?",
+      confirmDeleteCanvas: "Delete this saved canvas?",
+      exportedCanvases: "canvases exported",
+      importedCanvases: "canvases imported",
       deleteComponent: "Delete",
       confirmDeleteComponent:
         "Delete this component? Every copy of it is removed too.",
@@ -393,7 +437,8 @@ export const translations: Record<Language, Translations> = {
       nothingSelected: "Select a part or a wire to change its options.",
       canvasSettings: "Canvas",
       componentSettings: "Component",
-      partsCount: "Parts",
+      partsCount: "Gates",
+      transistorsCount: "Transistors",
       wiresCount: "Wires",
       wireSelected: "Wire",
       partsSelected: "parts selected",
@@ -403,7 +448,20 @@ export const translations: Record<Language, Translations> = {
       outputsLabel: "Outputs",
       duplicateInput: "Two input boxes cannot have the same name.",
       duplicateOutput: "Two output boxes cannot have the same name.",
-      exportComponents: "Export components",
+      exportComponents: "Export",
+      transistors: "Transistors",
+      openInside: "Open inside",
+      builtinNote:
+        "This is how the gate is built. Flip the switches to see the current go through. It cannot be changed here: use Save as new component to make a copy of your own.",
+      power: "Power supply",
+      bjt: "Transistor",
+      number8: "8 bits number",
+      display8: "8 bits display",
+      invertedOut: "inverted",
+      plainOut: "not inverted",
+      transistor: "Transistor",
+      transistorInv: "Inverting transistor",
+      join: "Join",
       importComponents: "Import",
       exportedCount: "components exported",
       importedCount: "components imported",
@@ -620,20 +678,38 @@ export const translations: Record<Language, Translations> = {
       display: "Visor de 4 bits",
       up: "Subir",
       down: "Bajar",
-      numberValue: "Número de 0 a 15",
-      pinIn: "Caja de entrada",
-      pinOut: "Caja de salida",
+      numberValue: "Número",
+      pinIn: "Entrada",
+      pinOut: "Salida",
       saveAsComponent: "Guardar como componente…",
       nameLabel: "Nombre del componente",
       save: "Guardar",
       cancel: "Cancelar",
       edit: "Editar",
-      saveCanvas: "Guardar el lienzo en un archivo",
+      saveCanvas: "Guardar lienzo…",
       saveAsNew: "Guardar como componente nuevo…",
-      saveOptions: "Más formas de guardar",
-      canvasSaved: "Lienzo guardado en un archivo",
-      canvasLoaded: "lienzo cargado",
-      confirmReplaceCanvas: "¿Reemplazar el lienzo por el del archivo?",
+      menuFile: "Archivo",
+      menuComponents: "Componentes",
+      canvasSaved: "Lienzo guardado en este navegador",
+      canvasesTitle: "Lienzos",
+      newCanvas: "Nuevo lienzo",
+      showInternals: "Ver por dentro",
+      internalsNote:
+        "Cada caja se abre hasta sus transistores, para ver cuánto hay adentro. Es solo una vista: quita la marca para editar. Los interruptores de entrada siguen funcionando.",
+      toolsLabel: "Herramientas del lienzo",
+      toolSelect: "Seleccionar",
+      toolPan: "Mover",
+      toolPanHint:
+        "Arrastra el lienzo para recorrerlo. Mantener Espacio o el botón central hace lo mismo.",
+      newComponent: "Nuevo componente",
+      confirmNewCanvas:
+        "¿Empezar un lienzo nuevo? Lo que hay ahora en el lienzo no está guardado y se perderá.",
+      canvasNameLabel: "Nombre del lienzo",
+      confirmOpenCanvas:
+        "¿Reemplazar lo que hay en el lienzo por este guardado?",
+      confirmDeleteCanvas: "¿Borrar este lienzo guardado?",
+      exportedCanvases: "lienzos exportados",
+      importedCanvases: "lienzos importados",
       deleteComponent: "Borrar",
       confirmDeleteComponent:
         "¿Borrar este componente? También se quitan todas sus copias.",
@@ -650,7 +726,8 @@ export const translations: Record<Language, Translations> = {
         "Selecciona una pieza o un cable para cambiar sus opciones.",
       canvasSettings: "Lienzo",
       componentSettings: "Componente",
-      partsCount: "Piezas",
+      partsCount: "Compuertas",
+      transistorsCount: "Transistores",
       wiresCount: "Cables",
       wireSelected: "Cable",
       partsSelected: "piezas seleccionadas",
@@ -660,7 +737,20 @@ export const translations: Record<Language, Translations> = {
       outputsLabel: "Salidas",
       duplicateInput: "Dos cajas de entrada no pueden tener el mismo nombre.",
       duplicateOutput: "Dos cajas de salida no pueden tener el mismo nombre.",
-      exportComponents: "Exportar componentes",
+      exportComponents: "Exportar",
+      transistors: "Transistores",
+      openInside: "Abrir por dentro",
+      builtinNote:
+        "Así está hecha la compuerta. Cambia los interruptores para ver pasar la corriente. Aquí no se puede modificar: usa Guardar como componente nuevo para hacerte una copia propia.",
+      power: "Fuente de alimentación",
+      bjt: "Transistor",
+      number8: "Número de 8 bits",
+      display8: "Visor de 8 bits",
+      invertedOut: "invertida",
+      plainOut: "sin invertir",
+      transistor: "Transistor",
+      transistorInv: "Transistor inverso",
+      join: "Unión",
       importComponents: "Importar",
       exportedCount: "componentes exportados",
       importedCount: "componentes importados",
