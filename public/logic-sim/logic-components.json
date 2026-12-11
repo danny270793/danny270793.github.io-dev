@@ -1,0 +1,4619 @@
+{
+  "format": "logic-sim-components",
+  "version": 3,
+  "exportedAt": "2026-12-11T04:52:21.133Z",
+  "components": [
+    {
+      "id": "mxhzi1et5",
+      "name": "Not",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxhzhaoj0",
+            "kind": "bjt",
+            "x": 234,
+            "y": 345
+          },
+          {
+            "id": "mxhzhcjs1",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 419,
+            "on": true,
+            "name": "B0"
+          },
+          {
+            "id": "mxhzheh83",
+            "kind": "pinOut",
+            "x": 504,
+            "y": 383,
+            "name": "C0"
+          },
+          {
+            "id": "mxhzi9am6",
+            "kind": "power",
+            "x": 24,
+            "y": 347
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxhzhdus2",
+            "from": "mxhzhcjs1",
+            "fromPort": 0,
+            "to": "mxhzhaoj0",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzhgey4",
+            "from": "mxhzhaoj0",
+            "fromPort": 0,
+            "to": "mxhzheh83",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzialm7",
+            "from": "mxhzi9am6",
+            "fromPort": 0,
+            "to": "mxhzhaoj0",
+            "toPort": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxhzjctz1",
+      "name": "Or",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxhziljz8",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 383,
+            "on": false,
+            "name": "B0"
+          },
+          {
+            "id": "mxhzin2p9",
+            "kind": "bjt",
+            "x": 234,
+            "y": 271
+          },
+          {
+            "id": "mxhziquyb",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 455,
+            "on": false,
+            "name": "B1"
+          },
+          {
+            "id": "mxhzisdlc",
+            "kind": "bjt",
+            "x": 234,
+            "y": 419
+          },
+          {
+            "id": "mxhziv8fe",
+            "kind": "power",
+            "x": 24,
+            "y": 311
+          },
+          {
+            "id": "mxhzj02bh",
+            "kind": "pinOut",
+            "x": 504,
+            "y": 383,
+            "name": "C0"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxhziompa",
+            "from": "mxhziljz8",
+            "fromPort": 0,
+            "to": "mxhzin2p9",
+            "toPort": 0
+          },
+          {
+            "id": "mxhziti3d",
+            "from": "mxhziquyb",
+            "fromPort": 0,
+            "to": "mxhzisdlc",
+            "toPort": 0
+          },
+          {
+            "id": "mxhziw6mf",
+            "from": "mxhziv8fe",
+            "fromPort": 0,
+            "to": "mxhzin2p9",
+            "toPort": 1
+          },
+          {
+            "id": "mxhzixhdg",
+            "from": "mxhziv8fe",
+            "fromPort": 0,
+            "to": "mxhzisdlc",
+            "toPort": 1
+          },
+          {
+            "id": "mxhzqra812",
+            "from": "mxhzin2p9",
+            "fromPort": 1,
+            "to": "mxhzj02bh",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzqsmu13",
+            "from": "mxhzisdlc",
+            "fromPort": 1,
+            "to": "mxhzj02bh",
+            "toPort": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxhzld870",
+      "name": "And",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxhzjp5s2",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 383,
+            "on": false,
+            "name": "B0"
+          },
+          {
+            "id": "mxhzjpuj3",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 455,
+            "on": false,
+            "name": "B1"
+          },
+          {
+            "id": "mxhzjsf14",
+            "kind": "bjt",
+            "x": 234,
+            "y": 345
+          },
+          {
+            "id": "mxhzjt645",
+            "kind": "bjt",
+            "x": 504,
+            "y": 345
+          },
+          {
+            "id": "mxhzk0wo8",
+            "kind": "power",
+            "x": 24,
+            "y": 311
+          },
+          {
+            "id": "mxhzkakic",
+            "kind": "pinOut",
+            "x": 774,
+            "y": 383,
+            "name": "C0"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxhzjvm36",
+            "from": "mxhzjp5s2",
+            "fromPort": 0,
+            "to": "mxhzjsf14",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzjwwu7",
+            "from": "mxhzjpuj3",
+            "fromPort": 0,
+            "to": "mxhzjt645",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzk2299",
+            "from": "mxhzk0wo8",
+            "fromPort": 0,
+            "to": "mxhzjsf14",
+            "toPort": 1
+          },
+          {
+            "id": "mxhzl8b3g",
+            "from": "mxhzjt645",
+            "fromPort": 1,
+            "to": "mxhzkakic",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzlpkn1",
+            "from": "mxhzjsf14",
+            "fromPort": 1,
+            "to": "mxhzjt645",
+            "toPort": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxhzoikzj",
+      "name": "XOr",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxhzn8un2",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 419,
+            "on": false,
+            "name": "B0"
+          },
+          {
+            "id": "mxhznaw93",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 347,
+            "on": false,
+            "name": "A0"
+          },
+          {
+            "id": "mxhzncgj4",
+            "kind": "custom",
+            "x": 444,
+            "y": 299,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxhzndx15",
+            "kind": "custom",
+            "x": 444,
+            "y": 419,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxhzngdg6",
+            "kind": "custom",
+            "x": 234,
+            "y": 327,
+            "component": "mxhzi1et5"
+          },
+          {
+            "id": "mxhznjs77",
+            "kind": "custom",
+            "x": 234,
+            "y": 419,
+            "component": "mxhzi1et5"
+          },
+          {
+            "id": "mxhznypoe",
+            "kind": "custom",
+            "x": 654,
+            "y": 359,
+            "component": "mxhzjctz1"
+          },
+          {
+            "id": "mxhzo2l0h",
+            "kind": "pinOut",
+            "x": 864,
+            "y": 383,
+            "name": "C0"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxhzo3pri",
+            "from": "mxhznypoe",
+            "fromPort": 0,
+            "to": "mxhzo2l0h",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzs7b81j",
+            "from": "mxhzndx15",
+            "fromPort": 0,
+            "to": "mxhznypoe",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzs9b41k",
+            "from": "mxhzncgj4",
+            "fromPort": 0,
+            "to": "mxhznypoe",
+            "toPort": 1
+          },
+          {
+            "id": "mxhzsbpx1l",
+            "from": "mxhznjs77",
+            "fromPort": 0,
+            "to": "mxhzndx15",
+            "toPort": 1
+          },
+          {
+            "id": "mxhzscvj1m",
+            "from": "mxhzngdg6",
+            "fromPort": 0,
+            "to": "mxhzncgj4",
+            "toPort": 1
+          },
+          {
+            "id": "mxhzsgxt1n",
+            "from": "mxhznaw93",
+            "fromPort": 0,
+            "to": "mxhzncgj4",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzsi6n1o",
+            "from": "mxhznaw93",
+            "fromPort": 0,
+            "to": "mxhznjs77",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzsjxb1p",
+            "from": "mxhzn8un2",
+            "fromPort": 0,
+            "to": "mxhzndx15",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzslcp1q",
+            "from": "mxhzn8un2",
+            "fromPort": 0,
+            "to": "mxhzngdg6",
+            "toPort": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxi0dfufm",
+      "name": "Full Adder",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxi0adr10",
+            "kind": "custom",
+            "x": 234,
+            "y": 539,
+            "component": "mxhzoikzj"
+          },
+          {
+            "id": "mxi0af3c1",
+            "kind": "custom",
+            "x": 234,
+            "y": 419,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxi0agj02",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 311,
+            "on": false,
+            "name": "A0"
+          },
+          {
+            "id": "mxi0ahd83",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 383,
+            "on": false,
+            "name": "B0"
+          },
+          {
+            "id": "mxi0au3e8",
+            "kind": "pinOut",
+            "x": 864,
+            "y": 383,
+            "name": "C0"
+          },
+          {
+            "id": "mxi0av699",
+            "kind": "pinOut",
+            "x": 654,
+            "y": 443,
+            "name": "Carry"
+          },
+          {
+            "id": "mxi0dzqwn",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 455,
+            "on": false,
+            "name": "Carry"
+          },
+          {
+            "id": "mxi0e4dko",
+            "kind": "custom",
+            "x": 444,
+            "y": 419,
+            "component": "mxhzoikzj"
+          },
+          {
+            "id": "mxi0eb7xs",
+            "kind": "custom",
+            "x": 234,
+            "y": 179,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxi0ecket",
+            "kind": "custom",
+            "x": 234,
+            "y": 299,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxi0el6qy",
+            "kind": "custom",
+            "x": 444,
+            "y": 299,
+            "component": "mxhzjctz1"
+          },
+          {
+            "id": "mxi0eruu11",
+            "kind": "custom",
+            "x": 654,
+            "y": 323,
+            "component": "mxhzjctz1"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxi0ankw4",
+            "from": "mxi0ahd83",
+            "fromPort": 0,
+            "to": "mxi0adr10",
+            "toPort": 0
+          },
+          {
+            "id": "mxi0aovx5",
+            "from": "mxi0ahd83",
+            "fromPort": 0,
+            "to": "mxi0af3c1",
+            "toPort": 1
+          },
+          {
+            "id": "mxi0aqv76",
+            "from": "mxi0agj02",
+            "fromPort": 0,
+            "to": "mxi0adr10",
+            "toPort": 1
+          },
+          {
+            "id": "mxi0arzy7",
+            "from": "mxi0agj02",
+            "fromPort": 0,
+            "to": "mxi0af3c1",
+            "toPort": 0
+          },
+          {
+            "id": "mxi0e702p",
+            "from": "mxi0dzqwn",
+            "fromPort": 0,
+            "to": "mxi0e4dko",
+            "toPort": 1
+          },
+          {
+            "id": "mxi0e88aq",
+            "from": "mxi0adr10",
+            "fromPort": 0,
+            "to": "mxi0e4dko",
+            "toPort": 0
+          },
+          {
+            "id": "mxi0e982r",
+            "from": "mxi0e4dko",
+            "fromPort": 0,
+            "to": "mxi0au3e8",
+            "toPort": 0
+          },
+          {
+            "id": "mxi0eekou",
+            "from": "mxi0dzqwn",
+            "fromPort": 0,
+            "to": "mxi0eb7xs",
+            "toPort": 0
+          },
+          {
+            "id": "mxi0eg8lv",
+            "from": "mxi0agj02",
+            "fromPort": 0,
+            "to": "mxi0eb7xs",
+            "toPort": 1
+          },
+          {
+            "id": "mxi0ei83w",
+            "from": "mxi0dzqwn",
+            "fromPort": 0,
+            "to": "mxi0ecket",
+            "toPort": 0
+          },
+          {
+            "id": "mxi0ejygx",
+            "from": "mxi0ahd83",
+            "fromPort": 0,
+            "to": "mxi0ecket",
+            "toPort": 1
+          },
+          {
+            "id": "mxi0emocz",
+            "from": "mxi0eb7xs",
+            "fromPort": 0,
+            "to": "mxi0el6qy",
+            "toPort": 0
+          },
+          {
+            "id": "mxi0eo2n10",
+            "from": "mxi0af3c1",
+            "fromPort": 0,
+            "to": "mxi0el6qy",
+            "toPort": 1
+          },
+          {
+            "id": "mxi0eube12",
+            "from": "mxi0ecket",
+            "fromPort": 0,
+            "to": "mxi0eruu11",
+            "toPort": 1
+          },
+          {
+            "id": "mxi0ex8o13",
+            "from": "mxi0el6qy",
+            "fromPort": 0,
+            "to": "mxi0eruu11",
+            "toPort": 0
+          },
+          {
+            "id": "mxi0eyq314",
+            "from": "mxi0eruu11",
+            "fromPort": 0,
+            "to": "mxi0av699",
+            "toPort": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxi3nt2b0",
+      "name": "8 Bit Adder",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxi3nuv91",
+            "kind": "custom",
+            "x": 234,
+            "y": 526,
+            "component": "mxi0dfufm"
+          },
+          {
+            "id": "mxi3o8zq2",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 24,
+            "on": false,
+            "name": "A0"
+          },
+          {
+            "id": "mxi3ock54",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 168,
+            "on": false,
+            "name": "A2"
+          },
+          {
+            "id": "mxi3og125",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 240,
+            "on": true,
+            "name": "A3"
+          },
+          {
+            "id": "mxi3oi396",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 312,
+            "on": false,
+            "name": "A4"
+          },
+          {
+            "id": "mxi3oldi7",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 384,
+            "on": false,
+            "name": "A5"
+          },
+          {
+            "id": "mxi3pysj8",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 456,
+            "on": false,
+            "name": "A6"
+          },
+          {
+            "id": "mxi3q1ku9",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 528,
+            "on": false,
+            "name": "A7"
+          },
+          {
+            "id": "mxi3q52ka",
+            "kind": "custom",
+            "x": 444,
+            "y": 562,
+            "component": "mxi0dfufm"
+          },
+          {
+            "id": "mxi3q8djb",
+            "kind": "custom",
+            "x": 654,
+            "y": 562,
+            "component": "mxi0dfufm"
+          },
+          {
+            "id": "mxi3q9z5c",
+            "kind": "custom",
+            "x": 864,
+            "y": 562,
+            "component": "mxi0dfufm"
+          },
+          {
+            "id": "mxi3qxuwk",
+            "kind": "custom",
+            "x": 1074,
+            "y": 562,
+            "component": "mxi0dfufm"
+          },
+          {
+            "id": "mxi3qxuwl",
+            "kind": "custom",
+            "x": 1284,
+            "y": 562,
+            "component": "mxi0dfufm"
+          },
+          {
+            "id": "mxi3qxuwm",
+            "kind": "custom",
+            "x": 1494,
+            "y": 562,
+            "component": "mxi0dfufm"
+          },
+          {
+            "id": "mxi3qxuwn",
+            "kind": "custom",
+            "x": 1704,
+            "y": 562,
+            "component": "mxi0dfufm"
+          },
+          {
+            "id": "mxi3tswhz",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 600,
+            "on": false,
+            "name": "B0"
+          },
+          {
+            "id": "mxi3tswh10",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 672,
+            "on": false,
+            "name": "B1"
+          },
+          {
+            "id": "mxi3tswh11",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 744,
+            "on": false,
+            "name": "B2"
+          },
+          {
+            "id": "mxi3tswh12",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 816,
+            "on": false,
+            "name": "B3"
+          },
+          {
+            "id": "mxi3tswh13",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 888,
+            "on": false,
+            "name": "B4"
+          },
+          {
+            "id": "mxi3tswh14",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 960,
+            "on": false,
+            "name": "B5"
+          },
+          {
+            "id": "mxi3tswh15",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 1032,
+            "on": false,
+            "name": "B6"
+          },
+          {
+            "id": "mxi3tswh16",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 1104,
+            "on": false,
+            "name": "B7"
+          },
+          {
+            "id": "mxi5lycn0",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 490,
+            "name": "C0"
+          },
+          {
+            "id": "mxi5lzh51",
+            "kind": "pinOut",
+            "x": 654,
+            "y": 490,
+            "name": "C1"
+          },
+          {
+            "id": "mxi5mb4k4",
+            "kind": "pinOut",
+            "x": 864,
+            "y": 490,
+            "name": "C2"
+          },
+          {
+            "id": "mxi5mem66",
+            "kind": "pinOut",
+            "x": 1074,
+            "y": 490,
+            "name": "C3"
+          },
+          {
+            "id": "mxi5miak8",
+            "kind": "pinOut",
+            "x": 1284,
+            "y": 490,
+            "name": "C4"
+          },
+          {
+            "id": "mxi5mnwma",
+            "kind": "pinOut",
+            "x": 1494,
+            "y": 490,
+            "name": "C5"
+          },
+          {
+            "id": "mxi5mv2hd",
+            "kind": "pinOut",
+            "x": 1704,
+            "y": 490,
+            "name": "C6"
+          },
+          {
+            "id": "mxi5mz04f",
+            "kind": "pinOut",
+            "x": 1914,
+            "y": 528,
+            "name": "C7"
+          },
+          {
+            "id": "mxi5n3afh",
+            "kind": "pinOut",
+            "x": 1914,
+            "y": 600,
+            "name": "Carry"
+          },
+          {
+            "id": "mxi5x7r73",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 96,
+            "on": false,
+            "name": "A1"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxi68vixo",
+            "from": "mxi3o8zq2",
+            "fromPort": 0,
+            "to": "mxi3nuv91",
+            "toPort": 0
+          },
+          {
+            "id": "mxi68xgyp",
+            "from": "mxi3tswhz",
+            "fromPort": 0,
+            "to": "mxi3nuv91",
+            "toPort": 1
+          },
+          {
+            "id": "mxi6926oq",
+            "from": "mxi3nuv91",
+            "fromPort": 0,
+            "to": "mxi5lycn0",
+            "toPort": 0
+          },
+          {
+            "id": "mxi697g4r",
+            "from": "mxi3nuv91",
+            "fromPort": 1,
+            "to": "mxi3q52ka",
+            "toPort": 2
+          },
+          {
+            "id": "mxi69aeds",
+            "from": "mxi5x7r73",
+            "fromPort": 0,
+            "to": "mxi3q52ka",
+            "toPort": 0
+          },
+          {
+            "id": "mxi69c7ct",
+            "from": "mxi3tswh10",
+            "fromPort": 0,
+            "to": "mxi3q52ka",
+            "toPort": 1
+          },
+          {
+            "id": "mxi69hzsu",
+            "from": "mxi3q52ka",
+            "fromPort": 0,
+            "to": "mxi5lzh51",
+            "toPort": 0
+          },
+          {
+            "id": "mxi69pflv",
+            "from": "mxi3q52ka",
+            "fromPort": 1,
+            "to": "mxi3q8djb",
+            "toPort": 2
+          },
+          {
+            "id": "mxi69re4w",
+            "from": "mxi3ock54",
+            "fromPort": 0,
+            "to": "mxi3q8djb",
+            "toPort": 0
+          },
+          {
+            "id": "mxi69ttgx",
+            "from": "mxi3tswh11",
+            "fromPort": 0,
+            "to": "mxi3q8djb",
+            "toPort": 1
+          },
+          {
+            "id": "mxi6a042y",
+            "from": "mxi3q8djb",
+            "fromPort": 0,
+            "to": "mxi5mb4k4",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6amauz",
+            "from": "mxi3q8djb",
+            "fromPort": 1,
+            "to": "mxi3q9z5c",
+            "toPort": 2
+          },
+          {
+            "id": "mxi6ap7k10",
+            "from": "mxi3q9z5c",
+            "fromPort": 0,
+            "to": "mxi5mem66",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6atkn11",
+            "from": "mxi3og125",
+            "fromPort": 0,
+            "to": "mxi3q9z5c",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6awlr12",
+            "from": "mxi3tswh12",
+            "fromPort": 0,
+            "to": "mxi3q9z5c",
+            "toPort": 1
+          },
+          {
+            "id": "mxi6b1uy13",
+            "from": "mxi3q9z5c",
+            "fromPort": 1,
+            "to": "mxi3qxuwk",
+            "toPort": 2
+          },
+          {
+            "id": "mxi6bcxg14",
+            "from": "mxi3qxuwk",
+            "fromPort": 0,
+            "to": "mxi5miak8",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6becg15",
+            "from": "mxi3qxuwk",
+            "fromPort": 1,
+            "to": "mxi3qxuwl",
+            "toPort": 2
+          },
+          {
+            "id": "mxi6bksp16",
+            "from": "mxi3oldi7",
+            "fromPort": 0,
+            "to": "mxi3qxuwl",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6bnop17",
+            "from": "mxi3tswh14",
+            "fromPort": 0,
+            "to": "mxi3qxuwl",
+            "toPort": 1
+          },
+          {
+            "id": "mxi6bv2818",
+            "from": "mxi3qxuwl",
+            "fromPort": 0,
+            "to": "mxi5mnwma",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6c08519",
+            "from": "mxi3qxuwl",
+            "fromPort": 1,
+            "to": "mxi3qxuwm",
+            "toPort": 2
+          },
+          {
+            "id": "mxi6c2z11a",
+            "from": "mxi3qxuwm",
+            "fromPort": 0,
+            "to": "mxi5mv2hd",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6c4ci1b",
+            "from": "mxi3qxuwm",
+            "fromPort": 1,
+            "to": "mxi3qxuwn",
+            "toPort": 2
+          },
+          {
+            "id": "mxi6c8vu1c",
+            "from": "mxi3pysj8",
+            "fromPort": 0,
+            "to": "mxi3qxuwm",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6cb1e1d",
+            "from": "mxi3tswh15",
+            "fromPort": 0,
+            "to": "mxi3qxuwm",
+            "toPort": 1
+          },
+          {
+            "id": "mxi6ciqe1e",
+            "from": "mxi3qxuwn",
+            "fromPort": 0,
+            "to": "mxi5mz04f",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6cjuc1f",
+            "from": "mxi3qxuwn",
+            "fromPort": 1,
+            "to": "mxi5n3afh",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6cq781g",
+            "from": "mxi3q1ku9",
+            "fromPort": 0,
+            "to": "mxi3qxuwn",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6cs4d1h",
+            "from": "mxi3tswh16",
+            "fromPort": 0,
+            "to": "mxi3qxuwn",
+            "toPort": 1
+          },
+          {
+            "id": "mxi6d7nj1i",
+            "from": "mxi3oi396",
+            "fromPort": 0,
+            "to": "mxi3qxuwk",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6d9jw1j",
+            "from": "mxi3tswh13",
+            "fromPort": 0,
+            "to": "mxi3qxuwk",
+            "toPort": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxi6nvdt0",
+      "name": "8 Bit Incrementer",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxi3o8zq2",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 24,
+            "on": false,
+            "name": "A0"
+          },
+          {
+            "id": "mxi3ock54",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 168,
+            "on": false,
+            "name": "A2"
+          },
+          {
+            "id": "mxi3og125",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 240,
+            "on": false,
+            "name": "A3"
+          },
+          {
+            "id": "mxi3oi396",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 312,
+            "on": false,
+            "name": "A4"
+          },
+          {
+            "id": "mxi3oldi7",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 384,
+            "on": false,
+            "name": "A5"
+          },
+          {
+            "id": "mxi3pysj8",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 456,
+            "on": false,
+            "name": "A6"
+          },
+          {
+            "id": "mxi3q1ku9",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 528,
+            "on": false,
+            "name": "A7"
+          },
+          {
+            "id": "mxi5x7r73",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 96,
+            "on": false,
+            "name": "A1"
+          },
+          {
+            "id": "mxi6ofan1",
+            "kind": "custom",
+            "x": 234,
+            "y": 92,
+            "component": "mxi3nt2b0"
+          },
+          {
+            "id": "mxi6p25ta",
+            "kind": "power",
+            "x": 24,
+            "y": 600
+          },
+          {
+            "id": "mxi6p9s1c",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 24,
+            "name": "C0"
+          },
+          {
+            "id": "mxi6pfwjd",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 96,
+            "name": "C1"
+          },
+          {
+            "id": "mxi6pgnue",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 168,
+            "name": "C2"
+          },
+          {
+            "id": "mxi6pgvpf",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 240,
+            "name": "C3"
+          },
+          {
+            "id": "mxi6ph48g",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 312,
+            "name": "C4"
+          },
+          {
+            "id": "mxi6ph9yh",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 384,
+            "name": "C5"
+          },
+          {
+            "id": "mxi6phj7i",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 456,
+            "name": "C6"
+          },
+          {
+            "id": "mxi6pv3rj",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 528,
+            "name": "C7"
+          },
+          {
+            "id": "mxi6pve7k",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 600,
+            "name": "Carry"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxi6oh3i2",
+            "from": "mxi3o8zq2",
+            "fromPort": 0,
+            "to": "mxi6ofan1",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6oi703",
+            "from": "mxi5x7r73",
+            "fromPort": 0,
+            "to": "mxi6ofan1",
+            "toPort": 1
+          },
+          {
+            "id": "mxi6ojfv4",
+            "from": "mxi3ock54",
+            "fromPort": 0,
+            "to": "mxi6ofan1",
+            "toPort": 2
+          },
+          {
+            "id": "mxi6okna5",
+            "from": "mxi3og125",
+            "fromPort": 0,
+            "to": "mxi6ofan1",
+            "toPort": 3
+          },
+          {
+            "id": "mxi6om3k6",
+            "from": "mxi3oi396",
+            "fromPort": 0,
+            "to": "mxi6ofan1",
+            "toPort": 4
+          },
+          {
+            "id": "mxi6onn57",
+            "from": "mxi3oldi7",
+            "fromPort": 0,
+            "to": "mxi6ofan1",
+            "toPort": 5
+          },
+          {
+            "id": "mxi6oozk8",
+            "from": "mxi3pysj8",
+            "fromPort": 0,
+            "to": "mxi6ofan1",
+            "toPort": 6
+          },
+          {
+            "id": "mxi6oqhx9",
+            "from": "mxi3q1ku9",
+            "fromPort": 0,
+            "to": "mxi6ofan1",
+            "toPort": 7
+          },
+          {
+            "id": "mxi6p3h6b",
+            "from": "mxi6p25ta",
+            "fromPort": 0,
+            "to": "mxi6ofan1",
+            "toPort": 8
+          },
+          {
+            "id": "mxi6q20tl",
+            "from": "mxi6ofan1",
+            "fromPort": 0,
+            "to": "mxi6p9s1c",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6q34zm",
+            "from": "mxi6ofan1",
+            "fromPort": 1,
+            "to": "mxi6pfwjd",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6q5utn",
+            "from": "mxi6ofan1",
+            "fromPort": 2,
+            "to": "mxi6pgnue",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6q78co",
+            "from": "mxi6ofan1",
+            "fromPort": 3,
+            "to": "mxi6pgvpf",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6q8pap",
+            "from": "mxi6ofan1",
+            "fromPort": 4,
+            "to": "mxi6ph48g",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6qa7yq",
+            "from": "mxi6ofan1",
+            "fromPort": 5,
+            "to": "mxi6ph9yh",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6qbkor",
+            "from": "mxi6ofan1",
+            "fromPort": 6,
+            "to": "mxi6phj7i",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6qd1ls",
+            "from": "mxi6ofan1",
+            "fromPort": 7,
+            "to": "mxi6pv3rj",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6qeh6t",
+            "from": "mxi6ofan1",
+            "fromPort": 8,
+            "to": "mxi6pve7k",
+            "toPort": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxi6wpgtu",
+      "name": "Full Substractor",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxi6wtdpv",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 82,
+            "on": false,
+            "name": "A0"
+          },
+          {
+            "id": "mxi6wtdpw",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 154,
+            "on": false,
+            "name": "B0"
+          },
+          {
+            "id": "mxi6wtdpx",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 226,
+            "on": false,
+            "name": "Carry"
+          },
+          {
+            "id": "mxi6wzjwy",
+            "kind": "custom",
+            "x": 234,
+            "y": 176,
+            "component": "mxhzoikzj"
+          },
+          {
+            "id": "mxi6x55cz",
+            "kind": "custom",
+            "x": 234,
+            "y": 84,
+            "component": "mxhzi1et5"
+          },
+          {
+            "id": "mxi71kgc13",
+            "kind": "custom",
+            "x": 444,
+            "y": 24,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxi71v2h16",
+            "kind": "custom",
+            "x": 444,
+            "y": 144,
+            "component": "mxhzi1et5"
+          },
+          {
+            "id": "mxi71xe617",
+            "kind": "custom",
+            "x": 444,
+            "y": 236,
+            "component": "mxhzoikzj"
+          },
+          {
+            "id": "mxi72jl11b",
+            "kind": "custom",
+            "x": 654,
+            "y": 94,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxi72svy1e",
+            "kind": "custom",
+            "x": 864,
+            "y": 130,
+            "component": "mxhzjctz1"
+          },
+          {
+            "id": "mxi73iy61h",
+            "kind": "pinOut",
+            "x": 1074,
+            "y": 154,
+            "name": "C0"
+          },
+          {
+            "id": "mxi73iy61i",
+            "kind": "pinOut",
+            "x": 654,
+            "y": 214,
+            "name": "Carry"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxi718ws10",
+            "from": "mxi6wtdpv",
+            "fromPort": 0,
+            "to": "mxi6x55cz",
+            "toPort": 0
+          },
+          {
+            "id": "mxi71acm11",
+            "from": "mxi6wtdpv",
+            "fromPort": 0,
+            "to": "mxi6wzjwy",
+            "toPort": 1
+          },
+          {
+            "id": "mxi71f6u12",
+            "from": "mxi6wtdpw",
+            "fromPort": 0,
+            "to": "mxi6wzjwy",
+            "toPort": 0
+          },
+          {
+            "id": "mxi71maz14",
+            "from": "mxi6x55cz",
+            "fromPort": 0,
+            "to": "mxi71kgc13",
+            "toPort": 1
+          },
+          {
+            "id": "mxi71q3o15",
+            "from": "mxi6wtdpw",
+            "fromPort": 0,
+            "to": "mxi71kgc13",
+            "toPort": 0
+          },
+          {
+            "id": "mxi7226a18",
+            "from": "mxi6wzjwy",
+            "fromPort": 0,
+            "to": "mxi71v2h16",
+            "toPort": 0
+          },
+          {
+            "id": "mxi7280919",
+            "from": "mxi6wzjwy",
+            "fromPort": 0,
+            "to": "mxi71xe617",
+            "toPort": 1
+          },
+          {
+            "id": "mxi72egs1a",
+            "from": "mxi6wtdpx",
+            "fromPort": 0,
+            "to": "mxi71xe617",
+            "toPort": 0
+          },
+          {
+            "id": "mxi72ngy1c",
+            "from": "mxi71v2h16",
+            "fromPort": 0,
+            "to": "mxi72jl11b",
+            "toPort": 1
+          },
+          {
+            "id": "mxi72pnr1d",
+            "from": "mxi6wtdpx",
+            "fromPort": 0,
+            "to": "mxi72jl11b",
+            "toPort": 0
+          },
+          {
+            "id": "mxi732tx1f",
+            "from": "mxi72jl11b",
+            "fromPort": 0,
+            "to": "mxi72svy1e",
+            "toPort": 0
+          },
+          {
+            "id": "mxi735et1g",
+            "from": "mxi71kgc13",
+            "fromPort": 0,
+            "to": "mxi72svy1e",
+            "toPort": 1
+          },
+          {
+            "id": "mxi773j41y",
+            "from": "mxi71xe617",
+            "fromPort": 0,
+            "to": "mxi73iy61h",
+            "toPort": 0
+          },
+          {
+            "id": "mxi7754i1z",
+            "from": "mxi72svy1e",
+            "fromPort": 0,
+            "to": "mxi73iy61i",
+            "toPort": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxi77t5m20",
+      "name": "8 Bit Substractor",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxi3o8zq2",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 24,
+            "on": false,
+            "name": "A0"
+          },
+          {
+            "id": "mxi3ock54",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 168,
+            "on": false,
+            "name": "A2"
+          },
+          {
+            "id": "mxi3og125",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 240,
+            "on": true,
+            "name": "A3"
+          },
+          {
+            "id": "mxi3oi396",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 312,
+            "on": false,
+            "name": "A4"
+          },
+          {
+            "id": "mxi3oldi7",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 384,
+            "on": false,
+            "name": "A5"
+          },
+          {
+            "id": "mxi3pysj8",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 456,
+            "on": false,
+            "name": "A6"
+          },
+          {
+            "id": "mxi3q1ku9",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 528,
+            "on": false,
+            "name": "A7"
+          },
+          {
+            "id": "mxi3tswhz",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 600,
+            "on": false,
+            "name": "B0"
+          },
+          {
+            "id": "mxi3tswh10",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 672,
+            "on": false,
+            "name": "B1"
+          },
+          {
+            "id": "mxi3tswh11",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 744,
+            "on": false,
+            "name": "B2"
+          },
+          {
+            "id": "mxi3tswh12",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 816,
+            "on": false,
+            "name": "B3"
+          },
+          {
+            "id": "mxi3tswh13",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 888,
+            "on": false,
+            "name": "B4"
+          },
+          {
+            "id": "mxi3tswh14",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 960,
+            "on": false,
+            "name": "B5"
+          },
+          {
+            "id": "mxi3tswh15",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 1032,
+            "on": false,
+            "name": "B6"
+          },
+          {
+            "id": "mxi3tswh16",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 1104,
+            "on": false,
+            "name": "B7"
+          },
+          {
+            "id": "mxi5lycn0",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 490,
+            "name": "C0"
+          },
+          {
+            "id": "mxi5lzh51",
+            "kind": "pinOut",
+            "x": 654,
+            "y": 490,
+            "name": "C1"
+          },
+          {
+            "id": "mxi5mb4k4",
+            "kind": "pinOut",
+            "x": 864,
+            "y": 490,
+            "name": "C2"
+          },
+          {
+            "id": "mxi5mem66",
+            "kind": "pinOut",
+            "x": 1074,
+            "y": 490,
+            "name": "C3"
+          },
+          {
+            "id": "mxi5miak8",
+            "kind": "pinOut",
+            "x": 1284,
+            "y": 490,
+            "name": "C4"
+          },
+          {
+            "id": "mxi5mnwma",
+            "kind": "pinOut",
+            "x": 1494,
+            "y": 490,
+            "name": "C5"
+          },
+          {
+            "id": "mxi5mv2hd",
+            "kind": "pinOut",
+            "x": 1704,
+            "y": 490,
+            "name": "C6"
+          },
+          {
+            "id": "mxi5mz04f",
+            "kind": "pinOut",
+            "x": 1914,
+            "y": 528,
+            "name": "C7"
+          },
+          {
+            "id": "mxi5n3afh",
+            "kind": "pinOut",
+            "x": 1914,
+            "y": 600,
+            "name": "Carry"
+          },
+          {
+            "id": "mxi5x7r73",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 96,
+            "on": false,
+            "name": "A1"
+          },
+          {
+            "id": "mxi782sl21",
+            "kind": "custom",
+            "x": 234,
+            "y": 526,
+            "component": "mxi6wpgtu"
+          },
+          {
+            "id": "mxi789rz25",
+            "kind": "custom",
+            "x": 444,
+            "y": 562,
+            "component": "mxi6wpgtu"
+          },
+          {
+            "id": "mxi78q0h2a",
+            "kind": "custom",
+            "x": 654,
+            "y": 562,
+            "component": "mxi6wpgtu"
+          },
+          {
+            "id": "mxi7974v2g",
+            "kind": "custom",
+            "x": 864,
+            "y": 562,
+            "component": "mxi6wpgtu"
+          },
+          {
+            "id": "mxi79ge62l",
+            "kind": "custom",
+            "x": 1074,
+            "y": 562,
+            "component": "mxi6wpgtu"
+          },
+          {
+            "id": "mxi79t8s2q",
+            "kind": "custom",
+            "x": 1284,
+            "y": 562,
+            "component": "mxi6wpgtu"
+          },
+          {
+            "id": "mxi7a0dy2t",
+            "kind": "custom",
+            "x": 1494,
+            "y": 562,
+            "component": "mxi6wpgtu"
+          },
+          {
+            "id": "mxi7a3qu2v",
+            "kind": "custom",
+            "x": 1704,
+            "y": 562,
+            "component": "mxi6wpgtu"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxi7855j22",
+            "from": "mxi782sl21",
+            "fromPort": 0,
+            "to": "mxi5lycn0",
+            "toPort": 0
+          },
+          {
+            "id": "mxi7875a23",
+            "from": "mxi3o8zq2",
+            "fromPort": 0,
+            "to": "mxi782sl21",
+            "toPort": 0
+          },
+          {
+            "id": "mxi788of24",
+            "from": "mxi3tswhz",
+            "fromPort": 0,
+            "to": "mxi782sl21",
+            "toPort": 1
+          },
+          {
+            "id": "mxi78ele26",
+            "from": "mxi782sl21",
+            "fromPort": 1,
+            "to": "mxi789rz25",
+            "toPort": 2
+          },
+          {
+            "id": "mxi78kqx27",
+            "from": "mxi789rz25",
+            "fromPort": 0,
+            "to": "mxi5lzh51",
+            "toPort": 0
+          },
+          {
+            "id": "mxi78mkm28",
+            "from": "mxi5x7r73",
+            "fromPort": 0,
+            "to": "mxi789rz25",
+            "toPort": 0
+          },
+          {
+            "id": "mxi78ofj29",
+            "from": "mxi3tswh10",
+            "fromPort": 0,
+            "to": "mxi789rz25",
+            "toPort": 1
+          },
+          {
+            "id": "mxi78sdt2b",
+            "from": "mxi78q0h2a",
+            "fromPort": 0,
+            "to": "mxi5mb4k4",
+            "toPort": 0
+          },
+          {
+            "id": "mxi78to72c",
+            "from": "mxi789rz25",
+            "fromPort": 1,
+            "to": "mxi78q0h2a",
+            "toPort": 2
+          },
+          {
+            "id": "mxi791wi2e",
+            "from": "mxi3ock54",
+            "fromPort": 0,
+            "to": "mxi78q0h2a",
+            "toPort": 0
+          },
+          {
+            "id": "mxi793ng2f",
+            "from": "mxi3tswh11",
+            "fromPort": 0,
+            "to": "mxi78q0h2a",
+            "toPort": 1
+          },
+          {
+            "id": "mxi7990n2h",
+            "from": "mxi78q0h2a",
+            "fromPort": 1,
+            "to": "mxi7974v2g",
+            "toPort": 2
+          },
+          {
+            "id": "mxi79aaf2i",
+            "from": "mxi7974v2g",
+            "fromPort": 0,
+            "to": "mxi5mem66",
+            "toPort": 0
+          },
+          {
+            "id": "mxi79cj72j",
+            "from": "mxi3og125",
+            "fromPort": 0,
+            "to": "mxi7974v2g",
+            "toPort": 0
+          },
+          {
+            "id": "mxi79e8k2k",
+            "from": "mxi3tswh12",
+            "fromPort": 0,
+            "to": "mxi7974v2g",
+            "toPort": 1
+          },
+          {
+            "id": "mxi79jx92m",
+            "from": "mxi7974v2g",
+            "fromPort": 1,
+            "to": "mxi79ge62l",
+            "toPort": 2
+          },
+          {
+            "id": "mxi79lj02n",
+            "from": "mxi79ge62l",
+            "fromPort": 0,
+            "to": "mxi5miak8",
+            "toPort": 0
+          },
+          {
+            "id": "mxi79o7n2o",
+            "from": "mxi3oi396",
+            "fromPort": 0,
+            "to": "mxi79ge62l",
+            "toPort": 0
+          },
+          {
+            "id": "mxi79qae2p",
+            "from": "mxi3tswh13",
+            "fromPort": 0,
+            "to": "mxi79ge62l",
+            "toPort": 1
+          },
+          {
+            "id": "mxi79w292r",
+            "from": "mxi3oldi7",
+            "fromPort": 0,
+            "to": "mxi79t8s2q",
+            "toPort": 0
+          },
+          {
+            "id": "mxi79xnn2s",
+            "from": "mxi3tswh14",
+            "fromPort": 0,
+            "to": "mxi79t8s2q",
+            "toPort": 1
+          },
+          {
+            "id": "mxi7a2hh2u",
+            "from": "mxi79t8s2q",
+            "fromPort": 1,
+            "to": "mxi7a0dy2t",
+            "toPort": 2
+          },
+          {
+            "id": "mxi7a6s52w",
+            "from": "mxi7a0dy2t",
+            "fromPort": 1,
+            "to": "mxi7a3qu2v",
+            "toPort": 2
+          },
+          {
+            "id": "mxi7aci12x",
+            "from": "mxi3pysj8",
+            "fromPort": 0,
+            "to": "mxi7a0dy2t",
+            "toPort": 0
+          },
+          {
+            "id": "mxi7ae5v2y",
+            "from": "mxi3tswh15",
+            "fromPort": 0,
+            "to": "mxi7a0dy2t",
+            "toPort": 1
+          },
+          {
+            "id": "mxi7ag7r2z",
+            "from": "mxi3q1ku9",
+            "fromPort": 0,
+            "to": "mxi7a3qu2v",
+            "toPort": 0
+          },
+          {
+            "id": "mxi7ai1h30",
+            "from": "mxi3tswh16",
+            "fromPort": 0,
+            "to": "mxi7a3qu2v",
+            "toPort": 1
+          },
+          {
+            "id": "mxi7al1d31",
+            "from": "mxi79t8s2q",
+            "fromPort": 0,
+            "to": "mxi5mnwma",
+            "toPort": 0
+          },
+          {
+            "id": "mxi7aoz432",
+            "from": "mxi7a0dy2t",
+            "fromPort": 0,
+            "to": "mxi5mv2hd",
+            "toPort": 0
+          },
+          {
+            "id": "mxi7arev33",
+            "from": "mxi7a3qu2v",
+            "fromPort": 0,
+            "to": "mxi5mz04f",
+            "toPort": 0
+          },
+          {
+            "id": "mxi7atb034",
+            "from": "mxi7a3qu2v",
+            "fromPort": 1,
+            "to": "mxi5n3afh",
+            "toPort": 0
+          },
+          {
+            "id": "mxi7b8pn35",
+            "from": "mxi79ge62l",
+            "fromPort": 1,
+            "to": "mxi79t8s2q",
+            "toPort": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxi968k442",
+      "name": "8 Bit Decrementer",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxi3o8zq2",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 24,
+            "on": false,
+            "name": "A0"
+          },
+          {
+            "id": "mxi3ock54",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 168,
+            "on": false,
+            "name": "A2"
+          },
+          {
+            "id": "mxi3og125",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 240,
+            "on": false,
+            "name": "A3"
+          },
+          {
+            "id": "mxi3oi396",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 312,
+            "on": false,
+            "name": "A4"
+          },
+          {
+            "id": "mxi3oldi7",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 384,
+            "on": false,
+            "name": "A5"
+          },
+          {
+            "id": "mxi3pysj8",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 456,
+            "on": false,
+            "name": "A6"
+          },
+          {
+            "id": "mxi3q1ku9",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 528,
+            "on": false,
+            "name": "A7"
+          },
+          {
+            "id": "mxi5x7r73",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 96,
+            "on": false,
+            "name": "A1"
+          },
+          {
+            "id": "mxi6p25ta",
+            "kind": "power",
+            "x": 24,
+            "y": 600
+          },
+          {
+            "id": "mxi6p9s1c",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 24,
+            "name": "C0"
+          },
+          {
+            "id": "mxi6pfwjd",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 96,
+            "name": "C1"
+          },
+          {
+            "id": "mxi6pgnue",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 168,
+            "name": "C2"
+          },
+          {
+            "id": "mxi6pgvpf",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 240,
+            "name": "C3"
+          },
+          {
+            "id": "mxi6ph48g",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 312,
+            "name": "C4"
+          },
+          {
+            "id": "mxi6ph9yh",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 384,
+            "name": "C5"
+          },
+          {
+            "id": "mxi6phj7i",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 456,
+            "name": "C6"
+          },
+          {
+            "id": "mxi6pv3rj",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 528,
+            "name": "C7"
+          },
+          {
+            "id": "mxi6pve7k",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 600,
+            "name": "Carry"
+          },
+          {
+            "id": "mxi96cec43",
+            "kind": "custom",
+            "x": 234,
+            "y": 92,
+            "component": "mxi77t5m20"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxi96esa44",
+            "from": "mxi3o8zq2",
+            "fromPort": 0,
+            "to": "mxi96cec43",
+            "toPort": 0
+          },
+          {
+            "id": "mxi96fxz45",
+            "from": "mxi5x7r73",
+            "fromPort": 0,
+            "to": "mxi96cec43",
+            "toPort": 1
+          },
+          {
+            "id": "mxi96h4x46",
+            "from": "mxi3ock54",
+            "fromPort": 0,
+            "to": "mxi96cec43",
+            "toPort": 2
+          },
+          {
+            "id": "mxi96k0147",
+            "from": "mxi3og125",
+            "fromPort": 0,
+            "to": "mxi96cec43",
+            "toPort": 3
+          },
+          {
+            "id": "mxi96lk648",
+            "from": "mxi3oi396",
+            "fromPort": 0,
+            "to": "mxi96cec43",
+            "toPort": 4
+          },
+          {
+            "id": "mxi96n7249",
+            "from": "mxi3oldi7",
+            "fromPort": 0,
+            "to": "mxi96cec43",
+            "toPort": 5
+          },
+          {
+            "id": "mxi96pju4a",
+            "from": "mxi3pysj8",
+            "fromPort": 0,
+            "to": "mxi96cec43",
+            "toPort": 6
+          },
+          {
+            "id": "mxi96qx04b",
+            "from": "mxi3q1ku9",
+            "fromPort": 0,
+            "to": "mxi96cec43",
+            "toPort": 7
+          },
+          {
+            "id": "mxi96shb4c",
+            "from": "mxi6p25ta",
+            "fromPort": 0,
+            "to": "mxi96cec43",
+            "toPort": 8
+          },
+          {
+            "id": "mxi974yp4d",
+            "from": "mxi96cec43",
+            "fromPort": 0,
+            "to": "mxi6p9s1c",
+            "toPort": 0
+          },
+          {
+            "id": "mxi9763o4e",
+            "from": "mxi96cec43",
+            "fromPort": 1,
+            "to": "mxi6pfwjd",
+            "toPort": 0
+          },
+          {
+            "id": "mxi976zc4f",
+            "from": "mxi96cec43",
+            "fromPort": 2,
+            "to": "mxi6pgnue",
+            "toPort": 0
+          },
+          {
+            "id": "mxi978254g",
+            "from": "mxi96cec43",
+            "fromPort": 3,
+            "to": "mxi6pgvpf",
+            "toPort": 0
+          },
+          {
+            "id": "mxi979d04h",
+            "from": "mxi96cec43",
+            "fromPort": 4,
+            "to": "mxi6ph48g",
+            "toPort": 0
+          },
+          {
+            "id": "mxi97arx4i",
+            "from": "mxi96cec43",
+            "fromPort": 5,
+            "to": "mxi6ph9yh",
+            "toPort": 0
+          },
+          {
+            "id": "mxi97cd24j",
+            "from": "mxi96cec43",
+            "fromPort": 6,
+            "to": "mxi6phj7i",
+            "toPort": 0
+          },
+          {
+            "id": "mxi97e5t4k",
+            "from": "mxi96cec43",
+            "fromPort": 7,
+            "to": "mxi6pv3rj",
+            "toPort": 0
+          },
+          {
+            "id": "mxi97fhn4l",
+            "from": "mxi96cec43",
+            "fromPort": 8,
+            "to": "mxi6pve7k",
+            "toPort": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxi9cjnp4m",
+      "name": "Binary Decored",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxi9cmi74n",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 470,
+            "on": false,
+            "name": "B0"
+          },
+          {
+            "id": "mxi9cn6t4o",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 542,
+            "on": false,
+            "name": "B1"
+          },
+          {
+            "id": "mxi9csm04p",
+            "kind": "custom",
+            "x": 234,
+            "y": 366,
+            "component": "mxhzi1et5"
+          },
+          {
+            "id": "mxi9ctql4q",
+            "kind": "custom",
+            "x": 234,
+            "y": 458,
+            "component": "mxhzi1et5"
+          },
+          {
+            "id": "mxi9etpl55",
+            "kind": "pinOut",
+            "x": 654,
+            "y": 326,
+            "name": "C0"
+          },
+          {
+            "id": "mxi9euqo56",
+            "kind": "pinOut",
+            "x": 654,
+            "y": 398,
+            "name": "C1"
+          },
+          {
+            "id": "mxi9ev0o57",
+            "kind": "pinOut",
+            "x": 654,
+            "y": 470,
+            "name": "C2"
+          },
+          {
+            "id": "mxi9evaq58",
+            "kind": "pinOut",
+            "x": 654,
+            "y": 542,
+            "name": "C3"
+          },
+          {
+            "id": "mxi9iwkc5d",
+            "kind": "custom",
+            "x": 234,
+            "y": 698,
+            "component": "mxhzi1et5"
+          },
+          {
+            "id": "mxi9jdnm5i",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 614,
+            "on": false,
+            "name": "B2"
+          },
+          {
+            "id": "mxi9jgsk5k",
+            "kind": "pinOut",
+            "x": 654,
+            "y": 614,
+            "name": "C4"
+          },
+          {
+            "id": "mxi9jgsk5l",
+            "kind": "pinOut",
+            "x": 654,
+            "y": 686,
+            "name": "C5"
+          },
+          {
+            "id": "mxi9jgsk5m",
+            "kind": "pinOut",
+            "x": 654,
+            "y": 758,
+            "name": "C6"
+          },
+          {
+            "id": "mxi9jgsk5n",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 1060,
+            "name": "C7"
+          },
+          {
+            "id": "mxi9my4l6c",
+            "kind": "custom",
+            "x": 444,
+            "y": 912,
+            "component": "mxi9m1m860"
+          },
+          {
+            "id": "mxi9n3fa6d",
+            "kind": "custom",
+            "x": 444,
+            "y": 764,
+            "component": "mxi9m1m860"
+          },
+          {
+            "id": "mxi9n6th6e",
+            "kind": "custom",
+            "x": 444,
+            "y": 616,
+            "component": "mxi9m1m860"
+          },
+          {
+            "id": "mxi9n6th6f",
+            "kind": "custom",
+            "x": 444,
+            "y": 468,
+            "component": "mxi9m1m860"
+          },
+          {
+            "id": "mxi9n9jw6g",
+            "kind": "custom",
+            "x": 444,
+            "y": 320,
+            "component": "mxi9m1m860"
+          },
+          {
+            "id": "mxi9n9jw6h",
+            "kind": "custom",
+            "x": 444,
+            "y": 172,
+            "component": "mxi9m1m860"
+          },
+          {
+            "id": "mxi9n9jw6i",
+            "kind": "custom",
+            "x": 444,
+            "y": 24,
+            "component": "mxi9m1m860"
+          },
+          {
+            "id": "mxihl6954c",
+            "kind": "custom",
+            "x": 234,
+            "y": 550,
+            "component": "mxi9m1m860"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxi9k47m5w",
+            "from": "mxi9cmi74n",
+            "fromPort": 0,
+            "to": "mxi9csm04p",
+            "toPort": 0
+          },
+          {
+            "id": "mxi9k55v5x",
+            "from": "mxi9cn6t4o",
+            "fromPort": 0,
+            "to": "mxi9ctql4q",
+            "toPort": 0
+          },
+          {
+            "id": "mxi9k6cx5y",
+            "from": "mxi9jdnm5i",
+            "fromPort": 0,
+            "to": "mxi9iwkc5d",
+            "toPort": 0
+          },
+          {
+            "id": "mxi9ncfe6k",
+            "from": "mxi9my4l6c",
+            "fromPort": 0,
+            "to": "mxi9etpl55",
+            "toPort": 0
+          },
+          {
+            "id": "mxi9ndk06l",
+            "from": "mxi9n3fa6d",
+            "fromPort": 0,
+            "to": "mxi9euqo56",
+            "toPort": 0
+          },
+          {
+            "id": "mxi9netc6m",
+            "from": "mxi9n6th6e",
+            "fromPort": 0,
+            "to": "mxi9ev0o57",
+            "toPort": 0
+          },
+          {
+            "id": "mxi9orwm6r",
+            "from": "mxi9csm04p",
+            "fromPort": 0,
+            "to": "mxi9my4l6c",
+            "toPort": 2
+          },
+          {
+            "id": "mxi9oy0r6s",
+            "from": "mxi9csm04p",
+            "fromPort": 0,
+            "to": "mxi9n6th6e",
+            "toPort": 2
+          },
+          {
+            "id": "mxi9p07i6t",
+            "from": "mxi9csm04p",
+            "fromPort": 0,
+            "to": "mxi9n9jw6g",
+            "toPort": 2
+          },
+          {
+            "id": "mxi9p6876u",
+            "from": "mxi9csm04p",
+            "fromPort": 0,
+            "to": "mxi9n9jw6i",
+            "toPort": 2
+          },
+          {
+            "id": "mxihkgmk45",
+            "from": "mxi9cmi74n",
+            "fromPort": 0,
+            "to": "mxi9n3fa6d",
+            "toPort": 2
+          },
+          {
+            "id": "mxihkii546",
+            "from": "mxi9cmi74n",
+            "fromPort": 0,
+            "to": "mxi9n6th6f",
+            "toPort": 2
+          },
+          {
+            "id": "mxihkku047",
+            "from": "mxi9cmi74n",
+            "fromPort": 0,
+            "to": "mxi9n9jw6h",
+            "toPort": 2
+          },
+          {
+            "id": "mxihkyys48",
+            "from": "mxi9n6th6f",
+            "fromPort": 0,
+            "to": "mxi9evaq58",
+            "toPort": 0
+          },
+          {
+            "id": "mxihl1z449",
+            "from": "mxi9n9jw6g",
+            "fromPort": 0,
+            "to": "mxi9jgsk5k",
+            "toPort": 0
+          },
+          {
+            "id": "mxihl3tb4a",
+            "from": "mxi9n9jw6h",
+            "fromPort": 0,
+            "to": "mxi9jgsk5l",
+            "toPort": 0
+          },
+          {
+            "id": "mxihl5b84b",
+            "from": "mxi9n9jw6i",
+            "fromPort": 0,
+            "to": "mxi9jgsk5m",
+            "toPort": 0
+          },
+          {
+            "id": "mxihl9dg4d",
+            "from": "mxihl6954c",
+            "fromPort": 0,
+            "to": "mxi9jgsk5n",
+            "toPort": 0
+          },
+          {
+            "id": "mxihln6s4e",
+            "from": "mxi9cmi74n",
+            "fromPort": 0,
+            "to": "mxihl6954c",
+            "toPort": 2
+          },
+          {
+            "id": "mxihm40t4f",
+            "from": "mxi9ctql4q",
+            "fromPort": 0,
+            "to": "mxi9my4l6c",
+            "toPort": 1
+          },
+          {
+            "id": "mxihm5f84g",
+            "from": "mxi9ctql4q",
+            "fromPort": 0,
+            "to": "mxi9n3fa6d",
+            "toPort": 1
+          },
+          {
+            "id": "mxihm9xq4h",
+            "from": "mxi9ctql4q",
+            "fromPort": 0,
+            "to": "mxi9n9jw6g",
+            "toPort": 1
+          },
+          {
+            "id": "mxihmc0z4i",
+            "from": "mxi9ctql4q",
+            "fromPort": 0,
+            "to": "mxi9n9jw6h",
+            "toPort": 1
+          },
+          {
+            "id": "mxihmm3b4j",
+            "from": "mxi9cn6t4o",
+            "fromPort": 0,
+            "to": "mxi9n6th6e",
+            "toPort": 1
+          },
+          {
+            "id": "mxihmnnl4k",
+            "from": "mxi9cn6t4o",
+            "fromPort": 0,
+            "to": "mxi9n6th6f",
+            "toPort": 1
+          },
+          {
+            "id": "mxihmt434l",
+            "from": "mxi9cn6t4o",
+            "fromPort": 0,
+            "to": "mxi9n9jw6i",
+            "toPort": 1
+          },
+          {
+            "id": "mxihmvkz4m",
+            "from": "mxi9cn6t4o",
+            "fromPort": 0,
+            "to": "mxihl6954c",
+            "toPort": 1
+          },
+          {
+            "id": "mxihn0sz4n",
+            "from": "mxi9iwkc5d",
+            "fromPort": 0,
+            "to": "mxi9my4l6c",
+            "toPort": 0
+          },
+          {
+            "id": "mxihn2co4o",
+            "from": "mxi9iwkc5d",
+            "fromPort": 0,
+            "to": "mxi9n3fa6d",
+            "toPort": 0
+          },
+          {
+            "id": "mxihn3ps4p",
+            "from": "mxi9iwkc5d",
+            "fromPort": 0,
+            "to": "mxi9n6th6e",
+            "toPort": 0
+          },
+          {
+            "id": "mxihn4z54q",
+            "from": "mxi9iwkc5d",
+            "fromPort": 0,
+            "to": "mxi9n6th6f",
+            "toPort": 0
+          },
+          {
+            "id": "mxihn7sr4r",
+            "from": "mxi9jdnm5i",
+            "fromPort": 0,
+            "to": "mxi9n9jw6g",
+            "toPort": 0
+          },
+          {
+            "id": "mxihn9404s",
+            "from": "mxi9jdnm5i",
+            "fromPort": 0,
+            "to": "mxi9n9jw6h",
+            "toPort": 0
+          },
+          {
+            "id": "mxihnd644t",
+            "from": "mxi9jdnm5i",
+            "fromPort": 0,
+            "to": "mxi9n9jw6i",
+            "toPort": 0
+          },
+          {
+            "id": "mxihnf5k4u",
+            "from": "mxi9jdnm5i",
+            "fromPort": 0,
+            "to": "mxihl6954c",
+            "toPort": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxi9m1m860",
+      "name": "3-in And",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxi9m32161",
+            "kind": "custom",
+            "x": 234,
+            "y": 72,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxi9m45662",
+            "kind": "custom",
+            "x": 444,
+            "y": 72,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxi9m8uo64",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 24,
+            "on": false,
+            "name": "A0"
+          },
+          {
+            "id": "mxi9m9b365",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 96,
+            "on": true,
+            "name": "B0"
+          },
+          {
+            "id": "mxi9ma0366",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 168,
+            "on": true,
+            "name": "C0"
+          },
+          {
+            "id": "mxi9meim6a",
+            "kind": "pinOut",
+            "x": 654,
+            "y": 96,
+            "name": "D0"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxi9m5x463",
+            "from": "mxi9m32161",
+            "fromPort": 0,
+            "to": "mxi9m45662",
+            "toPort": 0
+          },
+          {
+            "id": "mxi9mbau67",
+            "from": "mxi9m8uo64",
+            "fromPort": 0,
+            "to": "mxi9m32161",
+            "toPort": 0
+          },
+          {
+            "id": "mxi9mc6468",
+            "from": "mxi9m9b365",
+            "fromPort": 0,
+            "to": "mxi9m32161",
+            "toPort": 1
+          },
+          {
+            "id": "mxi9mdih69",
+            "from": "mxi9ma0366",
+            "fromPort": 0,
+            "to": "mxi9m45662",
+            "toPort": 1
+          },
+          {
+            "id": "mxi9mfqb6b",
+            "from": "mxi9m45662",
+            "fromPort": 0,
+            "to": "mxi9meim6a",
+            "toPort": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxic97eyc",
+      "name": "AND-OR Latch",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxibqen40",
+            "kind": "custom",
+            "x": 834,
+            "y": 60,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxic7gtf1",
+            "kind": "custom",
+            "x": 234,
+            "y": 74,
+            "component": "mxhzi1et5"
+          },
+          {
+            "id": "mxic7j773",
+            "kind": "custom",
+            "x": 624,
+            "y": 24,
+            "component": "mxhzjctz1"
+          },
+          {
+            "id": "mxic8hms6",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 120,
+            "on": false,
+            "name": "Set"
+          },
+          {
+            "id": "mxic8k8w8",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 48,
+            "on": false,
+            "name": "Reset"
+          },
+          {
+            "id": "mxic8maha",
+            "kind": "pinOut",
+            "x": 624,
+            "y": 144,
+            "name": "C0"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxic7hxg2",
+            "from": "mxic7gtf1",
+            "fromPort": 0,
+            "to": "mxibqen40",
+            "toPort": 1
+          },
+          {
+            "id": "mxic7ksh4",
+            "from": "mxic7j773",
+            "fromPort": 0,
+            "to": "mxibqen40",
+            "toPort": 0
+          },
+          {
+            "id": "mxic8g355",
+            "from": "mxibqen40",
+            "fromPort": 0,
+            "to": "mxic7j773",
+            "toPort": 0
+          },
+          {
+            "id": "mxic8ixn7",
+            "from": "mxic8hms6",
+            "fromPort": 0,
+            "to": "mxic7j773",
+            "toPort": 1
+          },
+          {
+            "id": "mxic8l6g9",
+            "from": "mxic8k8w8",
+            "fromPort": 0,
+            "to": "mxic7gtf1",
+            "toPort": 0
+          },
+          {
+            "id": "mxic8n98b",
+            "from": "mxibqen40",
+            "fromPort": 0,
+            "to": "mxic8maha",
+            "toPort": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxic9upyd",
+      "name": "Gated Latch",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxic9y6te",
+            "kind": "custom",
+            "x": 654,
+            "y": 70,
+            "component": "mxic97eyc"
+          },
+          {
+            "id": "mxic9zvyf",
+            "kind": "custom",
+            "x": 444,
+            "y": 70,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxica0rjg",
+            "kind": "custom",
+            "x": 234,
+            "y": 116,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxica69zj",
+            "kind": "pinOut",
+            "x": 864,
+            "y": 94,
+            "name": "C0"
+          },
+          {
+            "id": "mxicbivfl",
+            "kind": "custom",
+            "x": 234,
+            "y": 24,
+            "component": "mxhzi1et5"
+          },
+          {
+            "id": "mxicbmwln",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 58,
+            "on": false,
+            "name": "Data"
+          },
+          {
+            "id": "mxicbz34p",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 130,
+            "on": false,
+            "name": "Write Enable"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxica89ok",
+            "from": "mxic9y6te",
+            "fromPort": 0,
+            "to": "mxica69zj",
+            "toPort": 0
+          },
+          {
+            "id": "mxidyhzaw",
+            "from": "mxica0rjg",
+            "fromPort": 0,
+            "to": "mxic9y6te",
+            "toPort": 1
+          },
+          {
+            "id": "mxidyji1x",
+            "from": "mxic9zvyf",
+            "fromPort": 0,
+            "to": "mxic9y6te",
+            "toPort": 0
+          },
+          {
+            "id": "mxie781py",
+            "from": "mxicbivfl",
+            "fromPort": 0,
+            "to": "mxic9zvyf",
+            "toPort": 0
+          },
+          {
+            "id": "mxie7c8oz",
+            "from": "mxicbz34p",
+            "fromPort": 0,
+            "to": "mxic9zvyf",
+            "toPort": 1
+          },
+          {
+            "id": "mxie7et910",
+            "from": "mxicbz34p",
+            "fromPort": 0,
+            "to": "mxica0rjg",
+            "toPort": 0
+          },
+          {
+            "id": "mxie7h5211",
+            "from": "mxicbmwln",
+            "fromPort": 0,
+            "to": "mxicbivfl",
+            "toPort": 0
+          },
+          {
+            "id": "mxie7igy12",
+            "from": "mxicbmwln",
+            "fromPort": 0,
+            "to": "mxica0rjg",
+            "toPort": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxih4s2u36",
+      "name": "Register",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxigxjlv13",
+            "kind": "custom",
+            "x": 234,
+            "y": 144,
+            "component": "mxic9upyd"
+          },
+          {
+            "id": "mxigxmr415",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 756,
+            "on": false,
+            "name": "Write Enable"
+          },
+          {
+            "id": "mxigz65i1a",
+            "kind": "custom",
+            "x": 234,
+            "y": 24,
+            "component": "mxic9upyd"
+          },
+          {
+            "id": "mxigzpci1i",
+            "kind": "custom",
+            "x": 234,
+            "y": 264,
+            "component": "mxic9upyd"
+          },
+          {
+            "id": "mxigzpci1j",
+            "kind": "custom",
+            "x": 234,
+            "y": 504,
+            "component": "mxic9upyd"
+          },
+          {
+            "id": "mxigzrz61k",
+            "kind": "custom",
+            "x": 234,
+            "y": 384,
+            "component": "mxic9upyd"
+          },
+          {
+            "id": "mxigzrz61l",
+            "kind": "custom",
+            "x": 234,
+            "y": 624,
+            "component": "mxic9upyd"
+          },
+          {
+            "id": "mxigzrz61m",
+            "kind": "custom",
+            "x": 234,
+            "y": 864,
+            "component": "mxic9upyd"
+          },
+          {
+            "id": "mxigzrz61n",
+            "kind": "custom",
+            "x": 234,
+            "y": 744,
+            "component": "mxic9upyd"
+          },
+          {
+            "id": "mxih25q026",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 252,
+            "on": true,
+            "name": "B1"
+          },
+          {
+            "id": "mxih26hi27",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 324,
+            "on": true,
+            "name": "B2"
+          },
+          {
+            "id": "mxih27y229",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 180,
+            "on": true,
+            "name": "B0"
+          },
+          {
+            "id": "mxih295g2b",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 468,
+            "on": true,
+            "name": "B4"
+          },
+          {
+            "id": "mxih2c1q2c",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 612,
+            "on": true,
+            "name": "B6"
+          },
+          {
+            "id": "mxih2c1q2d",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 684,
+            "on": true,
+            "name": "B7"
+          },
+          {
+            "id": "mxih2c1q2f",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 540,
+            "on": true,
+            "name": "B5"
+          },
+          {
+            "id": "mxih2c1q2h",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 396,
+            "on": true,
+            "name": "B3"
+          },
+          {
+            "id": "mxih36wq2q",
+            "kind": "pinOut",
+            "x": 470,
+            "y": 216,
+            "name": "C0"
+          },
+          {
+            "id": "mxih3ahb2s",
+            "kind": "pinOut",
+            "x": 470,
+            "y": 288,
+            "name": "C1"
+          },
+          {
+            "id": "mxih3eq32u",
+            "kind": "pinOut",
+            "x": 470,
+            "y": 360,
+            "name": "C2"
+          },
+          {
+            "id": "mxih3eq32v",
+            "kind": "pinOut",
+            "x": 470,
+            "y": 432,
+            "name": "C3"
+          },
+          {
+            "id": "mxih3kx42y",
+            "kind": "pinOut",
+            "x": 470,
+            "y": 504,
+            "name": "C4"
+          },
+          {
+            "id": "mxih3kx42z",
+            "kind": "pinOut",
+            "x": 470,
+            "y": 576,
+            "name": "C5"
+          },
+          {
+            "id": "mxih3kx430",
+            "kind": "pinOut",
+            "x": 470,
+            "y": 648,
+            "name": "C6"
+          },
+          {
+            "id": "mxih3kx431",
+            "kind": "pinOut",
+            "x": 470,
+            "y": 720,
+            "name": "C7"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxigxoze17",
+            "from": "mxigxmr415",
+            "fromPort": 0,
+            "to": "mxigxjlv13",
+            "toPort": 1
+          },
+          {
+            "id": "mxigzbrr1b",
+            "from": "mxigxmr415",
+            "fromPort": 0,
+            "to": "mxigz65i1a",
+            "toPort": 1
+          },
+          {
+            "id": "mxih06zx1u",
+            "from": "mxigxmr415",
+            "fromPort": 0,
+            "to": "mxigzpci1i",
+            "toPort": 1
+          },
+          {
+            "id": "mxih08vd1v",
+            "from": "mxigxmr415",
+            "fromPort": 0,
+            "to": "mxigzrz61k",
+            "toPort": 1
+          },
+          {
+            "id": "mxih0eq51w",
+            "from": "mxigxmr415",
+            "fromPort": 0,
+            "to": "mxigzpci1j",
+            "toPort": 1
+          },
+          {
+            "id": "mxih11up1x",
+            "from": "mxigxmr415",
+            "fromPort": 0,
+            "to": "mxigzrz61l",
+            "toPort": 1
+          },
+          {
+            "id": "mxih13j21y",
+            "from": "mxigxmr415",
+            "fromPort": 0,
+            "to": "mxigzrz61m",
+            "toPort": 1
+          },
+          {
+            "id": "mxih14wo1z",
+            "from": "mxigxmr415",
+            "fromPort": 0,
+            "to": "mxigzrz61n",
+            "toPort": 1
+          },
+          {
+            "id": "mxih2rcm2i",
+            "from": "mxih25q026",
+            "fromPort": 0,
+            "to": "mxigxjlv13",
+            "toPort": 0
+          },
+          {
+            "id": "mxih2t7m2j",
+            "from": "mxih27y229",
+            "fromPort": 0,
+            "to": "mxigz65i1a",
+            "toPort": 0
+          },
+          {
+            "id": "mxih2wmc2k",
+            "from": "mxih2c1q2h",
+            "fromPort": 0,
+            "to": "mxigzrz61k",
+            "toPort": 0
+          },
+          {
+            "id": "mxih2y4j2l",
+            "from": "mxih2c1q2f",
+            "fromPort": 0,
+            "to": "mxigzrz61l",
+            "toPort": 0
+          },
+          {
+            "id": "mxih2zqz2m",
+            "from": "mxih26hi27",
+            "fromPort": 0,
+            "to": "mxigzpci1i",
+            "toPort": 0
+          },
+          {
+            "id": "mxih320p2n",
+            "from": "mxih295g2b",
+            "fromPort": 0,
+            "to": "mxigzpci1j",
+            "toPort": 0
+          },
+          {
+            "id": "mxih33fn2o",
+            "from": "mxih2c1q2d",
+            "fromPort": 0,
+            "to": "mxigzrz61m",
+            "toPort": 0
+          },
+          {
+            "id": "mxih358x2p",
+            "from": "mxih2c1q2c",
+            "fromPort": 0,
+            "to": "mxigzrz61n",
+            "toPort": 0
+          },
+          {
+            "id": "mxih9rak3s",
+            "from": "mxigz65i1a",
+            "fromPort": 0,
+            "to": "mxih36wq2q",
+            "toPort": 0
+          },
+          {
+            "id": "mxih9se43t",
+            "from": "mxigxjlv13",
+            "fromPort": 0,
+            "to": "mxih3ahb2s",
+            "toPort": 0
+          },
+          {
+            "id": "mxih9yxk3u",
+            "from": "mxigzpci1i",
+            "fromPort": 0,
+            "to": "mxih3eq32u",
+            "toPort": 0
+          },
+          {
+            "id": "mxiha12w3v",
+            "from": "mxigzrz61k",
+            "fromPort": 0,
+            "to": "mxih3eq32v",
+            "toPort": 0
+          },
+          {
+            "id": "mxiha3873w",
+            "from": "mxigzpci1j",
+            "fromPort": 0,
+            "to": "mxih3kx42y",
+            "toPort": 0
+          },
+          {
+            "id": "mxiha47l3x",
+            "from": "mxigzrz61l",
+            "fromPort": 0,
+            "to": "mxih3kx42z",
+            "toPort": 0
+          },
+          {
+            "id": "mxiha81k3y",
+            "from": "mxigzrz61n",
+            "fromPort": 0,
+            "to": "mxih3kx430",
+            "toPort": 0
+          },
+          {
+            "id": "mxiha9z43z",
+            "from": "mxigzrz61m",
+            "fromPort": 0,
+            "to": "mxih3kx431",
+            "toPort": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxii5juj6u",
+      "name": "Memory cell",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxii5kur6v",
+            "kind": "custom",
+            "x": 654,
+            "y": 144,
+            "component": "mxic9upyd"
+          },
+          {
+            "id": "mxii5kur6w",
+            "kind": "custom",
+            "x": 444,
+            "y": 84,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxii5kur6x",
+            "kind": "custom",
+            "x": 444,
+            "y": 204,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxii5kur6y",
+            "kind": "custom",
+            "x": 234,
+            "y": 144,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxii5kur6z",
+            "kind": "bjt",
+            "x": 890,
+            "y": 94
+          },
+          {
+            "id": "mxii5pth75",
+            "kind": "pinOut",
+            "x": 1160,
+            "y": 168,
+            "name": "Out"
+          },
+          {
+            "id": "mxii5r0r76",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 96,
+            "on": true,
+            "name": "Read"
+          },
+          {
+            "id": "mxii5s9077",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 168,
+            "on": true,
+            "name": "Write"
+          },
+          {
+            "id": "mxii60ic78",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 24,
+            "on": true,
+            "name": "In"
+          },
+          {
+            "id": "mxii7odi7e",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 240,
+            "on": false,
+            "name": "X"
+          },
+          {
+            "id": "mxii7ptu7f",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 312,
+            "on": false,
+            "name": "Y"
+          },
+          {
+            "id": "mxiib3um7z",
+            "kind": "pinOut",
+            "x": 890,
+            "y": 242,
+            "name": "Saved"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxii5kur70",
+            "from": "mxii5kur6y",
+            "fromPort": 0,
+            "to": "mxii5kur6x",
+            "toPort": 0
+          },
+          {
+            "id": "mxii5kur71",
+            "from": "mxii5kur6y",
+            "fromPort": 0,
+            "to": "mxii5kur6w",
+            "toPort": 0
+          },
+          {
+            "id": "mxii5kur72",
+            "from": "mxii5kur6x",
+            "fromPort": 0,
+            "to": "mxii5kur6v",
+            "toPort": 1
+          },
+          {
+            "id": "mxii5kur73",
+            "from": "mxii5kur6w",
+            "fromPort": 0,
+            "to": "mxii5kur6z",
+            "toPort": 0
+          },
+          {
+            "id": "mxii5kur74",
+            "from": "mxii5kur6v",
+            "fromPort": 0,
+            "to": "mxii5kur6z",
+            "toPort": 1
+          },
+          {
+            "id": "mxii6gpb79",
+            "from": "mxii5r0r76",
+            "fromPort": 0,
+            "to": "mxii5kur6w",
+            "toPort": 1
+          },
+          {
+            "id": "mxii6oax7a",
+            "from": "mxii5s9077",
+            "fromPort": 0,
+            "to": "mxii5kur6x",
+            "toPort": 1
+          },
+          {
+            "id": "mxii6qec7b",
+            "from": "mxii60ic78",
+            "fromPort": 0,
+            "to": "mxii5kur6v",
+            "toPort": 0
+          },
+          {
+            "id": "mxii6uuc7c",
+            "from": "mxii5kur6z",
+            "fromPort": 1,
+            "to": "mxii5pth75",
+            "toPort": 0
+          },
+          {
+            "id": "mxii7vvh7g",
+            "from": "mxii7odi7e",
+            "fromPort": 0,
+            "to": "mxii5kur6y",
+            "toPort": 0
+          },
+          {
+            "id": "mxii7xih7h",
+            "from": "mxii7ptu7f",
+            "fromPort": 0,
+            "to": "mxii5kur6y",
+            "toPort": 1
+          },
+          {
+            "id": "mxiib9f780",
+            "from": "mxii5kur6v",
+            "fromPort": 0,
+            "to": "mxiib3um7z",
+            "toPort": 0
+          }
+        ]
+      }
+    }
+  ],
+  "canvases": [
+    {
+      "id": "mxi02x3m0",
+      "name": "Test",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxhzonoxl",
+            "kind": "pinIn",
+            "x": 658,
+            "y": 1338,
+            "on": false
+          },
+          {
+            "id": "mxhzq4cbr",
+            "kind": "custom",
+            "x": 868,
+            "y": 1328,
+            "component": "mxhzi1et5"
+          },
+          {
+            "id": "mxhzq7f8t",
+            "kind": "pinOut",
+            "x": 1078,
+            "y": 1338
+          },
+          {
+            "id": "mxhzqb9uv",
+            "kind": "custom",
+            "x": 234,
+            "y": 1992,
+            "component": "mxhzjctz1"
+          },
+          {
+            "id": "mxhzqcd1w",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 1980,
+            "on": false
+          },
+          {
+            "id": "mxhzqda4x",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 2052,
+            "on": false
+          },
+          {
+            "id": "mxhzqhse10",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 2016
+          },
+          {
+            "id": "mxhzqzsp14",
+            "kind": "custom",
+            "x": 838,
+            "y": 1992,
+            "component": "mxhzld870"
+          },
+          {
+            "id": "mxhzr1cy15",
+            "kind": "pinIn",
+            "x": 628,
+            "y": 1980,
+            "on": false
+          },
+          {
+            "id": "mxhzr2gr16",
+            "kind": "pinIn",
+            "x": 628,
+            "y": 2052,
+            "on": false
+          },
+          {
+            "id": "mxhzr67019",
+            "kind": "pinOut",
+            "x": 1048,
+            "y": 2016
+          },
+          {
+            "id": "mxhzrcx51b",
+            "kind": "custom",
+            "x": 234,
+            "y": 2172,
+            "component": "mxhzoikzj"
+          },
+          {
+            "id": "mxhzrej41c",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 2160,
+            "on": false
+          },
+          {
+            "id": "mxhzrked1e",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 2232,
+            "on": false
+          },
+          {
+            "id": "mxhzrodw1h",
+            "kind": "pinOut",
+            "x": 444,
+            "y": 2196
+          },
+          {
+            "id": "mxi0bz2de",
+            "kind": "pinIn",
+            "x": 658,
+            "y": 676,
+            "on": false
+          },
+          {
+            "id": "mxi0c1osg",
+            "kind": "pinIn",
+            "x": 658,
+            "y": 748,
+            "on": false
+          },
+          {
+            "id": "mxi0c3xci",
+            "kind": "pinOut",
+            "x": 1078,
+            "y": 676
+          },
+          {
+            "id": "mxi0c4uoj",
+            "kind": "pinOut",
+            "x": 1078,
+            "y": 748
+          },
+          {
+            "id": "mxi0fixz15",
+            "kind": "custom",
+            "x": 264,
+            "y": 258,
+            "component": "mxi0dfufm"
+          },
+          {
+            "id": "mxi0fo0116",
+            "kind": "custom",
+            "x": 474,
+            "y": 258,
+            "component": "mxi0dfufm"
+          },
+          {
+            "id": "mxi5pcjfk",
+            "kind": "number8",
+            "x": 24,
+            "y": 676,
+            "value": 50
+          },
+          {
+            "id": "mxi5peoal",
+            "kind": "display8",
+            "x": 474,
+            "y": 850
+          },
+          {
+            "id": "mxi5pgp7m",
+            "kind": "number8",
+            "x": 24,
+            "y": 984,
+            "value": 50
+          },
+          {
+            "id": "mxi5pmbzo",
+            "kind": "custom",
+            "x": 264,
+            "y": 728,
+            "component": "mxi3nt2b0"
+          },
+          {
+            "id": "mxi6hqeh1p",
+            "kind": "number8",
+            "x": 24,
+            "y": 24,
+            "value": 3
+          },
+          {
+            "id": "mxi6huin1r",
+            "kind": "number8",
+            "x": 24,
+            "y": 332,
+            "value": 3
+          },
+          {
+            "id": "mxi6i7d41v",
+            "kind": "display8",
+            "x": 684,
+            "y": 198
+          },
+          {
+            "id": "mxi74sgu1l",
+            "kind": "number8",
+            "x": 868,
+            "y": 24,
+            "value": 3
+          },
+          {
+            "id": "mxi74sgu1m",
+            "kind": "number8",
+            "x": 868,
+            "y": 332,
+            "value": 1
+          },
+          {
+            "id": "mxi74sgu1n",
+            "kind": "display8",
+            "x": 1528,
+            "y": 198
+          },
+          {
+            "id": "mxi74xqk1o",
+            "kind": "custom",
+            "x": 1108,
+            "y": 258,
+            "component": "mxi6wpgtu"
+          },
+          {
+            "id": "mxi75dek1s",
+            "kind": "custom",
+            "x": 1318,
+            "y": 258,
+            "component": "mxi6wpgtu"
+          },
+          {
+            "id": "mxi7bn8s36",
+            "kind": "number8",
+            "x": 24,
+            "y": 1328,
+            "value": 255
+          },
+          {
+            "id": "mxi7bn8s37",
+            "kind": "display8",
+            "x": 474,
+            "y": 1502
+          },
+          {
+            "id": "mxi7bn8s38",
+            "kind": "number8",
+            "x": 24,
+            "y": 1636,
+            "value": 255
+          },
+          {
+            "id": "mxi7bv523a",
+            "kind": "custom",
+            "x": 264,
+            "y": 1380,
+            "component": "mxi77t5m20"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxhzq5ips",
+            "from": "mxhzonoxl",
+            "fromPort": 0,
+            "to": "mxhzq4cbr",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzq8gqu",
+            "from": "mxhzq4cbr",
+            "fromPort": 0,
+            "to": "mxhzq7f8t",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzqe8by",
+            "from": "mxhzqcd1w",
+            "fromPort": 0,
+            "to": "mxhzqb9uv",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzqgrwz",
+            "from": "mxhzqda4x",
+            "fromPort": 0,
+            "to": "mxhzqb9uv",
+            "toPort": 1
+          },
+          {
+            "id": "mxhzqj0d11",
+            "from": "mxhzqb9uv",
+            "fromPort": 0,
+            "to": "mxhzqhse10",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzr3kt17",
+            "from": "mxhzr1cy15",
+            "fromPort": 0,
+            "to": "mxhzqzsp14",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzr4rp18",
+            "from": "mxhzr2gr16",
+            "fromPort": 0,
+            "to": "mxhzqzsp14",
+            "toPort": 1
+          },
+          {
+            "id": "mxhzr7n31a",
+            "from": "mxhzqzsp14",
+            "fromPort": 0,
+            "to": "mxhzr67019",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzrli11f",
+            "from": "mxhzrej41c",
+            "fromPort": 0,
+            "to": "mxhzrcx51b",
+            "toPort": 1
+          },
+          {
+            "id": "mxhzrmxk1g",
+            "from": "mxhzrked1e",
+            "fromPort": 0,
+            "to": "mxhzrcx51b",
+            "toPort": 0
+          },
+          {
+            "id": "mxhzrqzu1i",
+            "from": "mxhzrcx51b",
+            "fromPort": 0,
+            "to": "mxhzrodw1h",
+            "toPort": 0
+          },
+          {
+            "id": "mxi0gb2d1g",
+            "from": "mxi0fixz15",
+            "fromPort": 1,
+            "to": "mxi0fo0116",
+            "toPort": 2
+          },
+          {
+            "id": "mxi63yiu0",
+            "from": "mxi5pcjfk",
+            "fromPort": 0,
+            "to": "mxi5pmbzo",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6410w1",
+            "from": "mxi5pcjfk",
+            "fromPort": 1,
+            "to": "mxi5pmbzo",
+            "toPort": 1
+          },
+          {
+            "id": "mxi642be2",
+            "from": "mxi5pcjfk",
+            "fromPort": 2,
+            "to": "mxi5pmbzo",
+            "toPort": 2
+          },
+          {
+            "id": "mxi643r93",
+            "from": "mxi5pcjfk",
+            "fromPort": 3,
+            "to": "mxi5pmbzo",
+            "toPort": 3
+          },
+          {
+            "id": "mxi644vi4",
+            "from": "mxi5pcjfk",
+            "fromPort": 4,
+            "to": "mxi5pmbzo",
+            "toPort": 4
+          },
+          {
+            "id": "mxi6460k5",
+            "from": "mxi5pcjfk",
+            "fromPort": 5,
+            "to": "mxi5pmbzo",
+            "toPort": 5
+          },
+          {
+            "id": "mxi647656",
+            "from": "mxi5pcjfk",
+            "fromPort": 6,
+            "to": "mxi5pmbzo",
+            "toPort": 6
+          },
+          {
+            "id": "mxi6492h7",
+            "from": "mxi5pcjfk",
+            "fromPort": 7,
+            "to": "mxi5pmbzo",
+            "toPort": 7
+          },
+          {
+            "id": "mxi64b0w8",
+            "from": "mxi5pgp7m",
+            "fromPort": 0,
+            "to": "mxi5pmbzo",
+            "toPort": 8
+          },
+          {
+            "id": "mxi64ddj9",
+            "from": "mxi5pgp7m",
+            "fromPort": 1,
+            "to": "mxi5pmbzo",
+            "toPort": 9
+          },
+          {
+            "id": "mxi64g6na",
+            "from": "mxi5pgp7m",
+            "fromPort": 2,
+            "to": "mxi5pmbzo",
+            "toPort": 10
+          },
+          {
+            "id": "mxi64i9kb",
+            "from": "mxi5pgp7m",
+            "fromPort": 3,
+            "to": "mxi5pmbzo",
+            "toPort": 11
+          },
+          {
+            "id": "mxi64k07c",
+            "from": "mxi5pgp7m",
+            "fromPort": 4,
+            "to": "mxi5pmbzo",
+            "toPort": 12
+          },
+          {
+            "id": "mxi64lf4d",
+            "from": "mxi5pgp7m",
+            "fromPort": 5,
+            "to": "mxi5pmbzo",
+            "toPort": 13
+          },
+          {
+            "id": "mxi64msfe",
+            "from": "mxi5pgp7m",
+            "fromPort": 6,
+            "to": "mxi5pmbzo",
+            "toPort": 14
+          },
+          {
+            "id": "mxi64ocif",
+            "from": "mxi5pgp7m",
+            "fromPort": 7,
+            "to": "mxi5pmbzo",
+            "toPort": 15
+          },
+          {
+            "id": "mxi64q67g",
+            "from": "mxi5pmbzo",
+            "fromPort": 0,
+            "to": "mxi5peoal",
+            "toPort": 0
+          },
+          {
+            "id": "mxi64r9bh",
+            "from": "mxi5pmbzo",
+            "fromPort": 1,
+            "to": "mxi5peoal",
+            "toPort": 1
+          },
+          {
+            "id": "mxi64sqki",
+            "from": "mxi5pmbzo",
+            "fromPort": 2,
+            "to": "mxi5peoal",
+            "toPort": 2
+          },
+          {
+            "id": "mxi64u0mj",
+            "from": "mxi5pmbzo",
+            "fromPort": 3,
+            "to": "mxi5peoal",
+            "toPort": 3
+          },
+          {
+            "id": "mxi64visk",
+            "from": "mxi5pmbzo",
+            "fromPort": 4,
+            "to": "mxi5peoal",
+            "toPort": 4
+          },
+          {
+            "id": "mxi64wtcl",
+            "from": "mxi5pmbzo",
+            "fromPort": 5,
+            "to": "mxi5peoal",
+            "toPort": 5
+          },
+          {
+            "id": "mxi64xxum",
+            "from": "mxi5pmbzo",
+            "fromPort": 6,
+            "to": "mxi5peoal",
+            "toPort": 6
+          },
+          {
+            "id": "mxi64z39n",
+            "from": "mxi5pmbzo",
+            "fromPort": 7,
+            "to": "mxi5peoal",
+            "toPort": 7
+          },
+          {
+            "id": "mxi6hseh1q",
+            "from": "mxi6hqeh1p",
+            "fromPort": 0,
+            "to": "mxi0fixz15",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6hx681s",
+            "from": "mxi6huin1r",
+            "fromPort": 0,
+            "to": "mxi0fixz15",
+            "toPort": 1
+          },
+          {
+            "id": "mxi6hyie1t",
+            "from": "mxi6hqeh1p",
+            "fromPort": 1,
+            "to": "mxi0fo0116",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6i09s1u",
+            "from": "mxi6huin1r",
+            "fromPort": 1,
+            "to": "mxi0fo0116",
+            "toPort": 1
+          },
+          {
+            "id": "mxi6i8yr1w",
+            "from": "mxi0fixz15",
+            "fromPort": 0,
+            "to": "mxi6i7d41v",
+            "toPort": 0
+          },
+          {
+            "id": "mxi6iab51x",
+            "from": "mxi0fo0116",
+            "fromPort": 0,
+            "to": "mxi6i7d41v",
+            "toPort": 1
+          },
+          {
+            "id": "mxi6ibif1y",
+            "from": "mxi0fo0116",
+            "fromPort": 1,
+            "to": "mxi6i7d41v",
+            "toPort": 2
+          },
+          {
+            "id": "mxi7513p1p",
+            "from": "mxi74sgu1l",
+            "fromPort": 0,
+            "to": "mxi74xqk1o",
+            "toPort": 0
+          },
+          {
+            "id": "mxi753ca1q",
+            "from": "mxi74xqk1o",
+            "fromPort": 0,
+            "to": "mxi74sgu1n",
+            "toPort": 0
+          },
+          {
+            "id": "mxi755av1r",
+            "from": "mxi74sgu1m",
+            "fromPort": 0,
+            "to": "mxi74xqk1o",
+            "toPort": 1
+          },
+          {
+            "id": "mxi75jaq1t",
+            "from": "mxi74xqk1o",
+            "fromPort": 1,
+            "to": "mxi75dek1s",
+            "toPort": 2
+          },
+          {
+            "id": "mxi75m281u",
+            "from": "mxi74sgu1l",
+            "fromPort": 1,
+            "to": "mxi75dek1s",
+            "toPort": 0
+          },
+          {
+            "id": "mxi75nvn1v",
+            "from": "mxi74sgu1m",
+            "fromPort": 1,
+            "to": "mxi75dek1s",
+            "toPort": 1
+          },
+          {
+            "id": "mxi75paw1w",
+            "from": "mxi75dek1s",
+            "fromPort": 0,
+            "to": "mxi74sgu1n",
+            "toPort": 1
+          },
+          {
+            "id": "mxi75qrc1x",
+            "from": "mxi75dek1s",
+            "fromPort": 1,
+            "to": "mxi74sgu1n",
+            "toPort": 2
+          },
+          {
+            "id": "mxi7bxcm3b",
+            "from": "mxi7bn8s36",
+            "fromPort": 0,
+            "to": "mxi7bv523a",
+            "toPort": 0
+          },
+          {
+            "id": "mxi7by9k3c",
+            "from": "mxi7bn8s36",
+            "fromPort": 1,
+            "to": "mxi7bv523a",
+            "toPort": 1
+          },
+          {
+            "id": "mxi7bza13d",
+            "from": "mxi7bn8s36",
+            "fromPort": 2,
+            "to": "mxi7bv523a",
+            "toPort": 2
+          },
+          {
+            "id": "mxi7c09f3e",
+            "from": "mxi7bn8s36",
+            "fromPort": 3,
+            "to": "mxi7bv523a",
+            "toPort": 3
+          },
+          {
+            "id": "mxi7c40v3f",
+            "from": "mxi7bn8s36",
+            "fromPort": 4,
+            "to": "mxi7bv523a",
+            "toPort": 4
+          },
+          {
+            "id": "mxi7c5683g",
+            "from": "mxi7bn8s36",
+            "fromPort": 5,
+            "to": "mxi7bv523a",
+            "toPort": 5
+          },
+          {
+            "id": "mxi7c6do3h",
+            "from": "mxi7bn8s36",
+            "fromPort": 6,
+            "to": "mxi7bv523a",
+            "toPort": 6
+          },
+          {
+            "id": "mxi7c7gs3i",
+            "from": "mxi7bn8s36",
+            "fromPort": 7,
+            "to": "mxi7bv523a",
+            "toPort": 7
+          },
+          {
+            "id": "mxi7cckl3j",
+            "from": "mxi7bv523a",
+            "fromPort": 0,
+            "to": "mxi7bn8s37",
+            "toPort": 0
+          },
+          {
+            "id": "mxi7ce3q3k",
+            "from": "mxi7bv523a",
+            "fromPort": 1,
+            "to": "mxi7bn8s37",
+            "toPort": 1
+          },
+          {
+            "id": "mxi7cf9s3l",
+            "from": "mxi7bv523a",
+            "fromPort": 2,
+            "to": "mxi7bn8s37",
+            "toPort": 2
+          },
+          {
+            "id": "mxi7cgoy3m",
+            "from": "mxi7bv523a",
+            "fromPort": 3,
+            "to": "mxi7bn8s37",
+            "toPort": 3
+          },
+          {
+            "id": "mxi7ci463n",
+            "from": "mxi7bv523a",
+            "fromPort": 4,
+            "to": "mxi7bn8s37",
+            "toPort": 4
+          },
+          {
+            "id": "mxi7cjk63o",
+            "from": "mxi7bv523a",
+            "fromPort": 5,
+            "to": "mxi7bn8s37",
+            "toPort": 5
+          },
+          {
+            "id": "mxi7cn5h3p",
+            "from": "mxi7bv523a",
+            "fromPort": 6,
+            "to": "mxi7bn8s37",
+            "toPort": 6
+          },
+          {
+            "id": "mxi7comg3q",
+            "from": "mxi7bv523a",
+            "fromPort": 7,
+            "to": "mxi7bn8s37",
+            "toPort": 7
+          },
+          {
+            "id": "mxi7cr5j3r",
+            "from": "mxi7bn8s38",
+            "fromPort": 0,
+            "to": "mxi7bv523a",
+            "toPort": 8
+          },
+          {
+            "id": "mxi7cuf83s",
+            "from": "mxi7bn8s38",
+            "fromPort": 1,
+            "to": "mxi7bv523a",
+            "toPort": 9
+          },
+          {
+            "id": "mxi7cvwv3t",
+            "from": "mxi7bn8s38",
+            "fromPort": 2,
+            "to": "mxi7bv523a",
+            "toPort": 10
+          },
+          {
+            "id": "mxi7cx973u",
+            "from": "mxi7bn8s38",
+            "fromPort": 3,
+            "to": "mxi7bv523a",
+            "toPort": 11
+          },
+          {
+            "id": "mxi7cyf73v",
+            "from": "mxi7bn8s38",
+            "fromPort": 4,
+            "to": "mxi7bv523a",
+            "toPort": 12
+          },
+          {
+            "id": "mxi7czri3w",
+            "from": "mxi7bn8s38",
+            "fromPort": 5,
+            "to": "mxi7bv523a",
+            "toPort": 13
+          },
+          {
+            "id": "mxi7d1af3x",
+            "from": "mxi7bn8s38",
+            "fromPort": 6,
+            "to": "mxi7bv523a",
+            "toPort": 14
+          },
+          {
+            "id": "mxi7d2iv3y",
+            "from": "mxi7bn8s38",
+            "fromPort": 7,
+            "to": "mxi7bv523a",
+            "toPort": 15
+          }
+        ]
+      }
+    },
+    {
+      "id": "mxii5d6g6t",
+      "name": "Test 2",
+      "circuit": {
+        "parts": [
+          {
+            "id": "mxihi7pl41",
+            "kind": "custom",
+            "x": 234,
+            "y": 144,
+            "component": "mxi9cjnp4m"
+          },
+          {
+            "id": "mxihigcg42",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 468,
+            "on": true,
+            "name": "X"
+          },
+          {
+            "id": "mxihnshx4v",
+            "kind": "custom",
+            "x": 234,
+            "y": 432,
+            "component": "mxi9cjnp4m"
+          },
+          {
+            "id": "mxihnuiu4w",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 540,
+            "on": false,
+            "name": "Y"
+          },
+          {
+            "id": "mxihrcaq5h",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 324,
+            "on": false,
+            "name": "Read"
+          },
+          {
+            "id": "mxihrf1y5i",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 396,
+            "on": false,
+            "name": "Write"
+          },
+          {
+            "id": "mxiht1ms5v",
+            "kind": "pinOut",
+            "x": 654,
+            "y": 396,
+            "name": "Data OUT"
+          },
+          {
+            "id": "mxihtora5x",
+            "kind": "pinIn",
+            "x": 24,
+            "y": 252,
+            "on": true,
+            "name": "Data IN"
+          },
+          {
+            "id": "mxii72ui7d",
+            "kind": "custom",
+            "x": 444,
+            "y": 24,
+            "component": "mxii5juj6u"
+          },
+          {
+            "id": "mxiia1bl7p",
+            "kind": "custom",
+            "x": 444,
+            "y": 432,
+            "component": "mxii5juj6u"
+          },
+          {
+            "id": "mxiibqrc81",
+            "kind": "custom",
+            "x": 444,
+            "y": 228,
+            "component": "mxii5juj6u"
+          },
+          {
+            "id": "mxiibqrc82",
+            "kind": "custom",
+            "x": 444,
+            "y": 636,
+            "component": "mxii5juj6u"
+          }
+        ],
+        "wires": [
+          {
+            "id": "mxihihhe43",
+            "from": "mxihigcg42",
+            "fromPort": 0,
+            "to": "mxihi7pl41",
+            "toPort": 0
+          },
+          {
+            "id": "mxihnwe24x",
+            "from": "mxihnuiu4w",
+            "fromPort": 0,
+            "to": "mxihnshx4v",
+            "toPort": 0
+          },
+          {
+            "id": "mxii83zc7i",
+            "from": "mxihi7pl41",
+            "fromPort": 0,
+            "to": "mxii72ui7d",
+            "toPort": 3
+          },
+          {
+            "id": "mxii85fg7j",
+            "from": "mxihnshx4v",
+            "fromPort": 0,
+            "to": "mxii72ui7d",
+            "toPort": 4
+          },
+          {
+            "id": "mxii8wda7k",
+            "from": "mxihtora5x",
+            "fromPort": 0,
+            "to": "mxii72ui7d",
+            "toPort": 0
+          },
+          {
+            "id": "mxii924z7l",
+            "from": "mxii72ui7d",
+            "fromPort": 0,
+            "to": "mxiht1ms5v",
+            "toPort": 0
+          },
+          {
+            "id": "mxii94547m",
+            "from": "mxihrcaq5h",
+            "fromPort": 0,
+            "to": "mxii72ui7d",
+            "toPort": 1
+          },
+          {
+            "id": "mxii9q677o",
+            "from": "mxihrf1y5i",
+            "fromPort": 0,
+            "to": "mxii72ui7d",
+            "toPort": 2
+          },
+          {
+            "id": "mxiiagzp7t",
+            "from": "mxihi7pl41",
+            "fromPort": 1,
+            "to": "mxiia1bl7p",
+            "toPort": 3
+          },
+          {
+            "id": "mxiiaiuo7u",
+            "from": "mxihnshx4v",
+            "fromPort": 0,
+            "to": "mxiia1bl7p",
+            "toPort": 4
+          },
+          {
+            "id": "mxiial2z7v",
+            "from": "mxihrcaq5h",
+            "fromPort": 0,
+            "to": "mxiia1bl7p",
+            "toPort": 1
+          },
+          {
+            "id": "mxiiaml57w",
+            "from": "mxihrf1y5i",
+            "fromPort": 0,
+            "to": "mxiia1bl7p",
+            "toPort": 2
+          },
+          {
+            "id": "mxiiaorv7x",
+            "from": "mxihtora5x",
+            "fromPort": 0,
+            "to": "mxiia1bl7p",
+            "toPort": 0
+          },
+          {
+            "id": "mxiiaqw87y",
+            "from": "mxiia1bl7p",
+            "fromPort": 0,
+            "to": "mxiht1ms5v",
+            "toPort": 0
+          },
+          {
+            "id": "mxiibvyc83",
+            "from": "mxihi7pl41",
+            "fromPort": 0,
+            "to": "mxiibqrc81",
+            "toPort": 3
+          },
+          {
+            "id": "mxiibyrr84",
+            "from": "mxihi7pl41",
+            "fromPort": 1,
+            "to": "mxiibqrc82",
+            "toPort": 3
+          },
+          {
+            "id": "mxiic0t185",
+            "from": "mxihnshx4v",
+            "fromPort": 1,
+            "to": "mxiibqrc81",
+            "toPort": 4
+          },
+          {
+            "id": "mxiic2no86",
+            "from": "mxihnshx4v",
+            "fromPort": 1,
+            "to": "mxiibqrc82",
+            "toPort": 4
+          },
+          {
+            "id": "mxiic5x687",
+            "from": "mxihtora5x",
+            "fromPort": 0,
+            "to": "mxiibqrc81",
+            "toPort": 0
+          },
+          {
+            "id": "mxiic7q088",
+            "from": "mxihtora5x",
+            "fromPort": 0,
+            "to": "mxiibqrc82",
+            "toPort": 0
+          },
+          {
+            "id": "mxiicb9389",
+            "from": "mxihrcaq5h",
+            "fromPort": 0,
+            "to": "mxiibqrc81",
+            "toPort": 1
+          },
+          {
+            "id": "mxiiccqs8a",
+            "from": "mxihrcaq5h",
+            "fromPort": 0,
+            "to": "mxiibqrc82",
+            "toPort": 1
+          },
+          {
+            "id": "mxiicenn8b",
+            "from": "mxihrf1y5i",
+            "fromPort": 0,
+            "to": "mxiibqrc81",
+            "toPort": 2
+          },
+          {
+            "id": "mxiicg7d8c",
+            "from": "mxihrf1y5i",
+            "fromPort": 0,
+            "to": "mxiibqrc82",
+            "toPort": 2
+          },
+          {
+            "id": "mxiiciv68d",
+            "from": "mxiibqrc81",
+            "fromPort": 0,
+            "to": "mxiht1ms5v",
+            "toPort": 0
+          },
+          {
+            "id": "mxiicki28e",
+            "from": "mxiibqrc82",
+            "fromPort": 0,
+            "to": "mxiht1ms5v",
+            "toPort": 0
+          }
+        ]
+      }
+    }
+  ]
+}
