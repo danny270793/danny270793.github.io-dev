@@ -847,13 +847,18 @@ export default function LogicSim() {
               id: d.from,
               port: d.fromPort + i,
             }));
-          if (sources.length !== targets.length) {
-            setInfo({ error: true, text: t.groupMismatch });
-          } else {
+          // Different sizes: the first ones join the first ones, up to the smaller group's size.
+          const n = Math.min(sources.length, targets.length);
+          if (n > 0)
             setCircuit((c) =>
-              connectBus(c, libRef.current, sources, targets, newId),
+              connectBus(
+                c,
+                libRef.current,
+                sources.slice(0, n),
+                targets.slice(0, n),
+                newId,
+              ),
             );
-          }
         }
       } else if (d.type === "wire") {
         const target = document
