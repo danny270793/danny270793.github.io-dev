@@ -258,6 +258,11 @@
   border-color: #a855f7;
 }
 
+.ls-chip-basic {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
 .ls-mini {
   font: inherit;
   cursor: pointer;
