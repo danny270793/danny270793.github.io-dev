@@ -122,6 +122,7 @@ export interface Translations {
     edit: string;
     saveCanvas: string;
     saveAsNew: string;
+    saveAsNewCanvas: string;
     menuFile: string;
     menuComponents: string;
     canvasSaved: string;
@@ -411,6 +412,7 @@ export const translations: Record<Language, Translations> = {
       edit: "Edit",
       saveCanvas: "Save canvas…",
       saveAsNew: "Save as new component…",
+      saveAsNewCanvas: "Save as new canvas…",
       menuFile: "File",
       menuComponents: "Components",
       canvasSaved: "Canvas saved in this browser",
@@ -709,6 +711,7 @@ export const translations: Record<Language, Translations> = {
       edit: "Editar",
       saveCanvas: "Guardar lienzo…",
       saveAsNew: "Guardar como componente nuevo…",
+      saveAsNewCanvas: "Guardar como lienzo nuevo…",
       menuFile: "Archivo",
       menuComponents: "Componentes",
       canvasSaved: "Lienzo guardado en este navegador",
