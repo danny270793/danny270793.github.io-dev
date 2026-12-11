@@ -176,6 +176,7 @@ export interface Translations {
     iconField: string;
     basicField: string;
     lockedField: string;
+    rotatedField: string;
     iconNone: string;
     clock: string;
     clockSpeed: string;
@@ -472,6 +473,7 @@ export const translations: Record<Language, Translations> = {
       iconField: "Icon",
       basicField: "Basic component",
       lockedField: "Locked (auto-align does not move it)",
+      rotatedField: "Vertical (inputs on top) · R",
       iconNone: "None (box with its name)",
       clock: "Clock",
       clockSpeed: "Speed",
@@ -773,6 +775,7 @@ export const translations: Record<Language, Translations> = {
       iconField: "Icono",
       basicField: "Componente básico",
       lockedField: "Bloqueado (alinear no lo mueve)",
+      rotatedField: "Vertical (entradas arriba) · R",
       iconNone: "Ninguno (caja con su nombre)",
       clock: "Reloj",
       clockSpeed: "Velocidad",
