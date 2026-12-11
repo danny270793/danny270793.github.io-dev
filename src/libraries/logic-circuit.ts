@@ -99,10 +99,25 @@ export interface Circuit {
 }
 
 /** A circuit saved under a name, to be placed as one box. */
+/** The drawings a component can wear instead of the plain box. */
+export type ComponentIcon = "not" | "and" | "or" | "xor" | "nand" | "nor";
+export const COMPONENT_ICONS: ComponentIcon[] = [
+  "not",
+  "and",
+  "or",
+  "xor",
+  "nand",
+  "nor",
+];
+
 export interface Component {
   id: string;
   name: string;
   circuit: Circuit;
+  /** A gate drawing for the placed component; missing leaves the box with its name. */
+  icon?: ComponentIcon;
+  /** Marked by the user as a basic building block (an AND, an OR...). */
+  basic?: boolean;
 }
 
 export type Library = ReadonlyMap<string, Component>;
@@ -326,8 +341,14 @@ export function hasOutput(part: Typed, lib: Library): boolean {
   return outputCount(part, lib) > 0;
 }
 
-function headerOf(part: Typed): number {
-  if (part.kind === "custom") return PART_HEADER;
+/** The gate drawing a placed component wears, or nothing for the plain box. */
+export function iconOf(part: Typed, lib: Library): ComponentIcon | undefined {
+  if (part.kind !== "custom" || !part.component) return undefined;
+  return lib.get(part.component)?.icon;
+}
+
+function headerOf(part: Typed, lib: Library): number {
+  if (part.kind === "custom") return iconOf(part, lib) ? 0 : PART_HEADER;
   if (part.kind === "number" || part.kind === "number8") return NUMBER_HEADER;
   return 0;
 }
@@ -358,7 +379,7 @@ export function partHeight(part: Typed, lib: Library): number {
   return (
     Math.max(inputCount(part, lib), outputCount(part, lib), 1) * ROW +
     16 +
-    headerOf(part)
+    headerOf(part, lib)
   );
 }
 
@@ -373,7 +394,12 @@ export function partWidth(part: Typed, lib: Library): number {
     Math.max(0, ...pins.map((p, i) => pinText(p, i).length));
   const left = longest(pinsIn(def.circuit));
   const right = longest(pinsOut(def.circuit));
-  return Math.max(NODE_WIDTH, Math.ceil(left * CHAR + right * CHAR + 48));
+  // A drawing needs room between the names of the two sides.
+  const room = def.icon ? 64 : 0;
+  return Math.max(
+    NODE_WIDTH,
+    Math.ceil(left * CHAR + right * CHAR + 48 + room),
+  );
 }
 
 /** Port centres, in circuit coordinates. Inputs stack from the top; a lone output sits in the middle. */
@@ -383,7 +409,7 @@ export function inputPorts(
 ): { x: number; y: number }[] {
   if (part.kind === "bjt")
     return BJT_INPUT_Y.map((dy) => ({ x: part.x, y: part.y + dy }));
-  const top = part.y + headerOf(part) + 22;
+  const top = part.y + headerOf(part, lib) + 22;
   const n = inputCount(part, lib);
   return Array.from({ length: n }, (_, i) => ({
     x: part.x,
@@ -400,7 +426,7 @@ export function outputPorts(
   if (part.kind === "bjt")
     return BJT_OUTPUT_Y.map((dy) => ({ x, y: part.y + dy }));
   if (n === 1) return [{ x, y: part.y + partHeight(part, lib) / 2 }];
-  const top = part.y + headerOf(part) + 22;
+  const top = part.y + headerOf(part, lib) + 22;
   return Array.from({ length: n }, (_, i) => ({
     x,
     y: top + rowOf(part, i, n) * ROW,
@@ -1148,7 +1174,13 @@ function sanitizeComponents(data: unknown): Component[] {
     )
       continue;
     seen.add(c.id);
-    list.push({ id: c.id, name: c.name, circuit: parseCircuit(c.circuit) });
+    list.push({
+      id: c.id,
+      name: c.name,
+      circuit: parseCircuit(c.circuit),
+      ...(COMPONENT_ICONS.includes(c.icon) ? { icon: c.icon } : {}),
+      ...(c.basic === true ? { basic: true } : {}),
+    });
   }
   const lib = libraryOf(list);
   return list.map((c) => ({
@@ -1265,6 +1297,8 @@ function mergeComponents(
     if (
       same &&
       same.name === c.name &&
+      same.icon === c.icon &&
+      same.basic === c.basic &&
       JSON.stringify(same.circuit) === JSON.stringify(c.circuit)
     ) {
       idMap.set(c.id, c.id);
@@ -1728,17 +1762,34 @@ interface Endpoint {
  * transistors, so the whole complexity of a circuit can be looked at. The result is a plain circuit with
  * no placed components. Its parts keep the positions they had inside what they came from, so lay it out
  * again before showing it. Wires into and out of the insides follow the pins of what was opened. */
-export function expandView(circuit: Circuit, lib: Library): Circuit {
+export function expandView(
+  circuit: Circuit,
+  lib: Library,
+  /** Stop at the components marked as basic, and leave the gates closed, instead of going down to transistors. */
+  basicOnly = false,
+): Circuit {
   const parts: Part[] = [];
   const wires: Wire[] = [];
+  /** A placed component marked as basic stays as it is when only the basic ones are wanted. */
+  const keeps = (p: Part) =>
+    basicOnly &&
+    p.kind === "custom" &&
+    !!p.component &&
+    lib.get(p.component)?.basic === true;
+  /** What a part opens into, or nothing when it stays closed. */
+  const opens = (p: Part, depth: number) => {
+    if (depth >= MAX_DEPTH || keeps(p)) return undefined;
+    if (basicOnly && p.kind !== "custom") return undefined;
+    return madeOf(p, lib);
+  };
 
   const open = (c: Circuit, prefix: string, inside: boolean, depth: number) => {
     const own = new Map(c.parts.map((p) => [p.id, p]));
     for (const p of c.parts) {
-      const def = depth < MAX_DEPTH ? madeOf(p, lib) : undefined;
+      const def = opens(p, depth);
       if (def) {
         open(def.circuit, `${prefix}${p.id}/`, true, depth + 1);
-      } else if (p.kind !== "custom") {
+      } else if (p.kind !== "custom" || keeps(p)) {
         // Inside something, the input and output boxes are only the places wires cross: they become
         // buffers, which are taken out below.
         const kind: PartKind =
@@ -1753,24 +1804,24 @@ export function expandView(circuit: Circuit, lib: Library): Circuit {
       const target = own.get(w.to);
       if (!source || !target) continue;
       let from: Endpoint | null;
-      const sourceDef = depth < MAX_DEPTH ? madeOf(source, lib) : undefined;
+      const sourceDef = opens(source, depth);
       if (sourceDef) {
         const pin = pinsOut(sourceDef.circuit)[w.fromPort ?? 0];
         from = pin ? { id: `${prefix}${source.id}/${pin.id}`, port: 0 } : null;
       } else {
         from =
-          source.kind === "custom"
+          source.kind === "custom" && !keeps(source)
             ? null
             : { id: `${prefix}${source.id}`, port: w.fromPort ?? 0 };
       }
       let to: Endpoint | null;
-      const targetDef = depth < MAX_DEPTH ? madeOf(target, lib) : undefined;
+      const targetDef = opens(target, depth);
       if (targetDef) {
         const pin = pinsIn(targetDef.circuit)[w.toPort];
         to = pin ? { id: `${prefix}${target.id}/${pin.id}`, port: 0 } : null;
       } else {
         to =
-          target.kind === "custom"
+          target.kind === "custom" && !keeps(target)
             ? null
             : { id: `${prefix}${target.id}`, port: w.toPort };
       }
