@@ -443,16 +443,28 @@ const busOrder = (a: Part, b: Part): number =>
     sensitivity: "base",
   }) || byPosition(a, b);
 
-/** The buses of a circuit: the input and output boxes on it that have a group, one bus per group. Boxes
- * inside a component are not buses; they are the groups of the component's own ports. */
-export function canvasBuses(circuit: Circuit): Bus[] {
+/** Whether a box sends (an input) or receives (an output); the input and output boxes of the palette count
+ * as the same as the switch and the light. */
+const busSide = (kind: PartKind): "input" | "output" | null =>
+  kind === "input" || kind === "pinIn"
+    ? "input"
+    : kind === "output" || kind === "pinOut"
+      ? "output"
+      : null;
+
+/** The buses of a circuit: the input and output boxes on it that have a group, one bus per group. On a
+ * canvas the boxes of the palette (`pinIn`, `pinOut`) are inputs and outputs of the circuit and count; in a
+ * component they are the groups of the component's own ports, so only `canvas` circuits include them. */
+export function canvasBuses(circuit: Circuit, canvas = false): Bus[] {
   const found = new Map<string, Bus>();
   for (const p of circuit.parts) {
-    if (p.kind !== "input" && p.kind !== "output") continue;
+    const side = busSide(p.kind);
+    if (!side) continue;
+    if (!canvas && (p.kind === "pinIn" || p.kind === "pinOut")) continue;
     const name = text(p.group);
     if (!name) continue;
-    const key = `${p.kind}:${name}`;
-    const bus = found.get(key) ?? { kind: p.kind, name, members: [] };
+    const key = `${side}:${name}`;
+    const bus = found.get(key) ?? { kind: side, name, members: [] };
     bus.members.push(p);
     found.set(key, bus);
   }
@@ -1235,10 +1247,16 @@ export function autoLayout(
     if (root.has(w.from) && root.has(w.to)) root.set(find(w.from), find(w.to));
   }
   // The boxes of one bus are one group even when they are not wired to each other: they stay together.
-  for (const bus of canvasBuses(circuit)) {
-    for (const m of bus.members.slice(1))
-      if (root.has(m.id) && root.has(bus.members[0].id))
-        root.set(find(m.id), find(bus.members[0].id));
+  // Boxes in a group (a bus on a canvas, the ports of a group in a component) stay together too.
+  const firstOf = new Map<string, string>();
+  for (const p of parts) {
+    const side = busSide(p.kind);
+    const name = text(p.group);
+    if (!side || !name) continue;
+    const key = `${side}:${name}`;
+    const first = firstOf.get(key);
+    if (first === undefined) firstOf.set(key, p.id);
+    else root.set(find(p.id), find(first));
   }
   for (const w of wires) {
     if (root.has(w.from) && root.has(w.to)) root.set(find(w.from), find(w.to));
