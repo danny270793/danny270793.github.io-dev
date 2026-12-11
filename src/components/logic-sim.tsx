@@ -9,6 +9,8 @@ import {
   type ComponentIcon,
   autoLayout,
   autoLayoutGroups,
+  connectGroups,
+  portGroups,
   canRotate,
   flatInputPorts,
   flatOutputPorts,
@@ -245,7 +247,15 @@ type Drag =
       startY: number;
       additive: boolean;
     }
-  | { type: "wire"; from: string; fromPort: number; x: number; y: number }
+  | {
+      type: "wire";
+      from: string;
+      fromPort: number;
+      x: number;
+      y: number;
+      /** Set when a whole group of outputs is being dragged: how many ports it holds. */
+      count?: number;
+    }
   /** Moving the view: where the press began and where the canvas was scrolled to. */
   | { type: "pan"; startX: number; startY: number; left: number; top: number }
   | {
@@ -325,6 +335,8 @@ export default function LogicSim() {
   /** The component name being typed, so an empty field can show its error without losing the name. */
   const [renameDraft, setRenameDraft] = useState<string | null>(null);
   /** What is being typed in the name field, kept apart while it clashes with another box. */
+  /** The group name being typed for the selected boxes, kept apart so spaces can be typed. */
+  const [groupDraft, setGroupDraft] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState<{
     id: string;
     value: string;
@@ -795,6 +807,31 @@ export default function LogicSim() {
             }));
           }
         }
+      } else if (d.type === "wire" && d.count) {
+        // A group dropped on a group: the first with the first, the second with the second...
+        const spec = document
+          .elementFromPoint(e.clientX, e.clientY)
+          ?.closest("[data-in-group]")
+          ?.getAttribute("data-in-group");
+        if (spec) {
+          const [to, start, count] = spec.split(":");
+          if (Number(count) !== d.count) {
+            setInfo({ error: true, text: t.groupMismatch });
+          } else {
+            setCircuit((c) =>
+              connectGroups(
+                c,
+                libRef.current,
+                d.from,
+                d.fromPort,
+                to,
+                Number(start),
+                d.count ?? 0,
+                newId,
+              ),
+            );
+          }
+        }
       } else if (d.type === "wire") {
         const target = document
           .elementFromPoint(e.clientX, e.clientY)
@@ -958,6 +995,28 @@ export default function LogicSim() {
         });
     };
 
+  /** Starts a wire from a whole group of outputs: dropped on a group of inputs it joins them one by one. */
+  const onGroupPointerDown =
+    (part: Part, start: number, count: number) => (e: PointerEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (panningRef.current || e.button === 1) {
+        startPan(e);
+        return;
+      }
+      if (readOnlyRef.current) return;
+      const spot = outputPorts(part, libRef.current)[start];
+      if (spot)
+        track({
+          type: "wire",
+          from: part.id,
+          fromPort: start,
+          count,
+          x: spot.x,
+          y: spot.y,
+        });
+    };
+
   const hasSelection = selected.parts.length > 0 || selected.wire !== null;
   /** Turns the selected gates and components between left-to-right and top-to-bottom. */
   const rotateSelected = () => {
@@ -977,6 +1036,58 @@ export default function LogicSim() {
         return make ? { ...rest, rotated: true } : rest;
       }),
     }));
+  };
+  /** The group the selected input or output boxes are in: typing a name puts them all in that group. */
+  const groupField = () => {
+    if (!activeComponent || isBuiltin) return null;
+    const picked = circuit.parts.filter((p) => selected.parts.includes(p.id));
+    if (
+      picked.length === 0 ||
+      !picked.every((p) => p.kind === "pinIn" || p.kind === "pinOut")
+    )
+      return null;
+    const shared = new Set(picked.map((p) => p.group ?? ""));
+    const names = [
+      ...new Set(
+        circuit.parts
+          .map((p) => p.group)
+          .filter((g): g is string => typeof g === "string" && g !== ""),
+      ),
+    ];
+    return (
+      <label class="ls-field">
+        <span>{t.groupField}</span>
+        <input
+          class="ls-input"
+          type="text"
+          maxLength={24}
+          list="ls-group-names"
+          placeholder={t.groupNone}
+          disabled={readOnly}
+          value={groupDraft ?? (shared.size === 1 ? [...shared][0] : "")}
+          onInput={(e) => {
+            const raw = (e.target as HTMLInputElement).value;
+            setGroupDraft(raw);
+            const group = raw.trim().slice(0, 24);
+            const ids = new Set(picked.map((p) => p.id));
+            setCircuit((c) => ({
+              ...c,
+              parts: c.parts.map((p) => {
+                if (!ids.has(p.id)) return p;
+                const { group: _old, ...rest } = p;
+                return group ? { ...rest, group } : rest;
+              }),
+            }));
+          }}
+          onBlur={() => setGroupDraft(null)}
+        />
+        <datalist id="ls-group-names">
+          {names.map((g) => (
+            <option key={g} value={g} />
+          ))}
+        </datalist>
+      </label>
+    );
   };
   /** The check that turns the selected parts to run top to bottom. */
   const rotateCheck = () => {
@@ -2413,6 +2524,68 @@ export default function LogicSim() {
                       />
                     );
                   })}
+                  {portGroups(part, lib).map((g) => {
+                    // A bracket along the ports of a group, with a handle on it: dragging from the handle
+                    // of outputs onto the handle of inputs joins them one by one.
+                    const ports = (
+                      g.dir === "in"
+                        ? inputPorts(part, lib)
+                        : outputPorts(part, lib)
+                    ).slice(g.start, g.start + g.count);
+                    if (ports.length === 0) return null;
+                    const nx = turned ? 0 : g.dir === "in" ? -1 : 1;
+                    const ny = turned ? (g.dir === "in" ? -1 : 1) : 0;
+                    const reach = 16;
+                    const first = ports[0];
+                    const last = ports[ports.length - 1];
+                    const mx = (first.x + last.x) / 2 + nx * reach;
+                    const my = (first.y + last.y) / 2 + ny * reach;
+                    const key = `${g.dir}${g.start}`;
+                    return (
+                      <g key={`group${key}`} class="ls-group">
+                        <path
+                          class="ls-group-bracket"
+                          d={`M ${first.x} ${first.y} L ${first.x + nx * reach} ${first.y + ny * reach} L ${last.x + nx * reach} ${last.y + ny * reach} L ${last.x} ${last.y}`}
+                        />
+                        {g.name && (
+                          <text
+                            x={mx + nx * 12}
+                            y={my + ny * 12}
+                            class="ls-group-name"
+                            transform={
+                              turned
+                                ? undefined
+                                : `rotate(-90 ${mx + nx * 12} ${my + ny * 12})`
+                            }
+                          >
+                            {g.name.slice(0, 16)}
+                          </text>
+                        )}
+                        <rect
+                          x={mx - 7}
+                          y={my - 7}
+                          width={14}
+                          height={14}
+                          rx={3}
+                          class="ls-group-handle"
+                          data-in-group={
+                            g.dir === "in"
+                              ? `${part.id}:${g.start}:${g.count}`
+                              : undefined
+                          }
+                          onPointerDown={
+                            g.dir === "out"
+                              ? onGroupPointerDown(part, g.start, g.count)
+                              : undefined
+                          }
+                        >
+                          <title>
+                            {g.name || t.groupDefault} · {g.count}
+                          </title>
+                        </rect>
+                      </g>
+                    );
+                  })}
                   {part.locked && (
                     <text
                       x={part.x + 4}
@@ -2641,6 +2814,7 @@ export default function LogicSim() {
             </strong>
             {lockCheck()}
             {rotateCheck()}
+            {groupField()}
             <button
               type="button"
               class="ls-btn"
@@ -2664,6 +2838,7 @@ export default function LogicSim() {
                 </strong>
                 {lockCheck()}
                 {rotateCheck()}
+                {groupField()}
                 {nameable && (
                   <label class="ls-field">
                     <span>{t.nameField}</span>
