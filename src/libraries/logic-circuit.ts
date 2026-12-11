@@ -430,6 +430,53 @@ export function connectGroups(
   return result;
 }
 
+/** A bus on a canvas: the input (or output) boxes that share a group name, in the order they go in. */
+export interface Bus {
+  kind: "input" | "output";
+  name: string;
+  members: Part[];
+}
+
+const busOrder = (a: Part, b: Part): number =>
+  text(a.name).localeCompare(text(b.name), undefined, {
+    numeric: true,
+    sensitivity: "base",
+  }) || byPosition(a, b);
+
+/** The buses of a circuit: the input and output boxes on it that have a group, one bus per group. Boxes
+ * inside a component are not buses; they are the groups of the component's own ports. */
+export function canvasBuses(circuit: Circuit): Bus[] {
+  const found = new Map<string, Bus>();
+  for (const p of circuit.parts) {
+    if (p.kind !== "input" && p.kind !== "output") continue;
+    const name = text(p.group);
+    if (!name) continue;
+    const key = `${p.kind}:${name}`;
+    const bus = found.get(key) ?? { kind: p.kind, name, members: [] };
+    bus.members.push(p);
+    found.set(key, bus);
+  }
+  for (const bus of found.values()) bus.members.sort(busOrder);
+  return [...found.values()];
+}
+
+/** Joins a list of outputs to a list of inputs of the same length, one wire each, in order. Does nothing
+ * when the lengths differ. */
+export function connectBus(
+  circuit: Circuit,
+  lib: Library,
+  from: { id: string; port: number }[],
+  to: { id: string; port: number }[],
+  nextId: () => string,
+): Circuit {
+  if (from.length !== to.length || from.length === 0) return circuit;
+  let result = circuit;
+  from.forEach((a, i) => {
+    result = connect(result, lib, a.id, a.port, to[i].id, to[i].port, nextId());
+  });
+  return result;
+}
+
 /** The gate drawing a placed component wears, or nothing for the plain box. */
 export function iconOf(part: Typed, lib: Library): ComponentIcon | undefined {
   if (part.kind !== "custom" || !part.component) return undefined;
@@ -1482,7 +1529,14 @@ export function parseCircuit(raw: unknown): Circuit {
   // Only input and output boxes have a group, and it is a name.
   for (const p of parts) {
     const group = text(p.group).slice(0, 24);
-    if ((p.kind === "pinIn" || p.kind === "pinOut") && group) p.group = group;
+    if (
+      (p.kind === "pinIn" ||
+        p.kind === "pinOut" ||
+        p.kind === "input" ||
+        p.kind === "output") &&
+      group
+    )
+      p.group = group;
     else delete p.group;
   }
   // Switches never come back on: a saved circuit starts with everything off.
