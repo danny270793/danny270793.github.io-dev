@@ -805,3 +805,31 @@
   text-anchor: middle;
   pointer-events: none;
 }
+
+/* Show basic: a dotted frame around the parts of each component that was opened. */
+.ls-frame {
+  pointer-events: none;
+}
+
+.ls-frame rect {
+  fill: color-mix(in srgb, var(--accent) 4%, transparent);
+  stroke: var(--muted, #94a3b8);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 5;
+}
+
+.ls-frame-1 rect {
+  fill: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.ls-frame-2 rect,
+.ls-frame-3 rect {
+  fill: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.ls-frame-name {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--muted, #64748b);
+  dominant-baseline: central;
+}
