@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { translations } from "../i18n/translations";
 import {
+  bitsOf,
   numberLimit,
   PART_HEADER,
   partNumber,
@@ -188,12 +189,11 @@ function GateInfo({ gate, onOpen }: { gate: GateName; onOpen: () => void }) {
 
 /** Names of the four bits, highest first: A3 is worth 8, A0 is worth 1. */
 const BIT_NAMES = ["A3", "A2", "A1", "A0"];
-/** Names of the eight bits of an 8 bits number or display, lowest first, top to bottom. */
-const BYTE_NAMES = ["A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7"];
-
-/** The bit names written beside the ports of a number or display part. */
-const bitNames = (kind: PartKind) =>
-  kind === "number8" || kind === "display8" ? BYTE_NAMES : BIT_NAMES;
+/** The names of a block's bits, the lowest first for the 8 bits blocks (A0, A1...). */
+const bitNames = (part: Part): string[] =>
+  part.kind === "number8" || part.kind === "display8"
+    ? Array.from({ length: bitsOf(part) }, (_, i) => `A${i}`)
+    : BIT_NAMES;
 
 /** What the Parts list offers: the input, the output, the power supply and the transistor. Everything
  * else (gates, number and display) is built by the user from these, and saved as a component. */
@@ -1304,11 +1304,11 @@ export default function LogicSim() {
     nameTaken(circuit, pinKind, typedName, nameable.id);
   const duplicateIds = new Set(duplicatePins(circuit).map((p) => p.id));
 
-  /** Sets the number a `number` part shows, kept to 0 to 15. */
-  const setNumber = (id: string, value: number, kind: PartKind) =>
-    updatePart(id, {
+  /** Sets the number a number block shows, kept to what its bits can hold. */
+  const setNumber = (part: Part, value: number) =>
+    updatePart(part.id, {
       value: Number.isFinite(value)
-        ? Math.min(numberLimit(kind), Math.max(0, Math.round(value)))
+        ? Math.min(numberLimit(part), Math.max(0, Math.round(value)))
         : 0,
     });
 
@@ -2494,7 +2494,7 @@ export default function LogicSim() {
                             y={p.y}
                             class="ls-pin ls-pin-in"
                           >
-                            {bitNames(part.kind)[bit]}
+                            {bitNames(part)[bit]}
                           </text>
                         ))}
                         <text
@@ -2525,11 +2525,7 @@ export default function LogicSim() {
                               class="ls-num-btn"
                               aria-label={t.up}
                               onClick={() =>
-                                setNumber(
-                                  part.id,
-                                  partNumber(part) + 1,
-                                  part.kind,
-                                )
+                                setNumber(part, partNumber(part) + 1)
                               }
                             >
                               ▲
@@ -2538,8 +2534,8 @@ export default function LogicSim() {
                               class="ls-num-input"
                               type="number"
                               min={0}
-                              max={numberLimit(part.kind)}
-                              aria-label={`${t.numberValue} (0–${numberLimit(part.kind)})`}
+                              max={numberLimit(part)}
+                              aria-label={`${t.numberValue} (0–${numberLimit(part)})`}
                               value={partNumber(part)}
                               onInput={(e) => {
                                 const field = e.target as HTMLInputElement;
@@ -2548,9 +2544,9 @@ export default function LogicSim() {
                                 if (
                                   Number.isInteger(n) &&
                                   n >= 0 &&
-                                  n <= numberLimit(part.kind)
+                                  n <= numberLimit(part)
                                 ) {
-                                  setNumber(part.id, n, part.kind);
+                                  setNumber(part, n);
                                 } else {
                                   // Out of range: show the last valid number again.
                                   field.value = String(partNumber(part));
@@ -2558,9 +2554,8 @@ export default function LogicSim() {
                               }}
                               onChange={(e) =>
                                 setNumber(
-                                  part.id,
+                                  part,
                                   Number((e.target as HTMLInputElement).value),
-                                  part.kind,
                                 )
                               }
                             />
@@ -2569,11 +2564,7 @@ export default function LogicSim() {
                               class="ls-num-btn"
                               aria-label={t.down}
                               onClick={() =>
-                                setNumber(
-                                  part.id,
-                                  partNumber(part) - 1,
-                                  part.kind,
-                                )
+                                setNumber(part, partNumber(part) - 1)
                               }
                             >
                               ▼
@@ -2587,7 +2578,7 @@ export default function LogicSim() {
                             y={p.y}
                             class="ls-pin ls-pin-out"
                           >
-                            {bitNames(part.kind)[bit]}
+                            {bitNames(part)[bit]}
                           </text>
                         ))}
                       </>
@@ -3111,6 +3102,39 @@ export default function LogicSim() {
                 {lockCheck()}
                 {rotateCheck()}
                 {groupField()}
+                {only &&
+                  (only.kind === "number8" || only.kind === "display8") && (
+                    <label class="ls-field">
+                      <span>{t.bitsField}</span>
+                      <input
+                        class="ls-input"
+                        type="number"
+                        min={1}
+                        max={16}
+                        disabled={readOnly}
+                        value={bitsOf(only)}
+                        onChange={(e) => {
+                          const typed = Math.round(
+                            Number((e.target as HTMLInputElement).value),
+                          );
+                          const bits = Math.min(16, Math.max(1, typed || 8));
+                          // Wires to bits that no longer exist are dropped with the change.
+                          setCircuit((c) =>
+                            pruneWires(
+                              {
+                                ...c,
+                                parts: c.parts.map((p) =>
+                                  p.id === only.id ? { ...p, bits } : p,
+                                ),
+                              },
+                              libRef.current,
+                            ),
+                          );
+                        }}
+                      />
+                      <span class="ls-muted">{t.bitsHint}</span>
+                    </label>
+                  )}
                 {nameable && (
                   <label class="ls-field">
                     <span>{t.nameField}</span>
