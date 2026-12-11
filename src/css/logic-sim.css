@@ -803,6 +803,16 @@
   font-size: 12px;
   font-weight: 600;
   text-anchor: middle;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+/* The name of an input or output block, written above its left edge. */
+.ls-part-name {
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: start;
+  fill: currentColor;
   pointer-events: none;
 }
 

@@ -2483,7 +2483,7 @@ export default function LogicSim() {
                     {part.kind === "display" || part.kind === "display8" ? (
                       <>
                         {part.name?.trim() && (
-                          <text x={part.x} y={part.y - 6} class="ls-icon-name">
+                          <text x={part.x} y={part.y - 6} class="ls-part-name">
                             {part.name.trim().slice(0, 20)}
                           </text>
                         )}
@@ -2508,7 +2508,7 @@ export default function LogicSim() {
                     ) : part.kind === "number" || part.kind === "number8" ? (
                       <>
                         {part.name?.trim() && (
-                          <text x={part.x} y={part.y - 6} class="ls-icon-name">
+                          <text x={part.x} y={part.y - 6} class="ls-part-name">
                             {part.name.trim().slice(0, 20)}
                           </text>
                         )}
