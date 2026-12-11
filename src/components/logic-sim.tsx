@@ -816,9 +816,16 @@ export default function LogicSim() {
       } else if (d.type === "wire" && (d.count || d.bus)) {
         // A whole group or bus dropped on a group of inputs, or on the boxes of an output bus: each source
         // is wired to the target of the same place in the list.
-        const hit = document
-          .elementFromPoint(e.clientX, e.clientY)
-          ?.closest("[data-in-group],[data-in-bus]");
+        // The nearest group or bus is the target, so brackets that touch each other are still reachable.
+        const hit = nearestTarget(
+          Array.from(
+            document.querySelectorAll<HTMLElement>(
+              "[data-in-group],[data-in-bus]",
+            ),
+          ),
+          e.clientX,
+          e.clientY,
+        );
         if (hit) {
           const group = hit.getAttribute("data-in-group");
           const bus = hit.getAttribute("data-in-bus");
@@ -1054,6 +1061,26 @@ export default function LogicSim() {
         x: spot.x,
         y: spot.y,
       });
+  };
+
+  /** The group or bus nearest to a point, within `reach` pixels. Brackets that touch are told apart by it. */
+  const nearestTarget = (
+    targets: HTMLElement[],
+    x: number,
+    y: number,
+    reach = 32,
+  ): HTMLElement | null => {
+    let best: HTMLElement | null = null;
+    let bestD = reach;
+    for (const el of targets) {
+      const r = el.getBoundingClientRect();
+      const d = Math.hypot(r.x + r.width / 2 - x, r.y + r.height / 2 - y);
+      if (d <= bestD) {
+        bestD = d;
+        best = el;
+      }
+    }
+    return best;
   };
 
   const hasSelection = selected.parts.length > 0 || selected.wire !== null;
