@@ -551,11 +551,22 @@ export interface SimResult {
 export function simulate(
   circuit: Circuit,
   lib: Library = new Map(),
+  previous?: Map<string, boolean>,
 ): SimResult {
   const flat = flatten(circuit, lib);
   const values = new Map<string, boolean>();
   for (const p of flat.parts)
     values.set(p.id, p.kind === "input" ? !!p.on : p.kind === "power");
+  // Memory: what the gates held in the last run is where this run starts, so a loop (a latch) keeps its state.
+  if (previous) {
+    const fixed = new Set(["input", "power", "number", "number8"]);
+    const kinds = new Map(flat.parts.map((p) => [p.id, p.kind]));
+    for (const [key, v] of previous) {
+      const at = key.indexOf(":");
+      const kind = kinds.get(at < 0 ? key : key.slice(0, at));
+      if (kind && !fixed.has(kind)) values.set(key, v);
+    }
+  }
   // A number part gives its four bits, the highest first, as four fixed outputs.
   for (const p of flat.parts) {
     if (p.kind !== "number") continue;
