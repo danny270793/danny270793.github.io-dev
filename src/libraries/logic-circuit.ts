@@ -73,6 +73,8 @@ export interface Part {
   on?: boolean;
   /** Which saved component a `custom` part is an instance of. */
   component?: string;
+  /** Auto-align leaves a locked part where it is and arranges the others around it. */
+  locked?: boolean;
   /** How many times a second a `clock` flips; 0 leaves it stopped. */
   hz?: number;
   /** The number a `number` part shows, 0 to 15. */
@@ -1018,9 +1020,19 @@ export function autoLayout(
   lib: Library,
   bounds: { width: number; height: number },
 ): Circuit {
-  const { parts, wires } = circuit;
+  // Locked parts stay where they are: the rest is laid out around them.
+  const fixed = circuit.parts.filter((p) => p.locked === true);
+  const parts = circuit.parts.filter((p) => p.locked !== true);
+  const free = new Set(parts.map((p) => p.id));
+  const wires = circuit.wires.filter((w) => free.has(w.from) && free.has(w.to));
   if (parts.length === 0) return circuit;
   const margin = 24;
+  const obstacles = fixed.map((p) => ({
+    left: p.x - LAYOUT_GAP_GROUP / 2,
+    top: p.y - LAYOUT_GAP_GROUP / 2,
+    right: p.x + partWidth(p, lib) + LAYOUT_GAP_GROUP / 2,
+    bottom: p.y + partHeight(p, lib) + LAYOUT_GAP_GROUP / 2,
+  }));
 
   // Groups of parts joined by wires, through any number of other parts.
   const root = new Map(parts.map((p) => [p.id, p.id]));
@@ -1062,10 +1074,22 @@ export function autoLayout(
   let y = margin;
   let rowHeight = 0;
   for (const { block } of blocks) {
-    if (x > margin && x - margin + block.width > rowWidth) {
-      x = margin;
-      y += rowHeight + LAYOUT_GAP_GROUP;
-      rowHeight = 0;
+    for (;;) {
+      if (x > margin && x - margin + block.width > rowWidth) {
+        x = margin;
+        y += (rowHeight || block.height) + LAYOUT_GAP_GROUP;
+        rowHeight = 0;
+      }
+      // Step over a locked part that is in the way.
+      const hit = obstacles.filter(
+        (o) =>
+          x < o.right &&
+          x + block.width > o.left &&
+          y < o.bottom &&
+          y + block.height > o.top,
+      );
+      if (hit.length === 0) break;
+      x = Math.max(...hit.map((o) => o.right)) + 1;
     }
     for (const [id, spot] of block.at)
       placed.set(id, { x: Math.round(x + spot.x), y: Math.round(y + spot.y) });
@@ -1074,7 +1098,7 @@ export function autoLayout(
   }
   return {
     ...circuit,
-    parts: parts.map((p) => ({ ...p, ...placed.get(p.id)! })),
+    parts: circuit.parts.map((p) => ({ ...p, ...(placed.get(p.id) ?? {}) })),
   };
 }
 
