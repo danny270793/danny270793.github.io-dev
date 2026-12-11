@@ -5,8 +5,22 @@ import {
   PART_HEADER,
   partNumber,
   PART_KINDS,
+  COMPONENT_ICONS,
+  type ComponentIcon,
   autoLayout,
+  autoLayoutGroups,
+  connectBus,
+  canvasBuses,
+  connectGroups,
+  portGroups,
+  canRotate,
+  flatInputPorts,
+  flatOutputPorts,
+  frameSize,
+  isTurned,
+  withoutSwitchState,
   expandView,
+  type ViewGroup,
   clampShift,
   connect,
   copyParts,
@@ -235,7 +249,17 @@ type Drag =
       startY: number;
       additive: boolean;
     }
-  | { type: "wire"; from: string; fromPort: number; x: number; y: number }
+  | {
+      type: "wire";
+      from: string;
+      fromPort: number;
+      x: number;
+      y: number;
+      /** Set when a whole group of outputs is being dragged: how many ports it holds. */
+      count?: number;
+      /** For a bus on the canvas: the outputs it is made of, in order. */
+      bus?: { id: string; port: number }[];
+    }
   /** Moving the view: where the press began and where the canvas was scrolled to. */
   | { type: "pan"; startX: number; startY: number; left: number; top: number }
   | {
@@ -308,24 +332,37 @@ export default function LogicSim() {
   const [naming, setNaming] = useState<string | null>(null);
   /** What the name dialog is asking a name for. */
   const [namingFor, setNamingFor] = useState<
-    "component" | "canvas" | "newComponent"
+    "component" | "canvas" | "newComponent" | "newCanvas"
   >("component");
   /** Canvases saved in the browser, by name, next to the components. */
   const [canvases, setCanvases] = useState<Component[]>([]);
-  /** The name the canvas on screen was last saved or opened under. */
-  const [canvasName, setCanvasName] = useState("");
   /** The component name being typed, so an empty field can show its error without losing the name. */
   const [renameDraft, setRenameDraft] = useState<string | null>(null);
   /** What is being typed in the name field, kept apart while it clashes with another box. */
+  /** The group name being typed for the selected boxes, kept apart so spaces can be typed. */
+  const [groupDraft, setGroupDraft] = useState<string | null>(null);
+  /** The base name typed for several selected boxes. */
+  const [multiDraft, setMultiDraft] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState<{
     id: string;
     value: string;
   } | null>(null);
+  /** A question the page asks in its own dialog, and what happens on OK. */
+  const [asking, setAsking] = useState<{
+    text: string;
+    yes: () => void;
+  } | null>(null);
+  /** The result of an export or an import, told in a dialog of its own. */
+  const [info, setInfo] = useState<{ text: string; error: boolean } | null>(
+    null,
+  );
   const [message, setMessage] = useState("");
   /** Good news for the user, such as what an import brought in. */
   const [notice, setNotice] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const askOkRef = useRef<HTMLButtonElement>(null);
+  const infoOkRef = useRef<HTMLButtonElement>(null);
   const menuBarRef = useRef<HTMLDivElement>(null);
   /** Which menu of the menu bar is open, if any. */
   const [openMenu, setOpenMenu] = useState<"file" | "components" | null>(null);
@@ -369,6 +406,14 @@ export default function LogicSim() {
     };
   }, [openMenu]);
 
+  // The OK button has the focus when a question opens, so Enter confirms it.
+  useEffect(() => {
+    if (asking) askOkRef.current?.focus();
+  }, [asking]);
+  useEffect(() => {
+    if (info) infoOkRef.current?.focus();
+  }, [info]);
+
   const lib = useMemo(() => libraryOf(components), [components]);
   /** Saved components and the gates' own definitions: what a tab can show. */
   const allDefs = useMemo(
@@ -377,10 +422,11 @@ export default function LogicSim() {
   );
   /** Shows every part opened up to the transistors instead of as a box. It is a view: nothing can be edited. */
   const [showInternals, setShowInternals] = useState(false);
+  const [showBasic, setShowBasic] = useState(false);
   /** A gate's insides are for looking at: they cannot be changed, only played with. The same goes for
    * the view of all the insides. */
   const isBuiltin = isBuiltinId(active);
-  const readOnly = isBuiltin || showInternals;
+  const readOnly = isBuiltin || showInternals || showBasic;
   const readOnlyRef = useRef(false);
   readOnlyRef.current = readOnly;
   const lastTap = useRef({ id: "", at: 0 });
@@ -396,14 +442,25 @@ export default function LogicSim() {
   /** The circuit of the open tab: the main canvas, or the component. This is what gets saved. */
   const realCircuit = active === MAIN ? main : (edits[active] ?? EMPTY);
   /** With the insides shown, every box is replaced by what it is made of and laid out again. */
-  const expanded = useMemo(() => {
-    if (!showInternals) return null;
-    const opened = expandView(realCircuit, lib);
-    return autoLayout(opened, lib, {
-      width: Math.max(stage.w, 1200),
-      height: stage.h,
-    });
-  }, [showInternals, realCircuit, lib, stage.w, stage.h]);
+  const view = useMemo(() => {
+    if (!showInternals && !showBasic) return null;
+    const groups: ViewGroup[] = [];
+    const opened = expandView(realCircuit, lib, !showInternals, groups);
+    // Locks belong to the real circuit: the view is always tidied from scratch.
+    const plain = {
+      ...opened,
+      parts: opened.parts.map(({ locked: _locked, ...rest }) => rest),
+    };
+    const bounds = { width: Math.max(stage.w, 1200), height: stage.h };
+    // The basic view keeps the frame of every component it opened, so the groups stay readable.
+    if (showBasic && groups.length > 0) {
+      const laid = autoLayoutGroups(plain, lib, bounds, groups);
+      return { circuit: laid.circuit, boxes: laid.boxes };
+    }
+    return { circuit: autoLayout(plain, lib, bounds), boxes: [] };
+  }, [showInternals, showBasic, realCircuit, lib, stage.w, stage.h]);
+  const expanded = view?.circuit ?? null;
+  const frames = view?.boxes ?? [];
   /** What is drawn: the circuit, or its insides. */
   const circuit = expanded ?? realCircuit;
   /** Inputs that have at least one wire, as "id:port". */
@@ -490,6 +547,7 @@ export default function LogicSim() {
     }
     const known = new Set([
       ...list.map((c) => c.id),
+      ...stored.map((c) => c.id),
       ...BUILTIN_GATES.map((c) => c.id),
     ]);
     const tabs = saved.tabs.filter((x) => known.has(x.id));
@@ -510,26 +568,45 @@ export default function LogicSim() {
   }, []);
   useEffect(() => {
     if (loaded.current)
-      localStorage.setItem(CANVASES_KEY, JSON.stringify(canvases));
+      localStorage.setItem(
+        CANVASES_KEY,
+        JSON.stringify(
+          canvases.map((c) => ({
+            ...c,
+            circuit: withoutSwitchState(c.circuit),
+          })),
+        ),
+      );
   }, [canvases]);
   useEffect(() => {
     if (!loaded.current) return;
     const saved: Saved = {
-      main,
-      tabs: openTabs.map((id) => ({ id, circuit: edits[id] ?? EMPTY })),
+      main: withoutSwitchState(main),
+      tabs: openTabs.map((id) => ({
+        id,
+        circuit: withoutSwitchState(edits[id] ?? EMPTY),
+      })),
       active,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
   }, [main, edits, openTabs, active]);
   useEffect(() => {
     if (loaded.current)
-      localStorage.setItem(COMPONENTS_KEY, JSON.stringify(components));
+      localStorage.setItem(
+        COMPONENTS_KEY,
+        JSON.stringify(
+          components.map((c) => ({
+            ...c,
+            circuit: withoutSwitchState(c.circuit),
+          })),
+        ),
+      );
   }, [components]);
 
   // What the gates held last time, per tab, so a loop (a latch) keeps its state while switches change.
   const memory = useRef(new Map<string, Map<string, boolean>>());
   const sim = useMemo(() => {
-    const key = `${active}${expanded ? "*" : ""}`;
+    const key = `${active}${expanded ? (showInternals ? "*" : "+") : ""}`;
     const result = simulate(circuit, lib, memory.current.get(key));
     memory.current.set(key, result.values);
     return result;
@@ -736,6 +813,48 @@ export default function LogicSim() {
             }));
           }
         }
+      } else if (d.type === "wire" && (d.count || d.bus)) {
+        // A whole group or bus dropped on a group of inputs, or on the boxes of an output bus: each source
+        // is wired to the target of the same place in the list.
+        // The nearest group or bus is the target, so brackets that touch each other are still reachable.
+        const hit = nearestTarget(
+          Array.from(
+            document.querySelectorAll<HTMLElement>(
+              "[data-in-group],[data-in-bus]",
+            ),
+          ),
+          e.clientX,
+          e.clientY,
+        );
+        if (hit) {
+          const group = hit.getAttribute("data-in-group");
+          const bus = hit.getAttribute("data-in-bus");
+          const targets = group
+            ? (() => {
+                const [to, start, count] = group.split(":");
+                return Array.from({ length: Number(count) }, (_, i) => ({
+                  id: to,
+                  port: Number(start) + i,
+                }));
+              })()
+            : (bus ?? "")
+                .split(",")
+                .filter(Boolean)
+                .map((id) => ({ id, port: 0 }));
+          const sources =
+            d.bus ??
+            Array.from({ length: d.count ?? 0 }, (_, i) => ({
+              id: d.from,
+              port: d.fromPort + i,
+            }));
+          if (sources.length !== targets.length) {
+            setInfo({ error: true, text: t.groupMismatch });
+          } else {
+            setCircuit((c) =>
+              connectBus(c, libRef.current, sources, targets, newId),
+            );
+          }
+        }
       } else if (d.type === "wire") {
         const target = document
           .elementFromPoint(e.clientX, e.clientY)
@@ -899,7 +1018,251 @@ export default function LogicSim() {
         });
     };
 
+  /** Starts a wire from a whole group of outputs: dropped on a group of inputs it joins them one by one. */
+  const onGroupPointerDown =
+    (part: Part, start: number, count: number) => (e: PointerEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (panningRef.current || e.button === 1) {
+        startPan(e);
+        return;
+      }
+      if (readOnlyRef.current) return;
+      const spot = outputPorts(part, libRef.current)[start];
+      if (spot)
+        track({
+          type: "wire",
+          from: part.id,
+          fromPort: start,
+          count,
+          x: spot.x,
+          y: spot.y,
+        });
+    };
+
+  /** Starts a wire from a bus on the canvas: its inputs, in order, go to a group or to an output bus. */
+  const onBusPointerDown = (members: Part[]) => (e: PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (panningRef.current || e.button === 1) {
+      startPan(e);
+      return;
+    }
+    if (readOnlyRef.current || members.length === 0) return;
+    const first = members[0];
+    const spot = outputPorts(first, libRef.current)[0];
+    if (spot)
+      track({
+        type: "wire",
+        from: first.id,
+        fromPort: 0,
+        count: members.length,
+        bus: members.map((p) => ({ id: p.id, port: 0 })),
+        x: spot.x,
+        y: spot.y,
+      });
+  };
+
+  /** The group or bus nearest to a point, within `reach` pixels. Brackets that touch are told apart by it. */
+  const nearestTarget = (
+    targets: HTMLElement[],
+    x: number,
+    y: number,
+    reach = 32,
+  ): HTMLElement | null => {
+    let best: HTMLElement | null = null;
+    let bestD = reach;
+    for (const el of targets) {
+      const r = el.getBoundingClientRect();
+      const d = Math.hypot(r.x + r.width / 2 - x, r.y + r.height / 2 - y);
+      if (d <= bestD) {
+        bestD = d;
+        best = el;
+      }
+    }
+    return best;
+  };
+
   const hasSelection = selected.parts.length > 0 || selected.wire !== null;
+  /** Turns the selected gates and components between left-to-right and top-to-bottom. */
+  const rotateSelected = () => {
+    if (readOnlyRef.current) return;
+    const ids = new Set(selectedRef.current.parts);
+    const turnable = circuitRef.current.parts.filter(
+      (p) => ids.has(p.id) && canRotate(p.kind),
+    );
+    if (turnable.length === 0) return;
+    const make = !turnable.every((p) => p.rotated === true);
+    const turn = new Set(turnable.map((p) => p.id));
+    setCircuit((c) => ({
+      ...c,
+      parts: c.parts.map((p) => {
+        if (!turn.has(p.id)) return p;
+        const { rotated: _old, ...rest } = p;
+        return make ? { ...rest, rotated: true } : rest;
+      }),
+    }));
+  };
+  /** Renames the selected boxes at once: the name typed is the base, and the boxes are named base0, base1...
+   * in the order they sit on the canvas (top to bottom, then left to right). */
+  const multiNameField = () => {
+    if (isBuiltin) return null;
+    const picked = circuit.parts
+      .filter((p) => selected.parts.includes(p.id))
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+    if (
+      picked.length < 2 ||
+      !picked.every((p) =>
+        ["input", "output", "pinIn", "pinOut"].includes(p.kind),
+      )
+    )
+      return null;
+    const shownBase = multiDraft ?? "";
+    const apply = (base: string) => {
+      const clash = picked.some((p, i) => {
+        const name = base.trim() ? `${base.trim()}${i}` : "";
+        return (
+          name !== "" &&
+          nameTaken(circuit, p.kind as "pinIn" | "pinOut", name, p.id)
+        );
+      });
+      if (clash) {
+        setMessage(t.duplicateInput);
+        return;
+      }
+      setMessage("");
+      const ids = new Map(picked.map((p, i) => [p.id, i]));
+      setCircuit((c) => ({
+        ...c,
+        parts: c.parts.map((p) => {
+          const i = ids.get(p.id);
+          if (i === undefined) return p;
+          const name = base.trim()
+            ? `${base.trim().slice(0, 20)}${i}`
+            : undefined;
+          return { ...p, name };
+        }),
+      }));
+    };
+    return (
+      <label class="ls-field">
+        <span>{t.nameField}</span>
+        <input
+          class="ls-input"
+          type="text"
+          maxLength={20}
+          placeholder={t.multiNamePlaceholder}
+          disabled={readOnly}
+          value={shownBase}
+          onInput={(e) => {
+            const value = (e.target as HTMLInputElement).value;
+            setMultiDraft(value);
+            apply(value);
+          }}
+          onBlur={() => setMultiDraft(null)}
+        />
+        <span class="ls-muted">{t.multiNameHint}</span>
+      </label>
+    );
+  };
+  /** The group the selected input or output boxes are in: typing a name puts them all in that group. */
+  const groupField = () => {
+    if (isBuiltin) return null;
+    const picked = circuit.parts.filter((p) => selected.parts.includes(p.id));
+    if (
+      picked.length === 0 ||
+      !picked.every((p) =>
+        ["pinIn", "pinOut", "input", "output"].includes(p.kind),
+      )
+    )
+      return null;
+    const shared = new Set(picked.map((p) => p.group ?? ""));
+    const names = [
+      ...new Set(
+        circuit.parts
+          .map((p) => p.group)
+          .filter((g): g is string => typeof g === "string" && g !== ""),
+      ),
+    ];
+    return (
+      <label class="ls-field">
+        <span>{t.groupField}</span>
+        <input
+          class="ls-input"
+          type="text"
+          maxLength={24}
+          list="ls-group-names"
+          placeholder={t.groupNone}
+          disabled={readOnly}
+          value={groupDraft ?? (shared.size === 1 ? [...shared][0] : "")}
+          onInput={(e) => {
+            const raw = (e.target as HTMLInputElement).value;
+            setGroupDraft(raw);
+            const group = raw.trim().slice(0, 24);
+            const ids = new Set(picked.map((p) => p.id));
+            setCircuit((c) => ({
+              ...c,
+              parts: c.parts.map((p) => {
+                if (!ids.has(p.id)) return p;
+                const { group: _old, ...rest } = p;
+                return group ? { ...rest, group } : rest;
+              }),
+            }));
+          }}
+          onBlur={() => setGroupDraft(null)}
+        />
+        <datalist id="ls-group-names">
+          {names.map((g) => (
+            <option key={g} value={g} />
+          ))}
+        </datalist>
+      </label>
+    );
+  };
+  /** The check that turns the selected parts to run top to bottom. */
+  const rotateCheck = () => {
+    const picked = circuit.parts.filter((p) => selected.parts.includes(p.id));
+    if (picked.length === 0 || !picked.every((p) => canRotate(p.kind)))
+      return null;
+    return (
+      <label class="ls-check">
+        <input
+          type="checkbox"
+          disabled={readOnly}
+          checked={picked.every((p) => p.rotated === true)}
+          onChange={rotateSelected}
+        />
+        <span>{t.rotatedField}</span>
+      </label>
+    );
+  };
+  /** The check that keeps the selected parts where they are when the canvas is auto-aligned. */
+  const lockCheck = () => {
+    const picked = circuit.parts.filter((p) => selected.parts.includes(p.id));
+    const all = picked.length > 0 && picked.every((p) => p.locked === true);
+    return (
+      <label class="ls-check">
+        <input
+          type="checkbox"
+          disabled={readOnly}
+          checked={all}
+          onChange={(e) => {
+            const locked = (e.target as HTMLInputElement).checked;
+            const ids = new Set(selected.parts);
+            setCircuit((c) => ({
+              ...c,
+              parts: c.parts.map((p) => {
+                if (!ids.has(p.id)) return p;
+                const { locked: _old, ...rest } = p;
+                return locked ? { ...rest, locked: true } : rest;
+              }),
+            }));
+          }}
+        />
+        <span>{t.lockedField}</span>
+      </label>
+    );
+  };
 
   /** The one selected switch, light or box, when it can be given a name. */
   const only =
@@ -943,6 +1306,9 @@ export default function LogicSim() {
   /** The component whose tab is open, or nothing on the main canvas. */
   const activeComponent =
     active === MAIN ? undefined : allDefs.find((c) => c.id === active);
+
+  /** The saved canvas whose tab is open, if the tab is one. */
+  const activeCanvas = canvases.find((c) => c.id === active);
 
   const renameComponent = (id: string, name: string) =>
     setComponents((list) =>
@@ -1015,6 +1381,8 @@ export default function LogicSim() {
           parts: circuitRef.current.parts.map((p) => p.id),
           wire: null,
         });
+      } else if (!mod && !e.altKey && key === "r") {
+        rotateSelected();
       } else if (e.key === "Escape") {
         setSelected(NOTHING);
       }
@@ -1049,10 +1417,18 @@ export default function LogicSim() {
 
   const clear = () => {
     if (readOnly) return;
-    if (realCircuit.parts.length === 0 || confirm(t.confirmClear)) {
+    const empty = () => {
       setCircuit(EMPTY);
       setSelected(NOTHING);
-    }
+    };
+    if (realCircuit.parts.length === 0) empty();
+    else ask(t.confirmClear, empty);
+  };
+
+  /** Asks a question in the page's own dialog; `yes` runs only on OK. */
+  const ask = (text: string, yes: () => void) => {
+    setOpenMenu(null);
+    setAsking({ text, yes });
   };
 
   // ── Components ──
@@ -1078,13 +1454,16 @@ export default function LogicSim() {
     if (refuseDuplicateNames(realCircuit)) return;
     const from = active;
     const id = newId();
-    const ordered = sortPins(realCircuit);
+    const ordered = withoutSwitchState(sortPins(realCircuit));
     setComponents((list) => [...list, { id, name, circuit: ordered }]);
+    // The canvas and a saved canvas stay as they are; a component's tab becomes the copy.
+    const stays = from === MAIN || isCanvasId(from);
     setEdits((all) => {
+      if (stays) return { ...all, [id]: ordered };
       const { [from]: _source, ...rest } = all;
       return { ...rest, [id]: ordered };
     });
-    setOpenTabs((tabs) => [...tabs.filter((x) => x !== from), id]);
+    setOpenTabs((tabs) => [...tabs.filter((x) => stays || x !== from), id]);
     if (from === MAIN) setMain(EMPTY);
     setActive(id);
     setSelected(NOTHING);
@@ -1093,29 +1472,26 @@ export default function LogicSim() {
     setNotice("");
   };
 
-  /** Asks for the name to save the canvas under, starting from the one it already has. */
+  /** Whether a tab is a saved canvas, which works like a component's tab. */
+  const isCanvasId = (id: string) => canvases.some((c) => c.id === id);
+
+  /** Asks for the name to save what is on screen as a canvas. From a canvas's own tab it starts from its
+   * name, to make a copy. */
   const askForCanvasName = () => {
     setOpenMenu(null);
     if (realCircuit.parts.length === 0) return;
+    const current = canvases.find((c) => c.id === active);
     setNamingFor("canvas");
-    setNaming(canvasName);
+    setNaming(current ? `${current.name} 2` : "");
     setMessage("");
   };
 
-  /** Starts an empty canvas. It asks first when what is on the canvas would be lost: something that is not
-   * saved in the browser as it is. */
-  const newCanvas = () => {
+  /** Asks for the name of a new, empty canvas. */
+  const askForNewCanvas = () => {
     setOpenMenu(null);
-    const saved = canvases.find((c) => c.name === canvasName);
-    const kept =
-      saved && JSON.stringify(saved.circuit) === JSON.stringify(main);
-    if (main.parts.length > 0 && !kept && !confirm(t.confirmNewCanvas)) return;
-    setMain(EMPTY);
-    setActive(MAIN);
-    setSelected(NOTHING);
-    setCanvasName("");
+    setNamingFor("newCanvas");
+    setNaming("");
     setMessage("");
-    setNotice("");
   };
 
   /** Asks for the name of a new, empty component. */
@@ -1144,50 +1520,62 @@ export default function LogicSim() {
     setNotice("");
   };
 
-  /** Saves the canvas in the browser under a name, like a component. A name already used is overwritten. */
+  /** A name for a canvas that no other canvas has: `name`, or `name 2`, `name 3`... */
+  const freeCanvasName = (name: string) => {
+    const taken = new Set(canvases.map((c) => c.name.trim().toLowerCase()));
+    let candidate = name;
+    for (let n = 2; taken.has(candidate.toLowerCase()); n++)
+      candidate = `${name} ${n}`;
+    return candidate;
+  };
+
+  /** Makes a new canvas with `circuit`, saved in the browser and open in a tab of its own. */
+  const addCanvas = (name: string, circuit: Circuit) => {
+    const made = { id: newId(), name, circuit: withoutSwitchState(circuit) };
+    setCanvases((list) => [...list, made]);
+    setOpenTabs((tabs) => [...tabs, made.id]);
+    setEdits((all) => ({ ...all, [made.id]: circuit }));
+    setActive(made.id);
+    setSelected(NOTHING);
+    setNaming(null);
+    setMessage("");
+    setNotice("");
+  };
+
+  /** Saves what is on screen as a new canvas under a name, and opens it in its own tab. */
   const saveCanvas = () => {
     const name = (naming ?? "").trim().slice(0, 40);
     if (!name) {
       setMessage(t.nameRequired);
       return;
     }
-    const same = canvases.find(
-      (c) => c.name.trim().toLowerCase() === name.toLowerCase(),
-    );
-    setCanvases((list) =>
-      same
-        ? list.map((c) =>
-            c.id === same.id ? { ...c, name, circuit: realCircuit } : c,
-          )
-        : [...list, { id: newId(), name, circuit: realCircuit }],
-    );
-    setCanvasName(name);
-    setNaming(null);
-    setMessage("");
+    addCanvas(freeCanvasName(name), realCircuit);
     setNotice(t.canvasSaved);
   };
 
-  /** Puts a saved canvas on the main canvas. It asks first when that would lose what is there. */
-  const openCanvas = (saved: Component) => {
-    const here = JSON.stringify(main);
-    if (
-      main.parts.length > 0 &&
-      here !== JSON.stringify(saved.circuit) &&
-      !confirm(t.confirmOpenCanvas)
-    )
+  /** Makes an empty canvas and opens it in a tab, ready to be built. */
+  const createCanvas = () => {
+    const name = (naming ?? "").trim().slice(0, 40);
+    if (!name) {
+      setMessage(t.nameRequired);
       return;
-    setMain(saved.circuit);
-    setActive(MAIN);
-    setSelected(NOTHING);
-    setCanvasName(saved.name);
-    setMessage("");
-    setNotice("");
+    }
+    addCanvas(freeCanvasName(name), EMPTY);
   };
 
-  const deleteCanvas = (saved: Component) => {
-    if (!confirm(t.confirmDeleteCanvas)) return;
-    setCanvases((list) => list.filter((c) => c.id !== saved.id));
-  };
+  /** Opens a saved canvas in a tab of its own, so several can be open together. */
+  const openCanvas = (saved: Component) => startEdit(saved);
+
+  const renameCanvas = (id: string, name: string) =>
+    setCanvases((list) =>
+      list.map((c) => (c.id === id ? { ...c, name: name.slice(0, 40) } : c)),
+    );
+
+  const deleteCanvas = (saved: Component) =>
+    ask(t.confirmDeleteCanvas, () => {
+      setCanvases((list) => list.filter((c) => c.id !== saved.id));
+      closeTab(saved.id, false);
+    });
 
   /** Asks for a name for a new component. A copy of a component starts from its own name. */
   const askForName = () => {
@@ -1201,9 +1589,30 @@ export default function LogicSim() {
   /** True when the tab holds edits that are not saved into the component yet. */
   const isDirty = (id: string) => {
     if (isBuiltinId(id)) return false;
-    const saved = lib.get(id)?.circuit;
-    return !!edits[id] && JSON.stringify(edits[id]) !== JSON.stringify(saved);
+    const saved =
+      lib.get(id)?.circuit ?? canvases.find((c) => c.id === id)?.circuit;
+    // Where the switches stand is not part of what is saved.
+    return (
+      !!edits[id] &&
+      JSON.stringify(withoutSwitchState(edits[id])) !==
+        JSON.stringify(saved && withoutSwitchState(saved))
+    );
   };
+
+  /** Moves an open tab to where another one is. The canvas tab stays first. */
+  const moveTab = (from: string, to: string) => {
+    if (from === to) return;
+    setOpenTabs((tabs) => {
+      const without = tabs.filter((x) => x !== from);
+      const at = without.indexOf(to);
+      if (at < 0 || !tabs.includes(from)) return tabs;
+      without.splice(at, 0, from);
+      return without;
+    });
+  };
+  /** The tab being dragged, and the tab it is over. */
+  const [dragTab, setDragTab] = useState<string | null>(null);
+  const [overTab, setOverTab] = useState<string | null>(null);
 
   const switchTab = (id: string) => {
     if (id === active) return;
@@ -1238,14 +1647,15 @@ export default function LogicSim() {
       `logic-components-${today()}.json`,
     );
     setMessage("");
-    setNotice(
-      [
+    setInfo({
+      error: false,
+      text: [
         components.length > 0 ? `${components.length} ${t.exportedCount}` : "",
         canvases.length > 0 ? `${canvases.length} ${t.exportedCanvases}` : "",
       ]
         .filter(Boolean)
         .join(" · "),
-    );
+    });
   };
 
   /** What the Save item does on its own: save the canvas under a name, or save the open component. */
@@ -1260,7 +1670,7 @@ export default function LogicSim() {
   const importFile = async (file: File) => {
     setNotice("");
     if (file.size > IMPORT_MAX_SIZE) {
-      setMessage(t.importInvalid);
+      setInfo({ error: true, text: t.importInvalid });
       return;
     }
     const result = importComponents(
@@ -1270,20 +1680,23 @@ export default function LogicSim() {
       canvases,
     );
     if (result.ok === false) {
-      setMessage(
-        result.error === "newer"
-          ? t.importNewer
-          : result.error === "empty"
-            ? t.importEmpty
-            : t.importInvalid,
-      );
+      setInfo({
+        error: true,
+        text:
+          result.error === "newer"
+            ? t.importNewer
+            : result.error === "empty"
+              ? t.importEmpty
+              : t.importInvalid,
+      });
       return;
     }
     setComponents(result.components);
     setCanvases(result.canvases);
     setMessage("");
-    setNotice(
-      [
+    setInfo({
+      error: false,
+      text: [
         result.added > 0 ? `${result.added} ${t.importedCount}` : "",
         result.addedCanvases > 0
           ? `${result.addedCanvases} ${t.importedCanvases}`
@@ -1295,7 +1708,7 @@ export default function LogicSim() {
       ]
         .filter(Boolean)
         .join(" · "),
-    );
+    });
   };
 
   /** Opens a component in its own tab, or goes to the tab if it is already open. */
@@ -1307,8 +1720,11 @@ export default function LogicSim() {
     switchTab(component.id);
   };
 
-  const closeTab = (id: string, ask = true) => {
-    if (ask && isDirty(id) && !confirm(t.confirmDiscard)) return;
+  const closeTab = (id: string, check = true) => {
+    if (check && isDirty(id)) {
+      ask(t.confirmDiscard, () => closeTab(id, false));
+      return;
+    }
     setOpenTabs((tabs) => tabs.filter((x) => x !== id));
     setEdits((all) => {
       const { [id]: _gone, ...rest } = all;
@@ -1327,12 +1743,23 @@ export default function LogicSim() {
   const saveTab = (id: string) => {
     const typed = edits[id];
     if (!typed || isBuiltinId(id)) return;
+    if (isCanvasId(id)) {
+      // A saved canvas is only its drawing: nothing else depends on its ports.
+      setCanvases((list) =>
+        list.map((c) =>
+          c.id === id ? { ...c, circuit: withoutSwitchState(typed) } : c,
+        ),
+      );
+      setMessage("");
+      setNotice(t.canvasSaved);
+      return;
+    }
     if (refuseDuplicateNames(typed)) return;
     if (usesComponent(typed, lib, id)) {
       setMessage(t.cycle);
       return;
     }
-    const edited = sortPins(typed);
+    const edited = withoutSwitchState(sortPins(typed));
     const before = lib.get(id)?.circuit;
     const remaps = new Map(before ? [[id, portRemap(before, edited)]] : []);
     const follow = (c: Circuit) => remapPorts(c, remaps);
@@ -1364,35 +1791,48 @@ export default function LogicSim() {
     setMessage("");
   };
 
-  const deleteComponent = (component: Component) => {
-    if (!confirm(t.confirmDeleteComponent)) return;
-    setComponents((list) =>
-      list
-        .filter((c) => c.id !== component.id)
-        .map((c) => ({
-          ...c,
-          circuit: removeComponentInstances(c.circuit, component.id),
-        })),
-    );
-    setMain((m) => removeComponentInstances(m, component.id));
-    setEdits((all) =>
-      Object.fromEntries(
-        Object.entries(all)
-          .filter(([k]) => k !== component.id)
-          .map(([k, v]) => [k, removeComponentInstances(v, component.id)]),
-      ),
-    );
-    setOpenTabs((tabs) => tabs.filter((x) => x !== component.id));
-    if (activeRef.current === component.id) setActive(MAIN);
-    setSelected(NOTHING);
-  };
+  const deleteComponent = (component: Component) =>
+    ask(t.confirmDeleteComponent, () => {
+      setComponents((list) =>
+        list
+          .filter((c) => c.id !== component.id)
+          .map((c) => ({
+            ...c,
+            circuit: removeComponentInstances(c.circuit, component.id),
+          })),
+      );
+      setMain((m) => removeComponentInstances(m, component.id));
+      setEdits((all) =>
+        Object.fromEntries(
+          Object.entries(all)
+            .filter(([k]) => k !== component.id)
+            .map(([k, v]) => [k, removeComponentInstances(v, component.id)]),
+        ),
+      );
+      setOpenTabs((tabs) => tabs.filter((x) => x !== component.id));
+      if (activeRef.current === component.id) setActive(MAIN);
+      setSelected(NOTHING);
+    });
 
-  // A component cannot be placed inside itself, so its own tab does not offer it.
-  const listed = components.filter((c) => c.id !== active);
+  // Every component stays in the list. The one open in a tab is shown faded and cannot be dragged onto
+  // its own canvas, since a component cannot be placed inside itself.
+  const listed = components;
 
-  const wirePath = (x1: number, y1: number, x2: number, y2: number) => {
+  /** A wire leaves an output to the right, or downwards from a turned part, and enters an input from
+   * the left, or from above into a turned part. */
+  const wirePath = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    down1 = false,
+    down2 = false,
+  ) => {
     const dx = Math.max(40, Math.abs(x2 - x1) / 2);
-    return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+    const dy = Math.max(40, Math.abs(y2 - y1) / 2);
+    const c1 = down1 ? `${x1} ${y1 + dy}` : `${x1 + dx} ${y1}`;
+    const c2 = down2 ? `${x2} ${y2 - dy}` : `${x2 - dx} ${y2}`;
+    return `M ${x1} ${y1} C ${c1}, ${c2}, ${x2} ${y2}`;
   };
 
   const partById = (id: string) => circuit.parts.find((p) => p.id === id);
@@ -1421,7 +1861,7 @@ export default function LogicSim() {
                     type="button"
                     role="menuitem"
                     class="ls-menu-item"
-                    onClick={newCanvas}
+                    onClick={askForNewCanvas}
                   >
                     {t.newCanvas}
                   </button>
@@ -1447,13 +1887,25 @@ export default function LogicSim() {
                   >
                     {active === MAIN ? t.saveCanvas : t.save}
                   </button>
+                  {isCanvasId(active) && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="ls-menu-item"
+                      onClick={askForCanvasName}
+                    >
+                      {t.saveAsNewCanvas}
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="menuitem"
                     class="ls-menu-item"
                     onClick={askForName}
                   >
-                    {active === MAIN ? t.saveAsComponent : t.saveAsNew}
+                    {active === MAIN || isCanvasId(active)
+                      ? t.saveAsComponent
+                      : t.saveAsNew}
                   </button>
                   <div class="ls-menu-sep" role="separator" />
                   <button
@@ -1557,6 +2009,7 @@ export default function LogicSim() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (namingFor === "canvas") saveCanvas();
+                else if (namingFor === "newCanvas") createCanvas();
                 else if (namingFor === "newComponent") createComponent();
                 else saveAsComponent();
               }}
@@ -1565,17 +2018,23 @@ export default function LogicSim() {
               }}
             >
               <h2 id="ls-modal-title" class="ls-modal-title">
-                {namingFor === "canvas" ? t.canvasNameLabel : t.nameLabel}
+                {namingFor === "canvas" || namingFor === "newCanvas"
+                  ? t.canvasNameLabel
+                  : t.nameLabel}
               </h2>
               <input
                 class="ls-input"
                 type="text"
                 maxLength={40}
                 placeholder={
-                  namingFor === "canvas" ? t.canvasNameLabel : t.nameLabel
+                  namingFor === "canvas" || namingFor === "newCanvas"
+                    ? t.canvasNameLabel
+                    : t.nameLabel
                 }
                 aria-label={
-                  namingFor === "canvas" ? t.canvasNameLabel : t.nameLabel
+                  namingFor === "canvas" || namingFor === "newCanvas"
+                    ? t.canvasNameLabel
+                    : t.nameLabel
                 }
                 ref={nameInputRef}
                 value={naming}
@@ -1597,6 +2056,83 @@ export default function LogicSim() {
           </div>
         )}
 
+        {asking && (
+          <div
+            class="ls-modal-backdrop"
+            onPointerDown={(e) => {
+              if (e.target === e.currentTarget) setAsking(null);
+            }}
+          >
+            <div
+              class="ls-modal"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="ls-ask-text"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setAsking(null);
+              }}
+            >
+              <p id="ls-ask-text" class="ls-modal-title">
+                {asking.text}
+              </p>
+              <div class="ls-modal-actions">
+                <button
+                  type="button"
+                  class="ls-btn"
+                  onClick={() => setAsking(null)}
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="button"
+                  class="ls-run"
+                  ref={askOkRef}
+                  onClick={() => {
+                    const yes = asking.yes;
+                    setAsking(null);
+                    yes();
+                  }}
+                >
+                  {t.confirmOk}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {info && (
+          <div
+            class="ls-modal-backdrop"
+            onPointerDown={(e) => {
+              if (e.target === e.currentTarget) setInfo(null);
+            }}
+          >
+            <div
+              class="ls-modal"
+              role={info.error ? "alertdialog" : "dialog"}
+              aria-modal="true"
+              aria-labelledby="ls-info-text"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setInfo(null);
+              }}
+            >
+              <p id="ls-info-text" class="ls-modal-title">
+                {info.text}
+              </p>
+              <div class="ls-modal-actions">
+                <button
+                  type="button"
+                  class="ls-run"
+                  ref={infoOkRef}
+                  onClick={() => setInfo(null)}
+                >
+                  {t.confirmOk}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {message && (
           <p class="ls-warn" role="alert">
             {message}
@@ -1608,7 +2144,20 @@ export default function LogicSim() {
           </p>
         )}
 
-        <div class="ls-tabs" role="tablist">
+        <div
+          class="ls-tabs"
+          role="tablist"
+          data-lenis-prevent
+          onWheel={(e) => {
+            // A wheel turned up or down moves the tabs sideways, as a mouse does on a horizontal list.
+            const el = e.currentTarget as HTMLElement;
+            if (el.scrollWidth <= el.clientWidth) return;
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+              e.preventDefault();
+              el.scrollLeft += e.deltaY;
+            }
+          }}
+        >
           <button
             type="button"
             role="tab"
@@ -1619,9 +2168,37 @@ export default function LogicSim() {
             {t.canvasTab}
           </button>
           {openTabs.map((id) => {
-            const name = allDefs.find((c) => c.id === id)?.name ?? "?";
+            const name =
+              allDefs.find((c) => c.id === id)?.name ??
+              canvases.find((c) => c.id === id)?.name ??
+              "?";
             return (
-              <div class="ls-tab-wrap" key={id}>
+              <div
+                class={`ls-tab-wrap${overTab === id && dragTab && dragTab !== id ? " ls-tab-over" : ""}`}
+                key={id}
+                draggable
+                onDragStart={(e) => {
+                  setDragTab(id);
+                  e.dataTransfer?.setData("text/plain", id);
+                  if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+                }}
+                onDragOver={(e) => {
+                  if (!dragTab) return;
+                  e.preventDefault();
+                  setOverTab(id);
+                }}
+                onDragLeave={() => setOverTab((o) => (o === id ? null : o))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragTab) moveTab(dragTab, id);
+                  setDragTab(null);
+                  setOverTab(null);
+                }}
+                onDragEnd={() => {
+                  setDragTab(null);
+                  setOverTab(null);
+                }}
+              >
                 <button
                   type="button"
                   role="tab"
@@ -1669,16 +2246,24 @@ export default function LogicSim() {
           <span class="ls-palette-title">{t.componentsTitle}</span>
         )}
         {listed.map((component) => (
-          <div class="ls-component" key={component.id}>
+          <div
+            class={`ls-component${component.id === active ? " ls-component-open" : ""}`}
+            key={component.id}
+          >
             <button
               type="button"
-              class="ls-chip ls-chip-custom"
-              title={component.name}
-              onPointerDown={onPalettePointerDown(
-                "custom",
-                component.name,
-                component.id,
-              )}
+              class={`ls-chip ls-chip-custom${component.basic ? " ls-chip-basic" : ""}`}
+              disabled={component.id === active}
+              title={
+                component.basic
+                  ? `${component.name} · ${t.basicField}`
+                  : component.name
+              }
+              onPointerDown={
+                component.id === active
+                  ? undefined
+                  : onPalettePointerDown("custom", component.name, component.id)
+              }
             >
               {component.name}
             </button>
@@ -1778,7 +2363,14 @@ export default function LogicSim() {
               const key = outputKey(from, w.fromPort ?? 0, lib);
               const on = key !== null && live?.values.get(key) === true;
               const isSelected = selected.wire === w.id;
-              const d = wirePath(a.x, a.y, b.x, b.y);
+              const d = wirePath(
+                a.x,
+                a.y,
+                b.x,
+                b.y,
+                isTurned(from),
+                isTurned(to),
+              );
               return (
                 <g key={w.id}>
                   <path
@@ -1808,12 +2400,29 @@ export default function LogicSim() {
                 const a = from && outputPorts(from, lib)[drag.fromPort];
                 return a ? (
                   <path
-                    d={wirePath(a.x, a.y, drag.x, drag.y)}
+                    d={wirePath(a.x, a.y, drag.x, drag.y, isTurned(from))}
                     class="ls-wire ls-draft"
                   />
                 ) : null;
               })()}
 
+            {frames.map((frame) => (
+              <g
+                key={frame.id}
+                class={`ls-frame ls-frame-${Math.min(frame.depth, 3)}`}
+              >
+                <rect
+                  x={frame.x}
+                  y={frame.y}
+                  width={frame.width}
+                  height={frame.height}
+                  rx={12}
+                />
+                <text x={frame.x + 10} y={frame.y + 16} class="ls-frame-name">
+                  {frame.name.slice(0, 24)}
+                </text>
+              </g>
+            ))}
             {circuit.parts.map((part) => {
               const h = partHeight(part, lib);
               const w = partWidth(part, lib);
@@ -1822,6 +2431,19 @@ export default function LogicSim() {
                   ? lib.get(part.component ?? "")
                   : undefined;
               const value = live?.values.get(part.id) === true;
+              // A turned part is drawn as usual and then flipped over its diagonal: the left edge becomes
+              // the top edge. `frame` is the size it is drawn at before that.
+              const turned = isTurned(part);
+              const frame = frameSize(part, lib);
+              const flip = turned
+                ? `matrix(0 1 1 0 ${part.x - part.y} ${part.y - part.x})`
+                : undefined;
+              // With a gate icon, or turned, the name is over the part and the edit button sits next to it.
+              const named = !!def && (!!def.icon || turned);
+              const editX = named
+                ? part.x + w / 2 + Math.min(def.name.length, 22) * 3.4 + 14
+                : part.x + w - 16;
+              const editY = named ? part.y - (turned ? 18 : 6) : part.y + 11;
               const isSelected = selected.parts.includes(part.id);
               const showsValue =
                 part.kind === "input" ||
@@ -1840,7 +2462,7 @@ export default function LogicSim() {
                       width={w}
                       height={h}
                       rx={10}
-                      class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}${GATE_KINDS.includes(part.kind) || PIECE_KINDS.includes(part.kind) || part.kind === "bjt" ? " ls-gate-hit" : ""}`}
+                      class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}${GATE_KINDS.includes(part.kind) || PIECE_KINDS.includes(part.kind) || part.kind === "bjt" || def?.icon ? " ls-gate-hit" : ""}`}
                     />
                     {part.kind === "display" || part.kind === "display8" ? (
                       <>
@@ -1945,33 +2567,89 @@ export default function LogicSim() {
                       </>
                     ) : part.kind === "custom" && def ? (
                       <>
-                        <text
-                          x={part.x + 12}
-                          y={part.y + PART_HEADER / 2 + 1}
-                          class="ls-label ls-title-text"
-                        >
-                          {def.name.slice(0, 22)}
-                        </text>
-                        {inputPorts(part, lib).map((p, i) => (
+                        {def.icon ? (
+                          <g transform={flip}>
+                            <GateSymbol
+                              kind={def.icon}
+                              x={part.x}
+                              y={part.y}
+                              h={frame.height}
+                              width={frame.width}
+                              selected={isSelected}
+                              on={
+                                live?.values.get(
+                                  outputKey(part, 0, lib) ?? "",
+                                ) === true
+                              }
+                              inputYs={flatInputPorts(part, lib).map(
+                                (p) => p.y,
+                              )}
+                              outputYs={flatOutputPorts(part, lib).map(
+                                (p) => p.y,
+                              )}
+                            />
+                          </g>
+                        ) : turned ? null : (
                           <text
-                            key={`in${i}`}
-                            x={p.x + 14}
-                            y={p.y}
-                            class="ls-pin ls-pin-in"
+                            x={part.x + 12}
+                            y={part.y + PART_HEADER / 2 + 1}
+                            class="ls-label ls-title-text"
                           >
-                            {pinText(pinsIn(def.circuit)[i], i)}
+                            {def.name.slice(0, 22)}
                           </text>
-                        ))}
-                        {outputPorts(part, lib).map((p, i) => (
+                        )}
+                        {(def.icon || turned) && (
                           <text
-                            key={`out${i}`}
-                            x={p.x - 14}
-                            y={p.y}
-                            class="ls-pin ls-pin-out"
+                            x={part.x + w / 2}
+                            y={part.y - (turned ? 18 : 6)}
+                            class="ls-label ls-icon-name"
                           >
-                            {pinText(pinsOut(def.circuit)[i], i)}
+                            {def.name.slice(0, 22)}
                           </text>
-                        ))}
+                        )}
+                        {inputPorts(part, lib).map((p, i) => {
+                          // Turned, the names read downwards from the top edge, beside the lead.
+                          const x = turned
+                            ? p.x + (def.icon ? 9 : 0)
+                            : p.x + 14;
+                          const y = turned
+                            ? p.y + 14
+                            : p.y - (def.icon ? 9 : 0);
+                          return (
+                            <text
+                              key={`in${i}`}
+                              x={x}
+                              y={y}
+                              transform={
+                                turned ? `rotate(90 ${x} ${y})` : undefined
+                              }
+                              class="ls-pin ls-pin-in"
+                            >
+                              {pinText(pinsIn(def.circuit)[i], i)}
+                            </text>
+                          );
+                        })}
+                        {outputPorts(part, lib).map((p, i) => {
+                          const x = turned
+                            ? p.x + (def.icon ? 9 : 0)
+                            : p.x - 14;
+                          const y = turned
+                            ? p.y - 14
+                            : p.y - (def.icon ? 9 : 0);
+                          return (
+                            <text
+                              key={`out${i}`}
+                              x={x}
+                              y={y}
+                              transform={
+                                turned ? `rotate(90 ${x} ${y})` : undefined
+                              }
+                              class="ls-pin ls-pin-out"
+                            >
+                              {pinText(pinsOut(def.circuit)[i], i)}
+                            </text>
+                          );
+                        })}
                       </>
                     ) : part.kind === "bjt" ? (
                       <BjtSymbol
@@ -1990,14 +2668,16 @@ export default function LogicSim() {
                         on={value}
                       />
                     ) : GATE_KINDS.includes(part.kind) ? (
-                      <GateSymbol
-                        kind={part.kind as SymbolKind}
-                        x={part.x}
-                        y={part.y}
-                        h={h}
-                        selected={isSelected}
-                        on={value}
-                      />
+                      <g transform={flip}>
+                        <GateSymbol
+                          kind={part.kind as SymbolKind}
+                          x={part.x}
+                          y={part.y}
+                          h={frame.height}
+                          selected={isSelected}
+                          on={value}
+                        />
+                      </g>
                     ) : (
                       <text
                         x={part.x + w / 2}
@@ -2032,6 +2712,78 @@ export default function LogicSim() {
                       />
                     );
                   })}
+                  {portGroups(part, lib).map((g) => {
+                    // A bracket along the ports of a group, with a handle on it: dragging from the handle
+                    // of outputs onto the handle of inputs joins them one by one.
+                    const ports = (
+                      g.dir === "in"
+                        ? inputPorts(part, lib)
+                        : outputPorts(part, lib)
+                    ).slice(g.start, g.start + g.count);
+                    if (ports.length === 0) return null;
+                    const nx = turned ? 0 : g.dir === "in" ? -1 : 1;
+                    const ny = turned ? (g.dir === "in" ? -1 : 1) : 0;
+                    const reach = 16;
+                    const first = ports[0];
+                    const last = ports[ports.length - 1];
+                    const mx = (first.x + last.x) / 2 + nx * reach;
+                    const my = (first.y + last.y) / 2 + ny * reach;
+                    const key = `${g.dir}${g.start}`;
+                    return (
+                      <g key={`group${key}`} class="ls-group">
+                        <path
+                          class="ls-group-bracket"
+                          d={`M ${first.x} ${first.y} L ${first.x + nx * reach} ${first.y + ny * reach} L ${last.x + nx * reach} ${last.y + ny * reach} L ${last.x} ${last.y}`}
+                        />
+                        {g.name && (
+                          <text
+                            x={mx + nx * 12}
+                            y={my + ny * 12}
+                            class="ls-group-name"
+                            transform={
+                              turned
+                                ? undefined
+                                : `rotate(-90 ${mx + nx * 12} ${my + ny * 12})`
+                            }
+                          >
+                            {g.name.slice(0, 16)}
+                          </text>
+                        )}
+                        <rect
+                          x={mx - 7}
+                          y={my - 7}
+                          width={14}
+                          height={14}
+                          rx={3}
+                          class="ls-group-handle"
+                          data-in-group={
+                            g.dir === "in"
+                              ? `${part.id}:${g.start}:${g.count}`
+                              : undefined
+                          }
+                          onPointerDown={
+                            g.dir === "out"
+                              ? onGroupPointerDown(part, g.start, g.count)
+                              : undefined
+                          }
+                        >
+                          <title>
+                            {g.name || t.groupDefault} · {g.count}
+                          </title>
+                        </rect>
+                      </g>
+                    );
+                  })}
+                  {part.locked && (
+                    <text
+                      x={part.x + 4}
+                      y={part.y - 4}
+                      class="ls-lock"
+                      aria-label={t.lockedField}
+                    >
+                      🔒
+                    </text>
+                  )}
                   {part.kind === "custom" && (
                     <g
                       class="ls-edit"
@@ -2044,8 +2796,8 @@ export default function LogicSim() {
                       }}
                     >
                       <title>{t.edit}</title>
-                      <circle cx={part.x + w - 16} cy={part.y + 11} r={8} />
-                      <text x={part.x + w - 16} y={part.y + 11}>
+                      <circle cx={editX} cy={editY} r={8} />
+                      <text x={editX} y={editY}>
                         ✎
                       </text>
                     </g>
@@ -2054,6 +2806,63 @@ export default function LogicSim() {
               );
             })}
 
+            {!readOnly &&
+              canvasBuses(circuit).map((bus) => {
+                const spots = bus.members
+                  .map((p) =>
+                    bus.kind === "input"
+                      ? outputPorts(p, lib)[0]
+                      : inputPorts(p, lib)[0],
+                  )
+                  .filter((q): q is { x: number; y: number } => !!q);
+                if (spots.length === 0) return null;
+                const dir = bus.kind === "input" ? 1 : -1;
+                const edge =
+                  bus.kind === "input"
+                    ? Math.max(...spots.map((q) => q.x))
+                    : Math.min(...spots.map((q) => q.x));
+                const top = Math.min(...spots.map((q) => q.y));
+                const bottom = Math.max(...spots.map((q) => q.y));
+                const reach = 16;
+                const bx = edge + dir * reach;
+                const mid = (top + bottom) / 2;
+                return (
+                  <g
+                    key={`bus-${bus.kind}-${bus.name}`}
+                    class="ls-group ls-bus"
+                  >
+                    <path
+                      class="ls-group-bracket"
+                      d={`M ${edge} ${top} L ${bx} ${top} L ${bx} ${bottom} L ${edge} ${bottom}`}
+                    />
+                    <text x={bx} y={top - 10} class="ls-group-name">
+                      {bus.name.slice(0, 16)}
+                    </text>
+                    <rect
+                      x={bx - 7}
+                      y={mid - 7}
+                      width={14}
+                      height={14}
+                      rx={3}
+                      class="ls-group-handle"
+                      data-in-bus={
+                        bus.kind === "output"
+                          ? bus.members.map((p) => p.id).join(",")
+                          : undefined
+                      }
+                      onPointerDown={
+                        bus.kind === "input"
+                          ? onBusPointerDown(bus.members)
+                          : undefined
+                      }
+                    >
+                      <title>
+                        {bus.name} · {bus.members.length}
+                      </title>
+                    </rect>
+                  </g>
+                );
+              })}
             {drag?.type === "box" && drag.moved && (
               <rect
                 x={Math.min(drag.x1, drag.x2)}
@@ -2074,6 +2883,29 @@ export default function LogicSim() {
             <strong>
               {activeComponent ? t.componentSettings : t.canvasSettings}
             </strong>
+            {activeCanvas && (
+              <label class="ls-field">
+                <span>{t.nameField}</span>
+                <input
+                  class="ls-input"
+                  type="text"
+                  maxLength={40}
+                  value={renameDraft ?? activeCanvas.name}
+                  aria-invalid={renameDraft !== null && !renameDraft.trim()}
+                  onInput={(e) => {
+                    const value = (e.target as HTMLInputElement).value;
+                    setRenameDraft(value);
+                    if (value.trim()) renameCanvas(activeCanvas.id, value);
+                  }}
+                  onBlur={() => setRenameDraft(null)}
+                />
+                {renameDraft !== null && !renameDraft.trim() && (
+                  <span class="ls-error" role="alert">
+                    {t.nameRequired}
+                  </span>
+                )}
+              </label>
+            )}
             {activeComponent && (
               <label class="ls-field">
                 <span>{t.nameField}</span>
@@ -2100,16 +2932,77 @@ export default function LogicSim() {
                 )}
               </label>
             )}
+            {activeComponent && (
+              <label class="ls-field">
+                <span>{t.iconField}</span>
+                <select
+                  disabled={readOnly}
+                  value={activeComponent.icon ?? ""}
+                  onChange={(e) => {
+                    const value = (e.target as HTMLSelectElement).value;
+                    setComponents((list) =>
+                      list.map((c) => {
+                        if (c.id !== activeComponent.id) return c;
+                        const { icon: _old, ...rest } = c;
+                        return value
+                          ? { ...rest, icon: value as ComponentIcon }
+                          : rest;
+                      }),
+                    );
+                  }}
+                >
+                  <option value="">{t.iconNone}</option>
+                  {COMPONENT_ICONS.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {t[kind]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {activeComponent && (
+              <label class="ls-check">
+                <input
+                  type="checkbox"
+                  disabled={readOnly}
+                  checked={activeComponent.basic === true}
+                  onChange={(e) => {
+                    const basic = (e.target as HTMLInputElement).checked;
+                    setComponents((list) =>
+                      list.map((c) => {
+                        if (c.id !== activeComponent.id) return c;
+                        const { basic: _old, ...rest } = c;
+                        return basic ? { ...rest, basic: true } : rest;
+                      }),
+                    );
+                  }}
+                />
+                <span>{t.basicField}</span>
+              </label>
+            )}
             <label class="ls-check">
               <input
                 type="checkbox"
                 checked={showInternals}
                 onChange={(e) => {
                   setShowInternals((e.target as HTMLInputElement).checked);
+                  setShowBasic(false);
                   setSelected(NOTHING);
                 }}
               />
               <span>{t.showInternals}</span>
+            </label>
+            <label class="ls-check">
+              <input
+                type="checkbox"
+                checked={showBasic}
+                onChange={(e) => {
+                  setShowBasic((e.target as HTMLInputElement).checked);
+                  setShowInternals(false);
+                  setSelected(NOTHING);
+                }}
+              />
+              <span>{t.showBasic}</span>
             </label>
             <dl class="ls-ports">
               <dt>{t.partsCount}</dt>
@@ -2138,9 +3031,11 @@ export default function LogicSim() {
             <p class="ls-muted">
               {isBuiltin
                 ? t.builtinNote
-                : showInternals
-                  ? t.internalsNote
-                  : t.nothingSelected}
+                : showBasic
+                  ? t.basicNote
+                  : showInternals
+                    ? t.internalsNote
+                    : t.nothingSelected}
             </p>
           </>
         )}
@@ -2162,6 +3057,10 @@ export default function LogicSim() {
             <strong>
               {selected.parts.length} {t.partsSelected}
             </strong>
+            {lockCheck()}
+            {rotateCheck()}
+            {multiNameField()}
+            {groupField()}
             <button
               type="button"
               class="ls-btn"
@@ -2183,6 +3082,9 @@ export default function LogicSim() {
                 <strong>
                   {def ? def.name : kindLabel(only.kind as Named)}
                 </strong>
+                {lockCheck()}
+                {rotateCheck()}
+                {groupField()}
                 {nameable && (
                   <label class="ls-field">
                     <span>{t.nameField}</span>

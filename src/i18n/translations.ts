@@ -122,19 +122,23 @@ export interface Translations {
     edit: string;
     saveCanvas: string;
     saveAsNew: string;
+    saveAsNewCanvas: string;
     menuFile: string;
     menuComponents: string;
     canvasSaved: string;
     canvasesTitle: string;
     newCanvas: string;
     showInternals: string;
+    showBasic: string;
     internalsNote: string;
+    basicNote: string;
     toolsLabel: string;
     toolSelect: string;
     toolPan: string;
     toolPanHint: string;
     newComponent: string;
     confirmNewCanvas: string;
+    confirmOk: string;
     canvasNameLabel: string;
     confirmOpenCanvas: string;
     confirmDeleteCanvas: string;
@@ -170,6 +174,17 @@ export interface Translations {
     openInside: string;
     builtinNote: string;
     power: string;
+    iconField: string;
+    basicField: string;
+    lockedField: string;
+    groupField: string;
+    groupNone: string;
+    groupDefault: string;
+    groupMismatch: string;
+    multiNamePlaceholder: string;
+    multiNameHint: string;
+    rotatedField: string;
+    iconNone: string;
     clock: string;
     clockSpeed: string;
     clockStopped: string;
@@ -405,12 +420,16 @@ export const translations: Record<Language, Translations> = {
       edit: "Edit",
       saveCanvas: "Save canvas…",
       saveAsNew: "Save as new component…",
+      saveAsNewCanvas: "Save as new canvas…",
       menuFile: "File",
       menuComponents: "Components",
       canvasSaved: "Canvas saved in this browser",
       canvasesTitle: "Canvases",
       newCanvas: "New canvas",
       showInternals: "Show internals",
+      showBasic: "Show basic",
+      basicNote:
+        "Every box is opened until the components marked as basic (an AND, an OR...), which stay closed. This is only a view: turn the check off to edit. The input switches still work.",
       internalsNote:
         "Every box is opened up to its transistors, to see how much is inside. This is only a view: turn the check off to edit. The input switches still work.",
       toolsLabel: "Canvas tools",
@@ -419,6 +438,7 @@ export const translations: Record<Language, Translations> = {
       toolPanHint:
         "Drag the canvas to move around. Holding Space or the middle button does the same.",
       newComponent: "New component",
+      confirmOk: "OK",
       confirmNewCanvas:
         "Start a new canvas? What is on the canvas now is not saved and will be lost.",
       canvasNameLabel: "Canvas name",
@@ -458,6 +478,17 @@ export const translations: Record<Language, Translations> = {
       builtinNote:
         "This is how the gate is built. Flip the switches to see the current go through. It cannot be changed here: use Save as new component to make a copy of your own.",
       power: "Power supply",
+      iconField: "Icon",
+      basicField: "Basic component",
+      lockedField: "Locked (auto-align does not move it)",
+      groupField: "Group",
+      groupNone: "No group",
+      groupDefault: "All the bits",
+      groupMismatch: "Both groups need the same number of ports.",
+      multiNamePlaceholder: "Base name",
+      multiNameHint: "Each box gets the name and a number: NAME0, NAME1…",
+      rotatedField: "Vertical (inputs on top) · R",
+      iconNone: "None (box with its name)",
       clock: "Clock",
       clockSpeed: "Speed",
       clockStopped: "Stopped",
@@ -696,12 +727,16 @@ export const translations: Record<Language, Translations> = {
       edit: "Editar",
       saveCanvas: "Guardar lienzo…",
       saveAsNew: "Guardar como componente nuevo…",
+      saveAsNewCanvas: "Guardar como lienzo nuevo…",
       menuFile: "Archivo",
       menuComponents: "Componentes",
       canvasSaved: "Lienzo guardado en este navegador",
       canvasesTitle: "Lienzos",
       newCanvas: "Nuevo lienzo",
       showInternals: "Ver por dentro",
+      showBasic: "Ver básicos",
+      basicNote:
+        "Cada caja se abre hasta llegar a los componentes marcados como básicos (un AND, un OR...), que se quedan cerrados. Es solo una vista: desmarca para editar. Los interruptores siguen funcionando.",
       internalsNote:
         "Cada caja se abre hasta sus transistores, para ver cuánto hay adentro. Es solo una vista: quita la marca para editar. Los interruptores de entrada siguen funcionando.",
       toolsLabel: "Herramientas del lienzo",
@@ -710,6 +745,7 @@ export const translations: Record<Language, Translations> = {
       toolPanHint:
         "Arrastra el lienzo para recorrerlo. Mantener Espacio o el botón central hace lo mismo.",
       newComponent: "Nuevo componente",
+      confirmOk: "Aceptar",
       confirmNewCanvas:
         "¿Empezar un lienzo nuevo? Lo que hay ahora en el lienzo no está guardado y se perderá.",
       canvasNameLabel: "Nombre del lienzo",
@@ -751,6 +787,18 @@ export const translations: Record<Language, Translations> = {
       builtinNote:
         "Así está hecha la compuerta. Cambia los interruptores para ver pasar la corriente. Aquí no se puede modificar: usa Guardar como componente nuevo para hacerte una copia propia.",
       power: "Fuente de alimentación",
+      iconField: "Icono",
+      basicField: "Componente básico",
+      lockedField: "Bloqueado (alinear no lo mueve)",
+      groupField: "Grupo",
+      groupNone: "Sin grupo",
+      groupDefault: "Todos los bits",
+      groupMismatch: "Los dos grupos necesitan la misma cantidad de puertos.",
+      multiNamePlaceholder: "Nombre base",
+      multiNameHint:
+        "Cada caja recibe el nombre y un número: NOMBRE0, NOMBRE1…",
+      rotatedField: "Vertical (entradas arriba) · R",
+      iconNone: "Ninguno (caja con su nombre)",
       clock: "Reloj",
       clockSpeed: "Velocidad",
       clockStopped: "Detenido",

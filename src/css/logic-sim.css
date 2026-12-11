@@ -258,6 +258,11 @@
   border-color: #a855f7;
 }
 
+.ls-chip-basic {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
 .ls-mini {
   font: inherit;
   cursor: pointer;
@@ -785,4 +790,91 @@
 .ls-stage.ls-panning,
 .ls-stage.ls-panning * {
   cursor: grabbing !important;
+}
+
+.ls-lock {
+  font-size: 12px;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* A component with a gate icon: its name goes over the symbol. */
+.ls-icon-name {
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+/* Show basic: a dotted frame around the parts of each component that was opened. */
+.ls-frame {
+  pointer-events: none;
+}
+
+.ls-frame rect {
+  fill: color-mix(in srgb, var(--accent) 4%, transparent);
+  stroke: var(--muted, #94a3b8);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 5;
+}
+
+.ls-frame-1 rect {
+  fill: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.ls-frame-2 rect,
+.ls-frame-3 rect {
+  fill: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.ls-frame-name {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--muted, #64748b);
+  dominant-baseline: central;
+}
+
+/* A group of ports: a bracket along them with a handle to join it to another group in one go. */
+.ls-group-bracket {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.ls-group-handle {
+  fill: var(--surface-solid, var(--surface));
+  stroke: var(--accent);
+  stroke-width: 2;
+  cursor: crosshair;
+}
+
+.ls-group-handle:hover {
+  fill: color-mix(in srgb, var(--accent) 30%, var(--surface));
+}
+
+.ls-group-name {
+  font-size: 11px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--accent);
+  pointer-events: none;
+}
+
+/* The component open in a tab: still listed, but faded so it is clear it cannot be placed here. */
+.ls-component-open .ls-chip-custom {
+  opacity: 0.4;
+  filter: blur(0.6px);
+  cursor: not-allowed;
+}
+
+/* Tabs can be dragged to another place in the row. */
+.ls-tab-wrap[draggable="true"] {
+  cursor: grab;
+}
+
+.ls-tab-over {
+  box-shadow: inset 3px 0 0 var(--accent);
 }
