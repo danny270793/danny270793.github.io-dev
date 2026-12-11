@@ -9,6 +9,11 @@ import {
   type ComponentIcon,
   autoLayout,
   autoLayoutGroups,
+  canRotate,
+  flatInputPorts,
+  flatOutputPorts,
+  frameSize,
+  isTurned,
   withoutSwitchState,
   expandView,
   type ViewGroup,
@@ -935,6 +940,42 @@ export default function LogicSim() {
     };
 
   const hasSelection = selected.parts.length > 0 || selected.wire !== null;
+  /** Turns the selected gates and components between left-to-right and top-to-bottom. */
+  const rotateSelected = () => {
+    if (readOnlyRef.current) return;
+    const ids = new Set(selectedRef.current.parts);
+    const turnable = circuitRef.current.parts.filter(
+      (p) => ids.has(p.id) && canRotate(p.kind),
+    );
+    if (turnable.length === 0) return;
+    const make = !turnable.every((p) => p.rotated === true);
+    const turn = new Set(turnable.map((p) => p.id));
+    setCircuit((c) => ({
+      ...c,
+      parts: c.parts.map((p) => {
+        if (!turn.has(p.id)) return p;
+        const { rotated: _old, ...rest } = p;
+        return make ? { ...rest, rotated: true } : rest;
+      }),
+    }));
+  };
+  /** The check that turns the selected parts to run top to bottom. */
+  const rotateCheck = () => {
+    const picked = circuit.parts.filter((p) => selected.parts.includes(p.id));
+    if (picked.length === 0 || !picked.every((p) => canRotate(p.kind)))
+      return null;
+    return (
+      <label class="ls-check">
+        <input
+          type="checkbox"
+          disabled={readOnly}
+          checked={picked.every((p) => p.rotated === true)}
+          onChange={rotateSelected}
+        />
+        <span>{t.rotatedField}</span>
+      </label>
+    );
+  };
   /** The check that keeps the selected parts where they are when the canvas is auto-aligned. */
   const lockCheck = () => {
     const picked = circuit.parts.filter((p) => selected.parts.includes(p.id));
@@ -1080,6 +1121,8 @@ export default function LogicSim() {
           parts: circuitRef.current.parts.map((p) => p.id),
           wire: null,
         });
+      } else if (!mod && !e.altKey && key === "r") {
+        rotateSelected();
       } else if (e.key === "Escape") {
         setSelected(NOTHING);
       }
@@ -1484,9 +1527,21 @@ export default function LogicSim() {
   // A component cannot be placed inside itself, so its own tab does not offer it.
   const listed = components.filter((c) => c.id !== active);
 
-  const wirePath = (x1: number, y1: number, x2: number, y2: number) => {
+  /** A wire leaves an output to the right, or downwards from a turned part, and enters an input from
+   * the left, or from above into a turned part. */
+  const wirePath = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    down1 = false,
+    down2 = false,
+  ) => {
     const dx = Math.max(40, Math.abs(x2 - x1) / 2);
-    return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+    const dy = Math.max(40, Math.abs(y2 - y1) / 2);
+    const c1 = down1 ? `${x1} ${y1 + dy}` : `${x1 + dx} ${y1}`;
+    const c2 = down2 ? `${x2} ${y2 - dy}` : `${x2 - dx} ${y2}`;
+    return `M ${x1} ${y1} C ${c1}, ${c2}, ${x2} ${y2}`;
   };
 
   const partById = (id: string) => circuit.parts.find((p) => p.id === id);
@@ -1898,7 +1953,14 @@ export default function LogicSim() {
               const key = outputKey(from, w.fromPort ?? 0, lib);
               const on = key !== null && live?.values.get(key) === true;
               const isSelected = selected.wire === w.id;
-              const d = wirePath(a.x, a.y, b.x, b.y);
+              const d = wirePath(
+                a.x,
+                a.y,
+                b.x,
+                b.y,
+                isTurned(from),
+                isTurned(to),
+              );
               return (
                 <g key={w.id}>
                   <path
@@ -1928,7 +1990,7 @@ export default function LogicSim() {
                 const a = from && outputPorts(from, lib)[drag.fromPort];
                 return a ? (
                   <path
-                    d={wirePath(a.x, a.y, drag.x, drag.y)}
+                    d={wirePath(a.x, a.y, drag.x, drag.y, isTurned(from))}
                     class="ls-wire ls-draft"
                   />
                 ) : null;
@@ -1959,11 +2021,19 @@ export default function LogicSim() {
                   ? lib.get(part.component ?? "")
                   : undefined;
               const value = live?.values.get(part.id) === true;
-              // With a gate icon the edit button sits next to the name, clear of the ports.
-              const editX = def?.icon
+              // A turned part is drawn as usual and then flipped over its diagonal: the left edge becomes
+              // the top edge. `frame` is the size it is drawn at before that.
+              const turned = isTurned(part);
+              const frame = frameSize(part, lib);
+              const flip = turned
+                ? `matrix(0 1 1 0 ${part.x - part.y} ${part.y - part.x})`
+                : undefined;
+              // With a gate icon, or turned, the name is over the part and the edit button sits next to it.
+              const named = !!def && (!!def.icon || turned);
+              const editX = named
                 ? part.x + w / 2 + Math.min(def.name.length, 22) * 3.4 + 14
                 : part.x + w - 16;
-              const editY = def?.icon ? part.y - 6 : part.y + 11;
+              const editY = named ? part.y - (turned ? 18 : 6) : part.y + 11;
               const isSelected = selected.parts.includes(part.id);
               const showsValue =
                 part.kind === "input" ||
@@ -2088,22 +2158,28 @@ export default function LogicSim() {
                     ) : part.kind === "custom" && def ? (
                       <>
                         {def.icon ? (
-                          <GateSymbol
-                            kind={def.icon}
-                            x={part.x}
-                            y={part.y}
-                            h={h}
-                            width={w}
-                            selected={isSelected}
-                            on={
-                              live?.values.get(
-                                outputKey(part, 0, lib) ?? "",
-                              ) === true
-                            }
-                            inputYs={inputPorts(part, lib).map((p) => p.y)}
-                            outputYs={outputPorts(part, lib).map((p) => p.y)}
-                          />
-                        ) : (
+                          <g transform={flip}>
+                            <GateSymbol
+                              kind={def.icon}
+                              x={part.x}
+                              y={part.y}
+                              h={frame.height}
+                              width={frame.width}
+                              selected={isSelected}
+                              on={
+                                live?.values.get(
+                                  outputKey(part, 0, lib) ?? "",
+                                ) === true
+                              }
+                              inputYs={flatInputPorts(part, lib).map(
+                                (p) => p.y,
+                              )}
+                              outputYs={flatOutputPorts(part, lib).map(
+                                (p) => p.y,
+                              )}
+                            />
+                          </g>
+                        ) : turned ? null : (
                           <text
                             x={part.x + 12}
                             y={part.y + PART_HEADER / 2 + 1}
@@ -2112,35 +2188,58 @@ export default function LogicSim() {
                             {def.name.slice(0, 22)}
                           </text>
                         )}
-                        {def.icon && (
+                        {(def.icon || turned) && (
                           <text
                             x={part.x + w / 2}
-                            y={part.y - 6}
+                            y={part.y - (turned ? 18 : 6)}
                             class="ls-label ls-icon-name"
                           >
                             {def.name.slice(0, 22)}
                           </text>
                         )}
-                        {inputPorts(part, lib).map((p, i) => (
-                          <text
-                            key={`in${i}`}
-                            x={p.x + 14}
-                            y={p.y - (def.icon ? 9 : 0)}
-                            class="ls-pin ls-pin-in"
-                          >
-                            {pinText(pinsIn(def.circuit)[i], i)}
-                          </text>
-                        ))}
-                        {outputPorts(part, lib).map((p, i) => (
-                          <text
-                            key={`out${i}`}
-                            x={p.x - 14}
-                            y={p.y - (def.icon ? 9 : 0)}
-                            class="ls-pin ls-pin-out"
-                          >
-                            {pinText(pinsOut(def.circuit)[i], i)}
-                          </text>
-                        ))}
+                        {inputPorts(part, lib).map((p, i) => {
+                          // Turned, the names read downwards from the top edge, beside the lead.
+                          const x = turned
+                            ? p.x + (def.icon ? 9 : 0)
+                            : p.x + 14;
+                          const y = turned
+                            ? p.y + 14
+                            : p.y - (def.icon ? 9 : 0);
+                          return (
+                            <text
+                              key={`in${i}`}
+                              x={x}
+                              y={y}
+                              transform={
+                                turned ? `rotate(90 ${x} ${y})` : undefined
+                              }
+                              class="ls-pin ls-pin-in"
+                            >
+                              {pinText(pinsIn(def.circuit)[i], i)}
+                            </text>
+                          );
+                        })}
+                        {outputPorts(part, lib).map((p, i) => {
+                          const x = turned
+                            ? p.x + (def.icon ? 9 : 0)
+                            : p.x - 14;
+                          const y = turned
+                            ? p.y - 14
+                            : p.y - (def.icon ? 9 : 0);
+                          return (
+                            <text
+                              key={`out${i}`}
+                              x={x}
+                              y={y}
+                              transform={
+                                turned ? `rotate(90 ${x} ${y})` : undefined
+                              }
+                              class="ls-pin ls-pin-out"
+                            >
+                              {pinText(pinsOut(def.circuit)[i], i)}
+                            </text>
+                          );
+                        })}
                       </>
                     ) : part.kind === "bjt" ? (
                       <BjtSymbol
@@ -2159,14 +2258,16 @@ export default function LogicSim() {
                         on={value}
                       />
                     ) : GATE_KINDS.includes(part.kind) ? (
-                      <GateSymbol
-                        kind={part.kind as SymbolKind}
-                        x={part.x}
-                        y={part.y}
-                        h={h}
-                        selected={isSelected}
-                        on={value}
-                      />
+                      <g transform={flip}>
+                        <GateSymbol
+                          kind={part.kind as SymbolKind}
+                          x={part.x}
+                          y={part.y}
+                          h={frame.height}
+                          selected={isSelected}
+                          on={value}
+                        />
+                      </g>
                     ) : (
                       <text
                         x={part.x + w / 2}
@@ -2428,6 +2529,7 @@ export default function LogicSim() {
               {selected.parts.length} {t.partsSelected}
             </strong>
             {lockCheck()}
+            {rotateCheck()}
             <button
               type="button"
               class="ls-btn"
@@ -2450,6 +2552,7 @@ export default function LogicSim() {
                   {def ? def.name : kindLabel(only.kind as Named)}
                 </strong>
                 {lockCheck()}
+                {rotateCheck()}
                 {nameable && (
                   <label class="ls-field">
                     <span>{t.nameField}</span>
