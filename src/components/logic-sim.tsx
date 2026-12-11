@@ -310,12 +310,10 @@ export default function LogicSim() {
   const [naming, setNaming] = useState<string | null>(null);
   /** What the name dialog is asking a name for. */
   const [namingFor, setNamingFor] = useState<
-    "component" | "canvas" | "newComponent"
+    "component" | "canvas" | "newComponent" | "newCanvas"
   >("component");
   /** Canvases saved in the browser, by name, next to the components. */
   const [canvases, setCanvases] = useState<Component[]>([]);
-  /** The name the canvas on screen was last saved or opened under. */
-  const [canvasName, setCanvasName] = useState("");
   /** The component name being typed, so an empty field can show its error without losing the name. */
   const [renameDraft, setRenameDraft] = useState<string | null>(null);
   /** What is being typed in the name field, kept apart while it clashes with another box. */
@@ -498,6 +496,7 @@ export default function LogicSim() {
     }
     const known = new Set([
       ...list.map((c) => c.id),
+      ...stored.map((c) => c.id),
       ...BUILTIN_GATES.map((c) => c.id),
     ]);
     const tabs = saved.tabs.filter((x) => known.has(x.id));
@@ -979,6 +978,9 @@ export default function LogicSim() {
   const activeComponent =
     active === MAIN ? undefined : allDefs.find((c) => c.id === active);
 
+  /** The saved canvas whose tab is open, if the tab is one. */
+  const activeCanvas = canvases.find((c) => c.id === active);
+
   const renameComponent = (id: string, name: string) =>
     setComponents((list) =>
       list.map((c) => (c.id === id ? { ...c, name: name.slice(0, 40) } : c)),
@@ -1115,11 +1117,14 @@ export default function LogicSim() {
     const id = newId();
     const ordered = sortPins(realCircuit);
     setComponents((list) => [...list, { id, name, circuit: ordered }]);
+    // The canvas and a saved canvas stay as they are; a component's tab becomes the copy.
+    const stays = from === MAIN || isCanvasId(from);
     setEdits((all) => {
+      if (stays) return { ...all, [id]: ordered };
       const { [from]: _source, ...rest } = all;
       return { ...rest, [id]: ordered };
     });
-    setOpenTabs((tabs) => [...tabs.filter((x) => x !== from), id]);
+    setOpenTabs((tabs) => [...tabs.filter((x) => stays || x !== from), id]);
     if (from === MAIN) setMain(EMPTY);
     setActive(id);
     setSelected(NOTHING);
@@ -1128,29 +1133,26 @@ export default function LogicSim() {
     setNotice("");
   };
 
-  /** Asks for the name to save the canvas under, starting from the one it already has. */
+  /** Whether a tab is a saved canvas, which works like a component's tab. */
+  const isCanvasId = (id: string) => canvases.some((c) => c.id === id);
+
+  /** Asks for the name to save what is on screen as a canvas. From a canvas's own tab it starts from its
+   * name, to make a copy. */
   const askForCanvasName = () => {
     setOpenMenu(null);
     if (realCircuit.parts.length === 0) return;
+    const current = canvases.find((c) => c.id === active);
     setNamingFor("canvas");
-    setNaming(canvasName);
+    setNaming(current ? `${current.name} 2` : "");
     setMessage("");
   };
 
-  /** Starts an empty canvas. It asks first when what is on the canvas would be lost: something that is not
-   * saved in the browser as it is. */
-  const newCanvas = () => {
+  /** Asks for the name of a new, empty canvas. */
+  const askForNewCanvas = () => {
     setOpenMenu(null);
-    const saved = canvases.find((c) => c.name === canvasName);
-    const kept =
-      saved && JSON.stringify(saved.circuit) === JSON.stringify(main);
-    if (main.parts.length > 0 && !kept && !confirm(t.confirmNewCanvas)) return;
-    setMain(EMPTY);
-    setActive(MAIN);
-    setSelected(NOTHING);
-    setCanvasName("");
+    setNamingFor("newCanvas");
+    setNaming("");
     setMessage("");
-    setNotice("");
   };
 
   /** Asks for the name of a new, empty component. */
@@ -1179,49 +1181,61 @@ export default function LogicSim() {
     setNotice("");
   };
 
-  /** Saves the canvas in the browser under a name, like a component. A name already used is overwritten. */
+  /** A name for a canvas that no other canvas has: `name`, or `name 2`, `name 3`... */
+  const freeCanvasName = (name: string) => {
+    const taken = new Set(canvases.map((c) => c.name.trim().toLowerCase()));
+    let candidate = name;
+    for (let n = 2; taken.has(candidate.toLowerCase()); n++)
+      candidate = `${name} ${n}`;
+    return candidate;
+  };
+
+  /** Makes a new canvas with `circuit`, saved in the browser and open in a tab of its own. */
+  const addCanvas = (name: string, circuit: Circuit) => {
+    const made = { id: newId(), name, circuit };
+    setCanvases((list) => [...list, made]);
+    setOpenTabs((tabs) => [...tabs, made.id]);
+    setEdits((all) => ({ ...all, [made.id]: circuit }));
+    setActive(made.id);
+    setSelected(NOTHING);
+    setNaming(null);
+    setMessage("");
+    setNotice("");
+  };
+
+  /** Saves what is on screen as a new canvas under a name, and opens it in its own tab. */
   const saveCanvas = () => {
     const name = (naming ?? "").trim().slice(0, 40);
     if (!name) {
       setMessage(t.nameRequired);
       return;
     }
-    const same = canvases.find(
-      (c) => c.name.trim().toLowerCase() === name.toLowerCase(),
-    );
-    setCanvases((list) =>
-      same
-        ? list.map((c) =>
-            c.id === same.id ? { ...c, name, circuit: realCircuit } : c,
-          )
-        : [...list, { id: newId(), name, circuit: realCircuit }],
-    );
-    setCanvasName(name);
-    setNaming(null);
-    setMessage("");
+    addCanvas(freeCanvasName(name), realCircuit);
     setNotice(t.canvasSaved);
   };
 
-  /** Puts a saved canvas on the main canvas. It asks first when that would lose what is there. */
-  const openCanvas = (saved: Component) => {
-    const here = JSON.stringify(main);
-    if (
-      main.parts.length > 0 &&
-      here !== JSON.stringify(saved.circuit) &&
-      !confirm(t.confirmOpenCanvas)
-    )
+  /** Makes an empty canvas and opens it in a tab, ready to be built. */
+  const createCanvas = () => {
+    const name = (naming ?? "").trim().slice(0, 40);
+    if (!name) {
+      setMessage(t.nameRequired);
       return;
-    setMain(saved.circuit);
-    setActive(MAIN);
-    setSelected(NOTHING);
-    setCanvasName(saved.name);
-    setMessage("");
-    setNotice("");
+    }
+    addCanvas(freeCanvasName(name), EMPTY);
   };
+
+  /** Opens a saved canvas in a tab of its own, so several can be open together. */
+  const openCanvas = (saved: Component) => startEdit(saved);
+
+  const renameCanvas = (id: string, name: string) =>
+    setCanvases((list) =>
+      list.map((c) => (c.id === id ? { ...c, name: name.slice(0, 40) } : c)),
+    );
 
   const deleteCanvas = (saved: Component) => {
     if (!confirm(t.confirmDeleteCanvas)) return;
     setCanvases((list) => list.filter((c) => c.id !== saved.id));
+    closeTab(saved.id, false);
   };
 
   /** Asks for a name for a new component. A copy of a component starts from its own name. */
@@ -1236,7 +1250,8 @@ export default function LogicSim() {
   /** True when the tab holds edits that are not saved into the component yet. */
   const isDirty = (id: string) => {
     if (isBuiltinId(id)) return false;
-    const saved = lib.get(id)?.circuit;
+    const saved =
+      lib.get(id)?.circuit ?? canvases.find((c) => c.id === id)?.circuit;
     return !!edits[id] && JSON.stringify(edits[id]) !== JSON.stringify(saved);
   };
 
@@ -1362,6 +1377,15 @@ export default function LogicSim() {
   const saveTab = (id: string) => {
     const typed = edits[id];
     if (!typed || isBuiltinId(id)) return;
+    if (isCanvasId(id)) {
+      // A saved canvas is only its drawing: nothing else depends on its ports.
+      setCanvases((list) =>
+        list.map((c) => (c.id === id ? { ...c, circuit: typed } : c)),
+      );
+      setMessage("");
+      setNotice(t.canvasSaved);
+      return;
+    }
     if (refuseDuplicateNames(typed)) return;
     if (usesComponent(typed, lib, id)) {
       setMessage(t.cycle);
@@ -1456,7 +1480,7 @@ export default function LogicSim() {
                     type="button"
                     role="menuitem"
                     class="ls-menu-item"
-                    onClick={newCanvas}
+                    onClick={askForNewCanvas}
                   >
                     {t.newCanvas}
                   </button>
@@ -1482,13 +1506,25 @@ export default function LogicSim() {
                   >
                     {active === MAIN ? t.saveCanvas : t.save}
                   </button>
+                  {isCanvasId(active) && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="ls-menu-item"
+                      onClick={askForCanvasName}
+                    >
+                      {t.saveAsNewCanvas}
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="menuitem"
                     class="ls-menu-item"
                     onClick={askForName}
                   >
-                    {active === MAIN ? t.saveAsComponent : t.saveAsNew}
+                    {active === MAIN || isCanvasId(active)
+                      ? t.saveAsComponent
+                      : t.saveAsNew}
                   </button>
                   <div class="ls-menu-sep" role="separator" />
                   <button
@@ -1592,6 +1628,7 @@ export default function LogicSim() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (namingFor === "canvas") saveCanvas();
+                else if (namingFor === "newCanvas") createCanvas();
                 else if (namingFor === "newComponent") createComponent();
                 else saveAsComponent();
               }}
@@ -1600,17 +1637,23 @@ export default function LogicSim() {
               }}
             >
               <h2 id="ls-modal-title" class="ls-modal-title">
-                {namingFor === "canvas" ? t.canvasNameLabel : t.nameLabel}
+                {namingFor === "canvas" || namingFor === "newCanvas"
+                  ? t.canvasNameLabel
+                  : t.nameLabel}
               </h2>
               <input
                 class="ls-input"
                 type="text"
                 maxLength={40}
                 placeholder={
-                  namingFor === "canvas" ? t.canvasNameLabel : t.nameLabel
+                  namingFor === "canvas" || namingFor === "newCanvas"
+                    ? t.canvasNameLabel
+                    : t.nameLabel
                 }
                 aria-label={
-                  namingFor === "canvas" ? t.canvasNameLabel : t.nameLabel
+                  namingFor === "canvas" || namingFor === "newCanvas"
+                    ? t.canvasNameLabel
+                    : t.nameLabel
                 }
                 ref={nameInputRef}
                 value={naming}
@@ -1654,7 +1697,10 @@ export default function LogicSim() {
             {t.canvasTab}
           </button>
           {openTabs.map((id) => {
-            const name = allDefs.find((c) => c.id === id)?.name ?? "?";
+            const name =
+              allDefs.find((c) => c.id === id)?.name ??
+              canvases.find((c) => c.id === id)?.name ??
+              "?";
             return (
               <div class="ls-tab-wrap" key={id}>
                 <button
@@ -2155,6 +2201,29 @@ export default function LogicSim() {
             <strong>
               {activeComponent ? t.componentSettings : t.canvasSettings}
             </strong>
+            {activeCanvas && (
+              <label class="ls-field">
+                <span>{t.nameField}</span>
+                <input
+                  class="ls-input"
+                  type="text"
+                  maxLength={40}
+                  value={renameDraft ?? activeCanvas.name}
+                  aria-invalid={renameDraft !== null && !renameDraft.trim()}
+                  onInput={(e) => {
+                    const value = (e.target as HTMLInputElement).value;
+                    setRenameDraft(value);
+                    if (value.trim()) renameCanvas(activeCanvas.id, value);
+                  }}
+                  onBlur={() => setRenameDraft(null)}
+                />
+                {renameDraft !== null && !renameDraft.trim() && (
+                  <span class="ls-error" role="alert">
+                    {t.nameRequired}
+                  </span>
+                )}
+              </label>
+            )}
             {activeComponent && (
               <label class="ls-field">
                 <span>{t.nameField}</span>
