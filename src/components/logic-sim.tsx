@@ -1274,8 +1274,19 @@ export default function LogicSim() {
     selected.parts.length === 1
       ? circuit.parts.find((p) => p.id === selected.parts[0])
       : undefined;
+  // Input and output boxes, and the number and display blocks, take a name.
   const nameable =
-    only && ["input", "output", "pinIn", "pinOut"].includes(only.kind)
+    only &&
+    [
+      "input",
+      "output",
+      "pinIn",
+      "pinOut",
+      "number",
+      "number8",
+      "display",
+      "display8",
+    ].includes(only.kind)
       ? only
       : undefined;
   /** Input and output boxes need names no other box of their kind has. */
@@ -2471,6 +2482,11 @@ export default function LogicSim() {
                     />
                     {part.kind === "display" || part.kind === "display8" ? (
                       <>
+                        {part.name?.trim() && (
+                          <text x={part.x} y={part.y - 6} class="ls-icon-name">
+                            {part.name.trim().slice(0, 20)}
+                          </text>
+                        )}
                         {inputPorts(part, lib).map((p, bit) => (
                           <text
                             key={`bit${bit}`}
@@ -2491,6 +2507,11 @@ export default function LogicSim() {
                       </>
                     ) : part.kind === "number" || part.kind === "number8" ? (
                       <>
+                        {part.name?.trim() && (
+                          <text x={part.x} y={part.y - 6} class="ls-icon-name">
+                            {part.name.trim().slice(0, 20)}
+                          </text>
+                        )}
                         <foreignObject
                           x={part.x + 8}
                           y={part.y + 6}
