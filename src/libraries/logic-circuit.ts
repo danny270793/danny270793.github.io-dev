@@ -28,6 +28,8 @@ export type PartKind =
   | "bjt"
   /** Always gives current. */
   | "power"
+  /** A switch that flips by itself, `hz` times a second (0 = stopped); it can also be flipped by hand. */
+  | "clock"
   /** A switch: current goes through when its control is on. Inputs: current, control. */
   | "transistor"
   /** The same switch turned around: current goes through when its control is off. */
@@ -55,6 +57,7 @@ export const PART_KINDS: PartKind[] = [
   "display8",
   "bjt",
   "power",
+  "clock",
   "transistor",
   "transistorInv",
 ];
@@ -70,6 +73,8 @@ export interface Part {
   on?: boolean;
   /** Which saved component a `custom` part is an instance of. */
   component?: string;
+  /** How many times a second a `clock` flips; 0 leaves it stopped. */
+  hz?: number;
   /** The number a `number` part shows, 0 to 15. */
   value?: number;
   /** Name given to a switch, light or input/output box. A placed component shows it on its port. */
@@ -272,6 +277,7 @@ export function inputCount(part: Typed, lib: Library): number {
     case "number":
     case "number8":
     case "power":
+    case "clock":
       return 0;
     case "output":
     case "pinOut":
@@ -556,10 +562,13 @@ export function simulate(
   const flat = flatten(circuit, lib);
   const values = new Map<string, boolean>();
   for (const p of flat.parts)
-    values.set(p.id, p.kind === "input" ? !!p.on : p.kind === "power");
+    values.set(
+      p.id,
+      p.kind === "input" || p.kind === "clock" ? !!p.on : p.kind === "power",
+    );
   // Memory: what the gates held in the last run is where this run starts, so a loop (a latch) keeps its state.
   if (previous) {
-    const fixed = new Set(["input", "power", "number", "number8"]);
+    const fixed = new Set(["input", "clock", "power", "number", "number8"]);
     const kinds = new Map(flat.parts.map((p) => [p.id, p.kind]));
     for (const [key, v] of previous) {
       const at = key.indexOf(":");
@@ -636,6 +645,7 @@ export function simulate(
       }
       if (
         p.kind === "input" ||
+        p.kind === "clock" ||
         p.kind === "number" ||
         p.kind === "display" ||
         p.kind === "number8" ||
@@ -1527,6 +1537,7 @@ const IO_KINDS: PartKind[] = [
   "pinIn",
   "pinOut",
   "power",
+  "clock",
   "number",
   "display",
   "number8",
