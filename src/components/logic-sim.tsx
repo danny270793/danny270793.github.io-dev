@@ -520,7 +520,14 @@ export default function LogicSim() {
       localStorage.setItem(COMPONENTS_KEY, JSON.stringify(components));
   }, [components]);
 
-  const sim = useMemo(() => simulate(circuit, lib), [circuit, lib]);
+  // What the gates held last time, per tab, so a loop (a latch) keeps its state while switches change.
+  const memory = useRef(new Map<string, Map<string, boolean>>());
+  const sim = useMemo(() => {
+    const key = `${active}${expanded ? "*" : ""}`;
+    const result = simulate(circuit, lib, memory.current.get(key));
+    memory.current.set(key, result.values);
+    return result;
+  }, [circuit, lib]);
   // The simulation always runs: every change shows its result at once.
   const live = sim;
 
