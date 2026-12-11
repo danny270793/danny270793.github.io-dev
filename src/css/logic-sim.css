@@ -862,3 +862,10 @@
   fill: var(--accent);
   pointer-events: none;
 }
+
+/* The component open in a tab: still listed, but faded so it is clear it cannot be placed here. */
+.ls-component-open .ls-chip-custom {
+  opacity: 0.4;
+  filter: blur(0.6px);
+  cursor: not-allowed;
+}
