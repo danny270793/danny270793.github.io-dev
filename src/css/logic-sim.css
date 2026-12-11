@@ -791,3 +791,9 @@
 .ls-stage.ls-panning * {
   cursor: grabbing !important;
 }
+
+.ls-lock {
+  font-size: 12px;
+  pointer-events: none;
+  user-select: none;
+}
