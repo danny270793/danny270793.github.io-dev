@@ -1307,6 +1307,23 @@ function uniqueName(name: string, taken: Set<string>): string {
 }
 
 /** Parses a saved circuit, dropping anything that does not look like one. */
+/** The parts that have a position of their own, on or off. */
+const SWITCH_KINDS: PartKind[] = ["input", "pinIn", "clock"];
+
+/** The same circuit with every switch and clock off, which is how circuits are saved and compared. */
+export function withoutSwitchState(circuit: Circuit): Circuit {
+  if (!circuit.parts.some((p) => SWITCH_KINDS.includes(p.kind) && p.on))
+    return circuit;
+  return {
+    ...circuit,
+    parts: circuit.parts.map((p) => {
+      if (!SWITCH_KINDS.includes(p.kind) || !p.on) return p;
+      const { on: _on, ...rest } = p;
+      return rest;
+    }),
+  };
+}
+
 export function parseCircuit(raw: unknown): Circuit {
   const empty: Circuit = { parts: [], wires: [] };
   if (typeof raw !== "object" || raw === null) return empty;
@@ -1322,6 +1339,8 @@ export function parseCircuit(raw: unknown): Circuit {
       (p.kind !== "custom" || typeof p.component === "string"),
   );
   for (const p of parts) if (typeof p.name !== "string") delete p.name;
+  // Switches never come back on: a saved circuit starts with everything off.
+  for (const p of parts) if (SWITCH_KINDS.includes(p.kind)) delete p.on;
   const ids = new Set(parts.map((p) => p.id));
   const wires = (Array.isArray(data.wires) ? data.wires : []).filter(
     (w): w is Wire =>
@@ -1420,8 +1439,14 @@ export function exportComponents(
       format: EXPORT_FORMAT,
       version: EXPORT_VERSION,
       exportedAt: now.toISOString(),
-      components,
-      canvases,
+      components: components.map((c) => ({
+        ...c,
+        circuit: withoutSwitchState(c.circuit),
+      })),
+      canvases: canvases.map((c) => ({
+        ...c,
+        circuit: withoutSwitchState(c.circuit),
+      })),
     },
     null,
     2,
