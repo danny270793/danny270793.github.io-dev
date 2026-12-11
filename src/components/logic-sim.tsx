@@ -9,6 +9,7 @@ import {
   type ComponentIcon,
   autoLayout,
   autoLayoutGroups,
+  withoutSwitchState,
   expandView,
   type ViewGroup,
   clampShift,
@@ -525,20 +526,39 @@ export default function LogicSim() {
   }, []);
   useEffect(() => {
     if (loaded.current)
-      localStorage.setItem(CANVASES_KEY, JSON.stringify(canvases));
+      localStorage.setItem(
+        CANVASES_KEY,
+        JSON.stringify(
+          canvases.map((c) => ({
+            ...c,
+            circuit: withoutSwitchState(c.circuit),
+          })),
+        ),
+      );
   }, [canvases]);
   useEffect(() => {
     if (!loaded.current) return;
     const saved: Saved = {
-      main,
-      tabs: openTabs.map((id) => ({ id, circuit: edits[id] ?? EMPTY })),
+      main: withoutSwitchState(main),
+      tabs: openTabs.map((id) => ({
+        id,
+        circuit: withoutSwitchState(edits[id] ?? EMPTY),
+      })),
       active,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
   }, [main, edits, openTabs, active]);
   useEffect(() => {
     if (loaded.current)
-      localStorage.setItem(COMPONENTS_KEY, JSON.stringify(components));
+      localStorage.setItem(
+        COMPONENTS_KEY,
+        JSON.stringify(
+          components.map((c) => ({
+            ...c,
+            circuit: withoutSwitchState(c.circuit),
+          })),
+        ),
+      );
   }, [components]);
 
   // What the gates held last time, per tab, so a loop (a latch) keeps its state while switches change.
@@ -1123,7 +1143,7 @@ export default function LogicSim() {
     if (refuseDuplicateNames(realCircuit)) return;
     const from = active;
     const id = newId();
-    const ordered = sortPins(realCircuit);
+    const ordered = withoutSwitchState(sortPins(realCircuit));
     setComponents((list) => [...list, { id, name, circuit: ordered }]);
     // The canvas and a saved canvas stay as they are; a component's tab becomes the copy.
     const stays = from === MAIN || isCanvasId(from);
@@ -1200,7 +1220,7 @@ export default function LogicSim() {
 
   /** Makes a new canvas with `circuit`, saved in the browser and open in a tab of its own. */
   const addCanvas = (name: string, circuit: Circuit) => {
-    const made = { id: newId(), name, circuit };
+    const made = { id: newId(), name, circuit: withoutSwitchState(circuit) };
     setCanvases((list) => [...list, made]);
     setOpenTabs((tabs) => [...tabs, made.id]);
     setEdits((all) => ({ ...all, [made.id]: circuit }));
@@ -1260,7 +1280,12 @@ export default function LogicSim() {
     if (isBuiltinId(id)) return false;
     const saved =
       lib.get(id)?.circuit ?? canvases.find((c) => c.id === id)?.circuit;
-    return !!edits[id] && JSON.stringify(edits[id]) !== JSON.stringify(saved);
+    // Where the switches stand is not part of what is saved.
+    return (
+      !!edits[id] &&
+      JSON.stringify(withoutSwitchState(edits[id])) !==
+        JSON.stringify(saved && withoutSwitchState(saved))
+    );
   };
 
   const switchTab = (id: string) => {
@@ -1388,7 +1413,9 @@ export default function LogicSim() {
     if (isCanvasId(id)) {
       // A saved canvas is only its drawing: nothing else depends on its ports.
       setCanvases((list) =>
-        list.map((c) => (c.id === id ? { ...c, circuit: typed } : c)),
+        list.map((c) =>
+          c.id === id ? { ...c, circuit: withoutSwitchState(typed) } : c,
+        ),
       );
       setMessage("");
       setNotice(t.canvasSaved);
@@ -1399,7 +1426,7 @@ export default function LogicSim() {
       setMessage(t.cycle);
       return;
     }
-    const edited = sortPins(typed);
+    const edited = withoutSwitchState(sortPins(typed));
     const before = lib.get(id)?.circuit;
     const remaps = new Map(before ? [[id, portRemap(before, edited)]] : []);
     const follow = (c: Circuit) => remapPorts(c, remaps);
