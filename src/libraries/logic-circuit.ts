@@ -1170,7 +1170,9 @@ function layoutBlock(parts: Part[], wires: Wire[], lib: Library): Block {
       .map((p) => ({ p, k: key(p) }))
       .sort((a, b) =>
         (a.p.kind === "pinIn" && b.p.kind === "pinIn") ||
-        (a.p.kind === "pinOut" && b.p.kind === "pinOut")
+        (a.p.kind === "pinOut" && b.p.kind === "pinOut") ||
+        (a.p.kind === "input" && b.p.kind === "input") ||
+        (a.p.kind === "output" && b.p.kind === "output")
           ? alphabetical(a.p, b.p)
           : a.k - b.k || a.p.x - b.p.x,
       )
@@ -1229,6 +1231,15 @@ export function autoLayout(
     root.set(id, r);
     return r;
   };
+  for (const w of wires) {
+    if (root.has(w.from) && root.has(w.to)) root.set(find(w.from), find(w.to));
+  }
+  // The boxes of one bus are one group even when they are not wired to each other: they stay together.
+  for (const bus of canvasBuses(circuit)) {
+    for (const m of bus.members.slice(1))
+      if (root.has(m.id) && root.has(bus.members[0].id))
+        root.set(find(m.id), find(bus.members[0].id));
+  }
   for (const w of wires) {
     if (root.has(w.from) && root.has(w.to)) root.set(find(w.from), find(w.to));
   }
