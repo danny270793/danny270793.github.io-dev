@@ -124,6 +124,7 @@
 }
 
 .ls-node.ls-input,
+.ls-node.ls-clock,
 .ls-node.ls-output {
   fill: color-mix(in srgb, var(--accent) 10%, var(--surface));
 }
