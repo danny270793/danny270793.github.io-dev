@@ -288,14 +288,21 @@ export function legacyRemaps(components: Component[]): Map<string, PortRemap> {
   return new Map(components.map((c) => [c.id, legacyRemap(c.circuit)]));
 }
 
-/** Gives the input boxes the places the alphabetical order calls for, top to bottom, and the output boxes
- * too, using the places the boxes already had. Nothing else moves. */
+/** Puts the input boxes in alphabetical order from top to bottom, and the output boxes too. It works column
+ * by column: the boxes of one column take that column's places, so a group the aligning put elsewhere
+ * (a bus in its own column) does not move to another part of the canvas. Nothing else moves. */
 export function sortPins(circuit: Circuit): Circuit {
   const placed = new Map<string, { x: number; y: number }>();
   for (const kind of ["pinIn", "pinOut"] as const) {
-    const pins = circuit.parts.filter((p) => p.kind === kind);
-    const slots = pins.map((p) => ({ x: p.x, y: p.y })).sort(byPosition);
-    [...pins].sort(alphabetical).forEach((p, i) => placed.set(p.id, slots[i]));
+    const columns = new Map<number, Part[]>();
+    for (const p of circuit.parts)
+      if (p.kind === kind) columns.set(p.x, [...(columns.get(p.x) ?? []), p]);
+    for (const pins of columns.values()) {
+      const slots = pins.map((p) => ({ x: p.x, y: p.y })).sort(byPosition);
+      [...pins]
+        .sort(alphabetical)
+        .forEach((p, i) => placed.set(p.id, slots[i]));
+    }
   }
   return {
     ...circuit,
