@@ -28,6 +28,8 @@ export type PartKind =
   | "bjt"
   /** Always gives current. */
   | "power"
+  /** A switch that flips by itself, `hz` times a second (0 = stopped); it can also be flipped by hand. */
+  | "clock"
   /** A switch: current goes through when its control is on. Inputs: current, control. */
   | "transistor"
   /** The same switch turned around: current goes through when its control is off. */
@@ -55,6 +57,7 @@ export const PART_KINDS: PartKind[] = [
   "display8",
   "bjt",
   "power",
+  "clock",
   "transistor",
   "transistorInv",
 ];
@@ -70,6 +73,8 @@ export interface Part {
   on?: boolean;
   /** Which saved component a `custom` part is an instance of. */
   component?: string;
+  /** How many times a second a `clock` flips; 0 leaves it stopped. */
+  hz?: number;
   /** The number a `number` part shows, 0 to 15. */
   value?: number;
   /** Name given to a switch, light or input/output box. A placed component shows it on its port. */
@@ -272,6 +277,7 @@ export function inputCount(part: Typed, lib: Library): number {
     case "number":
     case "number8":
     case "power":
+    case "clock":
       return 0;
     case "output":
     case "pinOut":
@@ -551,11 +557,25 @@ export interface SimResult {
 export function simulate(
   circuit: Circuit,
   lib: Library = new Map(),
+  previous?: Map<string, boolean>,
 ): SimResult {
   const flat = flatten(circuit, lib);
   const values = new Map<string, boolean>();
   for (const p of flat.parts)
-    values.set(p.id, p.kind === "input" ? !!p.on : p.kind === "power");
+    values.set(
+      p.id,
+      p.kind === "input" || p.kind === "clock" ? !!p.on : p.kind === "power",
+    );
+  // Memory: what the gates held in the last run is where this run starts, so a loop (a latch) keeps its state.
+  if (previous) {
+    const fixed = new Set(["input", "clock", "power", "number", "number8"]);
+    const kinds = new Map(flat.parts.map((p) => [p.id, p.kind]));
+    for (const [key, v] of previous) {
+      const at = key.indexOf(":");
+      const kind = kinds.get(at < 0 ? key : key.slice(0, at));
+      if (kind && !fixed.has(kind)) values.set(key, v);
+    }
+  }
   // A number part gives its four bits, the highest first, as four fixed outputs.
   for (const p of flat.parts) {
     if (p.kind !== "number") continue;
@@ -625,6 +645,7 @@ export function simulate(
       }
       if (
         p.kind === "input" ||
+        p.kind === "clock" ||
         p.kind === "number" ||
         p.kind === "display" ||
         p.kind === "number8" ||
@@ -653,7 +674,7 @@ export function simulate(
   return { values, numbers: readDisplays(), stable: false };
 }
 
-/** Connects output `fromPort` of `from` to input `toPort` of `to`. Refuses self-loops and missing ports. */
+/** Connects output `fromPort` of `from` to input `toPort` of `to`. Refuses missing ports; a part may feed its own input (a loop is how memory works). */
 export function connect(
   circuit: Circuit,
   lib: Library,
@@ -665,7 +686,7 @@ export function connect(
 ): Circuit {
   const source = circuit.parts.find((p) => p.id === from);
   const target = circuit.parts.find((p) => p.id === to);
-  if (!source || !target || from === to) return circuit;
+  if (!source || !target) return circuit;
   if (fromPort < 0 || fromPort >= outputCount(source, lib)) return circuit;
   if (toPort < 0 || toPort >= inputCount(target, lib)) return circuit;
   // An input takes any number of wires; its value is the OR of them. The same wire is not added twice.
@@ -1516,6 +1537,7 @@ const IO_KINDS: PartKind[] = [
   "pinIn",
   "pinOut",
   "power",
+  "clock",
   "number",
   "display",
   "number8",
