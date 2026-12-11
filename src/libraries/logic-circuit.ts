@@ -73,6 +73,9 @@ export interface Part {
   on?: boolean;
   /** Which saved component a `custom` part is an instance of. */
   component?: string;
+  /** On an input or output box: the group of ports it belongs to. A group sits in the alphabetical order
+   * under its own name, and its boxes stay together inside it. */
+  group?: string;
   /** Drawn vertically: inputs on top, outputs at the bottom. Only gates and placed components turn. */
   rotated?: boolean;
   /** Auto-align leaves a locked part where it is and arranges the others around it. */
@@ -172,18 +175,33 @@ type Typed = { kind: PartKind; component?: string; rotated?: boolean };
 
 const byPosition = (a: Located, b: Located) => a.y - b.y || a.x - b.x;
 
-/** Names in alphabetical order, numbers as numbers: A0, A1, A2, A10. Boxes with a name come first, in that
- * order; the ones without a name follow, top to bottom. */
+const text = (value: unknown) =>
+  typeof value === "string" ? value.trim() : "";
+
+/** Names in alphabetical order, numbers as numbers: A0, A1, A2, A10. A box in a group is placed by the name
+ * of its group, and the boxes of one group stay together, ordered by their own names. Boxes with a name come
+ * first, in that order; the ones without a name follow, top to bottom. */
 const alphabetical = (a: Part, b: Part): number => {
-  const an = typeof a.name === "string" ? a.name.trim() : "";
-  const bn = typeof b.name === "string" ? b.name.trim() : "";
-  if (an && bn)
-    return (
-      an.localeCompare(bn, undefined, { numeric: true, sensitivity: "base" }) ||
-      byPosition(a, b)
-    );
-  if (an) return -1;
-  if (bn) return 1;
+  const named = (p: Part) => text(p.group) || text(p.name);
+  const own = (p: Part) => text(p.name);
+  const by = (x: string, y: string) =>
+    x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" });
+  const ak = named(a);
+  const bk = named(b);
+  if (ak && bk) {
+    const first = by(ak, bk);
+    if (first) return first;
+    // The same place: a group comes before a lone box with its name, and its boxes by their own names.
+    const ag = text(a.group) !== "";
+    const bg = text(b.group) !== "";
+    if (ag !== bg) return ag ? -1 : 1;
+    if (own(a) && own(b)) return by(own(a), own(b)) || byPosition(a, b);
+    if (own(a)) return -1;
+    if (own(b)) return 1;
+    return byPosition(a, b);
+  }
+  if (ak) return -1;
+  if (bk) return 1;
   return byPosition(a, b);
 };
 
@@ -343,6 +361,73 @@ export function outputCount(part: Typed, lib: Library): number {
 
 export function hasOutput(part: Typed, lib: Library): boolean {
   return outputCount(part, lib) > 0;
+}
+
+/** A run of ports that belong together on a placed part: the ports `start` to `start + count - 1`. */
+export interface PortGroup {
+  dir: "in" | "out";
+  /** The name of the group; empty for the one a number or a display has by itself. */
+  name: string;
+  start: number;
+  count: number;
+}
+
+/** The groups of ports of a part. A placed component has the groups its input and output boxes were put
+ * in; a number gives all its bits as one group, and a display takes them as one. */
+export function portGroups(part: Typed, lib: Library): PortGroup[] {
+  if (part.kind === "number")
+    return [{ dir: "out", name: "", start: 0, count: NUMBER_BITS }];
+  if (part.kind === "number8")
+    return [{ dir: "out", name: "", start: 0, count: BYTE_BITS }];
+  if (part.kind === "display")
+    return [{ dir: "in", name: "", start: 0, count: NUMBER_BITS }];
+  if (part.kind === "display8")
+    return [{ dir: "in", name: "", start: 0, count: BYTE_BITS }];
+  if (part.kind !== "custom" || !part.component) return [];
+  const def = lib.get(part.component);
+  if (!def) return [];
+  const runs = (pins: Part[], dir: "in" | "out"): PortGroup[] => {
+    const found: PortGroup[] = [];
+    pins.forEach((pin, i) => {
+      const name = text(pin.group);
+      if (!name) return;
+      const last = found[found.length - 1];
+      if (last && last.name === name && last.start + last.count === i)
+        last.count++;
+      else found.push({ dir, name, start: i, count: 1 });
+    });
+    return found;
+  };
+  return [
+    ...runs(pinsIn(def.circuit), "in"),
+    ...runs(pinsOut(def.circuit), "out"),
+  ];
+}
+
+/** Joins a group of outputs to a group of inputs of the same size, one wire per port, in order: the
+ * first with the first, the second with the second... Whatever the ports are called. */
+export function connectGroups(
+  circuit: Circuit,
+  lib: Library,
+  from: string,
+  fromStart: number,
+  to: string,
+  toStart: number,
+  count: number,
+  nextId: () => string,
+): Circuit {
+  let result = circuit;
+  for (let i = 0; i < count; i++)
+    result = connect(
+      result,
+      lib,
+      from,
+      fromStart + i,
+      to,
+      toStart + i,
+      nextId(),
+    );
+  return result;
 }
 
 /** The gate drawing a placed component wears, or nothing for the plain box. */
@@ -1394,6 +1479,12 @@ export function parseCircuit(raw: unknown): Circuit {
       (p.kind !== "custom" || typeof p.component === "string"),
   );
   for (const p of parts) if (typeof p.name !== "string") delete p.name;
+  // Only input and output boxes have a group, and it is a name.
+  for (const p of parts) {
+    const group = text(p.group).slice(0, 24);
+    if ((p.kind === "pinIn" || p.kind === "pinOut") && group) p.group = group;
+    else delete p.group;
+  }
   // Switches never come back on: a saved circuit starts with everything off.
   for (const p of parts) if (SWITCH_KINDS.includes(p.kind)) delete p.on;
   const ids = new Set(parts.map((p) => p.id));
