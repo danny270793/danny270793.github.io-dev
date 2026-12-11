@@ -1861,6 +1861,11 @@ export default function LogicSim() {
                   ? lib.get(part.component ?? "")
                   : undefined;
               const value = live?.values.get(part.id) === true;
+              // With a gate icon the edit button sits next to the name, clear of the ports.
+              const editX = def?.icon
+                ? part.x + w / 2 + Math.min(def.name.length, 22) * 3.4 + 14
+                : part.x + w - 16;
+              const editY = def?.icon ? part.y - 6 : part.y + 11;
               const isSelected = selected.parts.includes(part.id);
               const showsValue =
                 part.kind === "input" ||
@@ -1879,7 +1884,7 @@ export default function LogicSim() {
                       width={w}
                       height={h}
                       rx={10}
-                      class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}${GATE_KINDS.includes(part.kind) || PIECE_KINDS.includes(part.kind) || part.kind === "bjt" ? " ls-gate-hit" : ""}`}
+                      class={`ls-node ls-${part.kind}${isSelected ? " ls-selected" : ""}${showsValue ? " ls-on" : ""}${duplicateIds.has(part.id) ? " ls-error" : ""}${GATE_KINDS.includes(part.kind) || PIECE_KINDS.includes(part.kind) || part.kind === "bjt" || def?.icon ? " ls-gate-hit" : ""}`}
                     />
                     {part.kind === "display" || part.kind === "display8" ? (
                       <>
@@ -2009,11 +2014,20 @@ export default function LogicSim() {
                             {def.name.slice(0, 22)}
                           </text>
                         )}
+                        {def.icon && (
+                          <text
+                            x={part.x + w / 2}
+                            y={part.y - 6}
+                            class="ls-label ls-icon-name"
+                          >
+                            {def.name.slice(0, 22)}
+                          </text>
+                        )}
                         {inputPorts(part, lib).map((p, i) => (
                           <text
                             key={`in${i}`}
                             x={p.x + 14}
-                            y={p.y}
+                            y={p.y - (def.icon ? 9 : 0)}
                             class="ls-pin ls-pin-in"
                           >
                             {pinText(pinsIn(def.circuit)[i], i)}
@@ -2023,7 +2037,7 @@ export default function LogicSim() {
                           <text
                             key={`out${i}`}
                             x={p.x - 14}
-                            y={p.y}
+                            y={p.y - (def.icon ? 9 : 0)}
                             class="ls-pin ls-pin-out"
                           >
                             {pinText(pinsOut(def.circuit)[i], i)}
@@ -2111,8 +2125,8 @@ export default function LogicSim() {
                       }}
                     >
                       <title>{t.edit}</title>
-                      <circle cx={part.x + w - 16} cy={part.y + 11} r={8} />
-                      <text x={part.x + w - 16} y={part.y + 11}>
+                      <circle cx={editX} cy={editY} r={8} />
+                      <text x={editX} y={editY}>
                         ✎
                       </text>
                     </g>
