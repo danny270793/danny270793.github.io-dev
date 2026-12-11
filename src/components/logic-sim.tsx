@@ -9,6 +9,8 @@ import {
   type ComponentIcon,
   autoLayout,
   autoLayoutGroups,
+  connectBus,
+  canvasBuses,
   connectGroups,
   portGroups,
   canRotate,
@@ -255,6 +257,8 @@ type Drag =
       y: number;
       /** Set when a whole group of outputs is being dragged: how many ports it holds. */
       count?: number;
+      /** For a bus on the canvas: the outputs it is made of, in order. */
+      bus?: { id: string; port: number }[];
     }
   /** Moving the view: where the press began and where the canvas was scrolled to. */
   | { type: "pan"; startX: number; startY: number; left: number; top: number }
@@ -809,28 +813,38 @@ export default function LogicSim() {
             }));
           }
         }
-      } else if (d.type === "wire" && d.count) {
-        // A group dropped on a group: the first with the first, the second with the second...
-        const spec = document
+      } else if (d.type === "wire" && (d.count || d.bus)) {
+        // A whole group or bus dropped on a group of inputs, or on the boxes of an output bus: each source
+        // is wired to the target of the same place in the list.
+        const hit = document
           .elementFromPoint(e.clientX, e.clientY)
-          ?.closest("[data-in-group]")
-          ?.getAttribute("data-in-group");
-        if (spec) {
-          const [to, start, count] = spec.split(":");
-          if (Number(count) !== d.count) {
+          ?.closest("[data-in-group],[data-in-bus]");
+        if (hit) {
+          const group = hit.getAttribute("data-in-group");
+          const bus = hit.getAttribute("data-in-bus");
+          const targets = group
+            ? (() => {
+                const [to, start, count] = group.split(":");
+                return Array.from({ length: Number(count) }, (_, i) => ({
+                  id: to,
+                  port: Number(start) + i,
+                }));
+              })()
+            : (bus ?? "")
+                .split(",")
+                .filter(Boolean)
+                .map((id) => ({ id, port: 0 }));
+          const sources =
+            d.bus ??
+            Array.from({ length: d.count ?? 0 }, (_, i) => ({
+              id: d.from,
+              port: d.fromPort + i,
+            }));
+          if (sources.length !== targets.length) {
             setInfo({ error: true, text: t.groupMismatch });
           } else {
             setCircuit((c) =>
-              connectGroups(
-                c,
-                libRef.current,
-                d.from,
-                d.fromPort,
-                to,
-                Number(start),
-                d.count ?? 0,
-                newId,
-              ),
+              connectBus(c, libRef.current, sources, targets, newId),
             );
           }
         }
@@ -1019,6 +1033,29 @@ export default function LogicSim() {
         });
     };
 
+  /** Starts a wire from a bus on the canvas: its inputs, in order, go to a group or to an output bus. */
+  const onBusPointerDown = (members: Part[]) => (e: PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (panningRef.current || e.button === 1) {
+      startPan(e);
+      return;
+    }
+    if (readOnlyRef.current || members.length === 0) return;
+    const first = members[0];
+    const spot = outputPorts(first, libRef.current)[0];
+    if (spot)
+      track({
+        type: "wire",
+        from: first.id,
+        fromPort: 0,
+        count: members.length,
+        bus: members.map((p) => ({ id: p.id, port: 0 })),
+        x: spot.x,
+        y: spot.y,
+      });
+  };
+
   const hasSelection = selected.parts.length > 0 || selected.wire !== null;
   /** Turns the selected gates and components between left-to-right and top-to-bottom. */
   const rotateSelected = () => {
@@ -1103,11 +1140,13 @@ export default function LogicSim() {
   };
   /** The group the selected input or output boxes are in: typing a name puts them all in that group. */
   const groupField = () => {
-    if (!activeComponent || isBuiltin) return null;
+    if (isBuiltin) return null;
     const picked = circuit.parts.filter((p) => selected.parts.includes(p.id));
     if (
       picked.length === 0 ||
-      !picked.every((p) => p.kind === "pinIn" || p.kind === "pinOut")
+      !picked.every((p) =>
+        ["pinIn", "pinOut", "input", "output"].includes(p.kind),
+      )
     )
       return null;
     const shared = new Set(picked.map((p) => p.group ?? ""));
@@ -2740,6 +2779,63 @@ export default function LogicSim() {
               );
             })}
 
+            {!readOnly &&
+              canvasBuses(circuit).map((bus) => {
+                const spots = bus.members
+                  .map((p) =>
+                    bus.kind === "input"
+                      ? outputPorts(p, lib)[0]
+                      : inputPorts(p, lib)[0],
+                  )
+                  .filter((q): q is { x: number; y: number } => !!q);
+                if (spots.length === 0) return null;
+                const dir = bus.kind === "input" ? 1 : -1;
+                const edge =
+                  bus.kind === "input"
+                    ? Math.max(...spots.map((q) => q.x))
+                    : Math.min(...spots.map((q) => q.x));
+                const top = Math.min(...spots.map((q) => q.y));
+                const bottom = Math.max(...spots.map((q) => q.y));
+                const reach = 16;
+                const bx = edge + dir * reach;
+                const mid = (top + bottom) / 2;
+                return (
+                  <g
+                    key={`bus-${bus.kind}-${bus.name}`}
+                    class="ls-group ls-bus"
+                  >
+                    <path
+                      class="ls-group-bracket"
+                      d={`M ${edge} ${top} L ${bx} ${top} L ${bx} ${bottom} L ${edge} ${bottom}`}
+                    />
+                    <text x={bx} y={top - 10} class="ls-group-name">
+                      {bus.name.slice(0, 16)}
+                    </text>
+                    <rect
+                      x={bx - 7}
+                      y={mid - 7}
+                      width={14}
+                      height={14}
+                      rx={3}
+                      class="ls-group-handle"
+                      data-in-bus={
+                        bus.kind === "output"
+                          ? bus.members.map((p) => p.id).join(",")
+                          : undefined
+                      }
+                      onPointerDown={
+                        bus.kind === "input"
+                          ? onBusPointerDown(bus.members)
+                          : undefined
+                      }
+                    >
+                      <title>
+                        {bus.name} · {bus.members.length}
+                      </title>
+                    </rect>
+                  </g>
+                );
+              })}
             {drag?.type === "box" && drag.moved && (
               <rect
                 x={Math.min(drag.x1, drag.x2)}
