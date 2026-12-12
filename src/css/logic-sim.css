@@ -935,3 +935,9 @@
   max-height: 9rem;
   overflow: auto;
 }
+
+/* Wires that touch the selected part: drawn over the parts, in the accent colour, so its connections read at a glance. */
+.ls-wire.ls-lit {
+  stroke: var(--accent);
+  stroke-width: 3.5;
+}
