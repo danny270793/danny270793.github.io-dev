@@ -1894,6 +1894,33 @@ export default function LogicSim() {
     return `M ${x1} ${y1} C ${c1}, ${c2}, ${x2} ${y2}`;
   };
 
+  /** Wires run in straight horizontal and vertical lines. A wire that goes forward turns once, half way
+   * between its two ends. A wire that goes backwards (a feedback loop) leaves its output, goes up to a lane
+   * above the circuit, runs across and comes down into its input, so it never crosses a part. */
+  const orthoPath = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    lane: number,
+    channel: number,
+  ) => {
+    if (x2 > x1 + 24) {
+      const mid = Math.round((x1 + x2) / 2);
+      return `M ${x1} ${y1} H ${mid} V ${y2} H ${x2}`;
+    }
+    // Each loop steps a little further out, so two loops do not share a line.
+    const up = Math.max(4, channel - lane * 6);
+    const out = x1 + 14 + lane * 6;
+    const into = x2 - 14 - lane * 6;
+    return `M ${x1} ${y1} H ${out} V ${up} H ${into} V ${y2} H ${x2}`;
+  };
+  /** The lane a feedback wire uses above the circuit: the highest the parts allow, down a little each time. */
+  const channelTop = Math.max(
+    4,
+    Math.min(...circuit.parts.map((p) => p.y), 1000) - 14,
+  );
+
   const partById = (id: string) => circuit.parts.find((p) => p.id === id);
 
   return (
@@ -2398,45 +2425,47 @@ export default function LogicSim() {
             viewBox={`0 0 ${svgW} ${svgH}`}
             onPointerDown={onCanvasPointerDown}
           >
-            {circuit.wires.map((w) => {
-              const from = partById(w.from);
-              const to = partById(w.to);
-              const a = from && outputPorts(from, lib)[w.fromPort ?? 0];
-              const b = to && inputPorts(to, lib)[w.toPort];
-              if (!from || !a || !b) return null;
-              const key = outputKey(from, w.fromPort ?? 0, lib);
-              const on = key !== null && live?.values.get(key) === true;
-              const isSelected = selected.wire === w.id;
-              const d = wirePath(
-                a.x,
-                a.y,
-                b.x,
-                b.y,
-                isTurned(from),
-                isTurned(to),
-              );
-              return (
-                <g key={w.id}>
-                  <path
-                    d={d}
-                    class={`ls-wire${on ? " ls-on" : ""}${isSelected ? " ls-selected" : ""}`}
-                  />
-                  <path
-                    d={d}
-                    class="ls-wire-hit"
-                    onPointerDown={(e) => {
-                      e.stopPropagation();
-                      if (panningRef.current || e.button === 1) {
-                        e.preventDefault();
-                        startPan(e);
-                        return;
-                      }
-                      setSelected({ parts: [], wire: w.id });
-                    }}
-                  />
-                </g>
-              );
-            })}
+            {(() => {
+              // Lanes for the feedback wires, one per wire, so two loops never share a line.
+              let lane = 0;
+              return circuit.wires.map((w) => {
+                const from = partById(w.from);
+                const to = partById(w.to);
+                const a = from && outputPorts(from, lib)[w.fromPort ?? 0];
+                const b = to && inputPorts(to, lib)[w.toPort];
+                if (!from || !a || !b) return null;
+                const key = outputKey(from, w.fromPort ?? 0, lib);
+                const on = key !== null && live?.values.get(key) === true;
+                const isSelected = selected.wire === w.id;
+                const turned = isTurned(from) || isTurned(to);
+                const back = b.x <= a.x + 24;
+                const myLane = back ? lane++ : 0;
+                const d = turned
+                  ? wirePath(a.x, a.y, b.x, b.y, isTurned(from), isTurned(to))
+                  : orthoPath(a.x, a.y, b.x, b.y, myLane, channelTop);
+                return (
+                  <g key={w.id}>
+                    <path
+                      d={d}
+                      class={`ls-wire${on ? " ls-on" : ""}${isSelected ? " ls-selected" : ""}`}
+                    />
+                    <path
+                      d={d}
+                      class="ls-wire-hit"
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        if (panningRef.current || e.button === 1) {
+                          e.preventDefault();
+                          startPan(e);
+                          return;
+                        }
+                        setSelected({ parts: [], wire: w.id });
+                      }}
+                    />
+                  </g>
+                );
+              });
+            })()}
 
             {drag?.type === "wire" &&
               (() => {
@@ -2444,7 +2473,7 @@ export default function LogicSim() {
                 const a = from && outputPorts(from, lib)[drag.fromPort];
                 return a ? (
                   <path
-                    d={wirePath(a.x, a.y, drag.x, drag.y, isTurned(from))}
+                    d={orthoPath(a.x, a.y, drag.x, drag.y, 0, channelTop)}
                     class="ls-wire ls-draft"
                   />
                 ) : null;
