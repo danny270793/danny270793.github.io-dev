@@ -955,3 +955,13 @@
   cursor: pointer;
   pointer-events: stroke;
 }
+
+/* The halo behind a highlighted wire: a wide soft band in the accent colour, so the wire reads even when it is on. */
+.ls-wire-halo {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 9;
+  opacity: 0.3;
+  stroke-linecap: round;
+  pointer-events: none;
+}

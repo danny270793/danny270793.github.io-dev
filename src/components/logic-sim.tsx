@@ -1980,6 +1980,8 @@ export default function LogicSim() {
     const dim = focusing && !isSelected && !litWire(w);
     return (
       <g key={w.id}>
+        {/* A halo under the highlighted wires: it shows even when a wire is also on (green). */}
+        {litWire(w) && !isSelected && <path d={d} class="ls-wire-halo" />}
         <path
           d={d}
           class={`ls-wire${on ? " ls-on" : ""}${isSelected ? " ls-selected" : ""}${litWire(w) && !isSelected ? " ls-lit" : ""}${dim ? " ls-dim" : ""}`}
