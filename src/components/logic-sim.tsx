@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { translations } from "../i18n/translations";
 import {
   bitsOf,
+  LABEL_MAX,
   numberLimit,
+  optionLabels,
   PART_HEADER,
   partNumber,
   PART_KINDS,
@@ -343,6 +345,8 @@ export default function LogicSim() {
   const [groupDraft, setGroupDraft] = useState<string | null>(null);
   /** The base name typed for several selected boxes. */
   const [multiDraft, setMultiDraft] = useState<string | null>(null);
+  /** The option names being typed for an input bits block, kept apart so empty lines can be typed. */
+  const [labelsDraft, setLabelsDraft] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState<{
     id: string;
     value: string;
@@ -2519,57 +2523,84 @@ export default function LogicSim() {
                           height={30}
                           onPointerDown={(e) => e.stopPropagation()}
                         >
-                          <div class="ls-num">
-                            <button
-                              type="button"
-                              class="ls-num-btn"
-                              aria-label={t.up}
-                              onClick={() =>
-                                setNumber(part, partNumber(part) + 1)
-                              }
-                            >
-                              ▲
-                            </button>
-                            <input
-                              class="ls-num-input"
-                              type="number"
-                              min={0}
-                              max={numberLimit(part)}
-                              aria-label={`${t.numberValue} (0–${numberLimit(part)})`}
-                              value={partNumber(part)}
-                              onInput={(e) => {
-                                const field = e.target as HTMLInputElement;
-                                if (field.value.trim() === "") return;
-                                const n = Number(field.value);
-                                if (
-                                  Number.isInteger(n) &&
-                                  n >= 0 &&
-                                  n <= numberLimit(part)
-                                ) {
-                                  setNumber(part, n);
-                                } else {
-                                  // Out of range: show the last valid number again.
-                                  field.value = String(partNumber(part));
-                                }
-                              }}
+                          {optionLabels(part) ? (
+                            <select
+                              class="ls-num-select"
+                              aria-label={t.numberValue}
+                              value={String(partNumber(part))}
                               onChange={(e) =>
                                 setNumber(
                                   part,
-                                  Number((e.target as HTMLInputElement).value),
+                                  Number((e.target as HTMLSelectElement).value),
                                 )
                               }
-                            />
-                            <button
-                              type="button"
-                              class="ls-num-btn"
-                              aria-label={t.down}
-                              onClick={() =>
-                                setNumber(part, partNumber(part) - 1)
-                              }
                             >
-                              ▼
-                            </button>
-                          </div>
+                              {Array.from(
+                                {
+                                  length: Math.min(numberLimit(part) + 1, 256),
+                                },
+                                (_, i) => (
+                                  <option key={i} value={String(i)}>
+                                    {optionLabels(part)?.[i] || String(i)}
+                                  </option>
+                                ),
+                              )}
+                            </select>
+                          ) : (
+                            <div class="ls-num">
+                              <button
+                                type="button"
+                                class="ls-num-btn"
+                                aria-label={t.up}
+                                onClick={() =>
+                                  setNumber(part, partNumber(part) + 1)
+                                }
+                              >
+                                ▲
+                              </button>
+                              <input
+                                class="ls-num-input"
+                                type="number"
+                                min={0}
+                                max={numberLimit(part)}
+                                aria-label={`${t.numberValue} (0–${numberLimit(part)})`}
+                                value={partNumber(part)}
+                                onInput={(e) => {
+                                  const field = e.target as HTMLInputElement;
+                                  if (field.value.trim() === "") return;
+                                  const n = Number(field.value);
+                                  if (
+                                    Number.isInteger(n) &&
+                                    n >= 0 &&
+                                    n <= numberLimit(part)
+                                  ) {
+                                    setNumber(part, n);
+                                  } else {
+                                    // Out of range: show the last valid number again.
+                                    field.value = String(partNumber(part));
+                                  }
+                                }}
+                                onChange={(e) =>
+                                  setNumber(
+                                    part,
+                                    Number(
+                                      (e.target as HTMLInputElement).value,
+                                    ),
+                                  )
+                                }
+                              />
+                              <button
+                                type="button"
+                                class="ls-num-btn"
+                                aria-label={t.down}
+                                onClick={() =>
+                                  setNumber(part, partNumber(part) - 1)
+                                }
+                              >
+                                ▼
+                              </button>
+                            </div>
+                          )}
                         </foreignObject>
                         {outputPorts(part, lib).map((p, bit) => (
                           <text
@@ -3135,6 +3166,42 @@ export default function LogicSim() {
                       <span class="ls-muted">{t.bitsHint}</span>
                     </label>
                   )}
+                {only && only.kind === "number8" && (
+                  <label class="ls-field">
+                    <span>{t.labelsField}</span>
+                    <textarea
+                      class="ls-input ls-textarea"
+                      rows={Math.min(8, Math.max(3, 2 ** bitsOf(only)))}
+                      disabled={readOnly}
+                      placeholder={t.labelsPlaceholder}
+                      value={labelsDraft ?? (only.labels ?? []).join("\n")}
+                      onInput={(e) => {
+                        const raw = (e.target as HTMLTextAreaElement).value;
+                        setLabelsDraft(raw);
+                        // One name per line, the first line is the value 0.
+                        const lines = raw
+                          .split("\n")
+                          .slice(0, Math.min(2 ** bitsOf(only), 256))
+                          .map((l) => l.slice(0, LABEL_MAX));
+                        const labels = lines.some((l) => l.trim() !== "")
+                          ? lines
+                          : undefined;
+                        setCircuit((c) => ({
+                          ...c,
+                          parts: c.parts.map((p) => {
+                            if (p.id !== only.id) return p;
+                            const { labels: _old, ...rest } = p;
+                            return labels ? { ...rest, labels } : rest;
+                          }),
+                        }));
+                      }}
+                      onBlur={() => setLabelsDraft(null)}
+                    />
+                    <span class="ls-muted">
+                      {t.labelsHint.replace("{n}", String(2 ** bitsOf(only)))}
+                    </span>
+                  </label>
+                )}
                 {nameable && (
                   <label class="ls-field">
                     <span>{t.nameField}</span>
