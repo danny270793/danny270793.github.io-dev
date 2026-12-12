@@ -146,6 +146,10 @@ export interface Translations {
     importedCanvases: string;
     deleteComponent: string;
     confirmDeleteComponent: string;
+    usedByComponents: string;
+    usedByCanvases: string;
+    deleteEffect: string;
+    usedByNothing: string;
     componentsTitle: string;
     nameRequired: string;
     cycle: string;
@@ -452,6 +456,11 @@ export const translations: Record<Language, Translations> = {
       exportedCanvases: "canvases exported",
       importedCanvases: "canvases imported",
       deleteComponent: "Delete",
+      usedByComponents: "Components that use it:",
+      usedByCanvases: "Canvases that use it:",
+      deleteEffect:
+        "It is removed from all of them: they lose every copy, and the wires that went to it.",
+      usedByNothing: "Nothing else uses it.",
       confirmDeleteComponent:
         "Delete this component? Every copy of it is removed too.",
       componentsTitle: "Components",
@@ -766,6 +775,11 @@ export const translations: Record<Language, Translations> = {
       exportedCanvases: "lienzos exportados",
       importedCanvases: "lienzos importados",
       deleteComponent: "Borrar",
+      usedByComponents: "Componentes que lo usan:",
+      usedByCanvases: "Lienzos que lo usan:",
+      deleteEffect:
+        "Se quita de todos ellos: pierden cada copia y los cables que llegaban a él.",
+      usedByNothing: "Nada más lo usa.",
       confirmDeleteComponent:
         "¿Borrar este componente? También se quitan todas sus copias.",
       componentsTitle: "Componentes",

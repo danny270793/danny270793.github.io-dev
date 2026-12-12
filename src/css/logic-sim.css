@@ -907,3 +907,31 @@
   width: 100%;
   font-family: inherit;
 }
+
+/* A delete that cannot be undone is red. */
+.ls-btn-danger {
+  color: #dc2626;
+  border-color: #dc2626;
+}
+
+.ls-btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, #dc2626 12%, var(--surface));
+}
+
+.ls-run.ls-danger {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+}
+
+.ls-modal-list {
+  margin: 0.6rem 0 0;
+  font-size: 0.9rem;
+}
+
+.ls-modal-list ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.2rem;
+  max-height: 9rem;
+  overflow: auto;
+}
