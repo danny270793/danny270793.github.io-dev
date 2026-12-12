@@ -888,3 +888,22 @@
 .ls-tab-over {
   box-shadow: inset 3px 0 0 var(--accent);
 }
+
+/* An input bits block with named options: a list to choose from instead of a number. */
+.ls-num-select {
+  width: 100%;
+  height: 100%;
+  font: inherit;
+  font-weight: 600;
+  padding: 0 0.4rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+}
+
+.ls-textarea {
+  resize: vertical;
+  width: 100%;
+  font-family: inherit;
+}

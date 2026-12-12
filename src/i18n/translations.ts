@@ -193,6 +193,9 @@ export interface Translations {
     number8: string;
     display8: string;
     bitsField: string;
+    labelsField: string;
+    labelsPlaceholder: string;
+    labelsHint: string;
     bitsHint: string;
     invertedOut: string;
     plainOut: string;
@@ -499,6 +502,10 @@ export const translations: Record<Language, Translations> = {
       number8: "Input bits",
       display8: "Output bits",
       bitsField: "Bits",
+      labelsField: "Option names",
+      labelsPlaceholder: "Read\nWrite",
+      labelsHint:
+        "One name per line, in order: the first line is the value 0. There are {n} values. Leave it empty to type numbers.",
       bitsHint: "From 1 to 16. Wires to bits that disappear are removed.",
       invertedOut: "inverted",
       plainOut: "not inverted",
@@ -811,6 +818,10 @@ export const translations: Record<Language, Translations> = {
       number8: "Bits de entrada",
       display8: "Bits de salida",
       bitsField: "Bits",
+      labelsField: "Nombres de las opciones",
+      labelsPlaceholder: "Leer\nEscribir",
+      labelsHint:
+        "Un nombre por línea, en orden: la primera línea es el valor 0. Hay {n} valores. Déjalo vacío para escribir números.",
       bitsHint: "De 1 a 16. Los cables a bits que desaparecen se quitan.",
       invertedOut: "invertida",
       plainOut: "sin invertir",
