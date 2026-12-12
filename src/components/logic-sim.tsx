@@ -2284,26 +2284,11 @@ export default function LogicSim() {
                   ? undefined
                   : onPalettePointerDown("custom", component.name, component.id)
               }
+              // Drag to place it; double-click to open it for editing.
+              onDblClick={() => startEdit(component)}
+              aria-label={`${component.name}. ${t.edit}`}
             >
               {component.name}
-            </button>
-            <button
-              type="button"
-              class="ls-mini"
-              aria-label={`${t.edit} ${component.name}`}
-              title={t.edit}
-              onClick={() => startEdit(component)}
-            >
-              ✎
-            </button>
-            <button
-              type="button"
-              class="ls-mini"
-              aria-label={`${t.deleteComponent} ${component.name}`}
-              title={t.deleteComponent}
-              onClick={() => deleteComponent(component)}
-            >
-              ×
             </button>
           </div>
         ))}
@@ -2931,6 +2916,16 @@ export default function LogicSim() {
             <strong>
               {activeComponent ? t.componentSettings : t.canvasSettings}
             </strong>
+            {activeComponent && (
+              <button
+                type="button"
+                class="ls-btn"
+                disabled={readOnly}
+                onClick={() => deleteComponent(activeComponent)}
+              >
+                {t.deleteComponent}
+              </button>
+            )}
             {activeCanvas && (
               <label class="ls-field">
                 <span>{t.nameField}</span>
