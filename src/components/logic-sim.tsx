@@ -1949,9 +1949,25 @@ export default function LogicSim() {
 
   /** One wire: its line, and a wide invisible line on top of it for clicking. */
   /** Wires that touch a selected part: they are highlighted, so every connection of a point can be seen. */
+  // Selecting a box that belongs to a bus selects the whole bus: all of its boxes' cables are lit.
+  const selBusEnds = (() => {
+    const picked = new Set(selected.parts);
+    if (picked.size === 0) return null;
+    const bus = canvasBuses(circuit).find((b) =>
+      b.members.some((m) => picked.has(m.id)),
+    );
+    return bus
+      ? bus.members.map((p) => ({
+          id: p.id,
+          port: 0,
+          out: bus.kind === "input",
+        }))
+      : null;
+  })();
+  const litEnds = busSel ? busSel.ends : selBusEnds;
   const litWire = (w: Wire) => {
-    if (busSel)
-      return busSel.ends.some((e) =>
+    if (litEnds)
+      return litEnds.some((e) =>
         e.out
           ? w.from === e.id && (w.fromPort ?? 0) === e.port
           : w.to === e.id && w.toPort === e.port,
@@ -1976,7 +1992,7 @@ export default function LogicSim() {
       : orthoPath(a.x, a.y, b.x, b.y, laneOf.get(w.id) ?? 0, channelTop, bend);
     // While something is selected, the wires that do not touch it step back.
     const focusing =
-      busSel !== null || selected.parts.length > 0 || selected.wire !== null;
+      litEnds !== null || selected.parts.length > 0 || selected.wire !== null;
     const dim = focusing && !isSelected && !litWire(w);
     return (
       <g key={w.id}>
