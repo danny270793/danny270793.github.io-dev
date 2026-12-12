@@ -58,6 +58,7 @@ import {
   remapPorts,
   sortPins,
   removeComponentInstances,
+  usersOf,
   removeParts,
   removeWire,
   simulate,
@@ -355,6 +356,10 @@ export default function LogicSim() {
   const [asking, setAsking] = useState<{
     text: string;
     yes: () => void;
+    /** Lists of names shown under the question, each with a title. */
+    lists?: { title: string; names: string[] }[];
+    /** The answer cannot be undone: the OK button is red. */
+    danger?: boolean;
   } | null>(null);
   /** The result of an export or an import, told in a dialog of its own. */
   const [info, setInfo] = useState<{ text: string; error: boolean } | null>(
@@ -1450,9 +1455,13 @@ export default function LogicSim() {
   };
 
   /** Asks a question in the page's own dialog; `yes` runs only on OK. */
-  const ask = (text: string, yes: () => void) => {
+  const ask = (
+    text: string,
+    yes: () => void,
+    extra?: { lists?: { title: string; names: string[] }[]; danger?: boolean },
+  ) => {
     setOpenMenu(null);
-    setAsking({ text, yes });
+    setAsking({ text, yes, ...extra });
   };
 
   // ── Components ──
@@ -1815,28 +1824,50 @@ export default function LogicSim() {
     setMessage("");
   };
 
-  const deleteComponent = (component: Component) =>
-    ask(t.confirmDeleteComponent, () => {
-      setComponents((list) =>
-        list
-          .filter((c) => c.id !== component.id)
-          .map((c) => ({
+  const deleteComponent = (component: Component) => {
+    // Everything that places it loses its copies: say which, so the user knows what the delete costs.
+    const used = usersOf(component.id, components, [
+      { id: MAIN, name: t.canvasTab, circuit: main },
+      ...canvases,
+    ]);
+    const lists = [
+      { title: t.usedByComponents, names: used.components.map((c) => c.name) },
+      { title: t.usedByCanvases, names: used.canvases.map((c) => c.name) },
+    ].filter((l) => l.names.length > 0);
+    ask(
+      lists.length > 0
+        ? `${t.confirmDeleteComponent} ${t.deleteEffect}`
+        : `${t.confirmDeleteComponent} ${t.usedByNothing}`,
+      () => {
+        setComponents((list) =>
+          list
+            .filter((c) => c.id !== component.id)
+            .map((c) => ({
+              ...c,
+              circuit: removeComponentInstances(c.circuit, component.id),
+            })),
+        );
+        setMain((m) => removeComponentInstances(m, component.id));
+        setEdits((all) =>
+          Object.fromEntries(
+            Object.entries(all)
+              .filter(([k]) => k !== component.id)
+              .map(([k, v]) => [k, removeComponentInstances(v, component.id)]),
+          ),
+        );
+        setCanvases((list) =>
+          list.map((c) => ({
             ...c,
             circuit: removeComponentInstances(c.circuit, component.id),
           })),
-      );
-      setMain((m) => removeComponentInstances(m, component.id));
-      setEdits((all) =>
-        Object.fromEntries(
-          Object.entries(all)
-            .filter(([k]) => k !== component.id)
-            .map(([k, v]) => [k, removeComponentInstances(v, component.id)]),
-        ),
-      );
-      setOpenTabs((tabs) => tabs.filter((x) => x !== component.id));
-      if (activeRef.current === component.id) setActive(MAIN);
-      setSelected(NOTHING);
-    });
+        );
+        setOpenTabs((tabs) => tabs.filter((x) => x !== component.id));
+        if (activeRef.current === component.id) setActive(MAIN);
+        setSelected(NOTHING);
+      },
+      { lists, danger: true },
+    );
+  };
 
   // Every component stays in the list. The one open in a tab is shown faded and cannot be dragged onto
   // its own canvas, since a component cannot be placed inside itself.
@@ -2099,6 +2130,16 @@ export default function LogicSim() {
               <p id="ls-ask-text" class="ls-modal-title">
                 {asking.text}
               </p>
+              {asking.lists?.map((list) => (
+                <div class="ls-modal-list" key={list.title}>
+                  <strong>{list.title}</strong>
+                  <ul>
+                    {list.names.map((name, i) => (
+                      <li key={`${name}${i}`}>{name}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
               <div class="ls-modal-actions">
                 <button
                   type="button"
@@ -2109,7 +2150,7 @@ export default function LogicSim() {
                 </button>
                 <button
                   type="button"
-                  class="ls-run"
+                  class={`ls-run${asking.danger ? " ls-danger" : ""}`}
                   ref={askOkRef}
                   onClick={() => {
                     const yes = asking.yes;
@@ -2919,16 +2960,7 @@ export default function LogicSim() {
             <strong>
               {activeComponent ? t.componentSettings : t.canvasSettings}
             </strong>
-            {activeComponent && (
-              <button
-                type="button"
-                class="ls-btn"
-                disabled={readOnly}
-                onClick={() => deleteComponent(activeComponent)}
-              >
-                {t.deleteComponent}
-              </button>
-            )}
+
             {activeCanvas && (
               <label class="ls-field">
                 <span>{t.nameField}</span>
@@ -3083,6 +3115,16 @@ export default function LogicSim() {
                     ? t.internalsNote
                     : t.nothingSelected}
             </p>
+            {activeComponent && (
+              <button
+                type="button"
+                class="ls-btn ls-btn-danger"
+                disabled={readOnly}
+                onClick={() => deleteComponent(activeComponent)}
+              >
+                {t.deleteComponent}
+              </button>
+            )}
           </>
         )}
         {selected.wire && (
