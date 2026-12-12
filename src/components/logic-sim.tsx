@@ -673,9 +673,15 @@ export default function LogicSim() {
     return { x: p.x, y: p.y };
   };
 
+  /** A selected bus: the ports it is made of. Its cables are the ones that reach these ports. */
+  const [busSel, setBusSel] = useState<{
+    ends: { id: string; port: number; out: boolean }[];
+  } | null>(null);
+
   const setSelected = (next: Selection) => {
     selectedRef.current = next;
     setSelectedState(next);
+    setBusSel(null);
   };
 
   const setDragState = (d: Drag | null) => {
@@ -1943,8 +1949,15 @@ export default function LogicSim() {
 
   /** One wire: its line, and a wide invisible line on top of it for clicking. */
   /** Wires that touch a selected part: they are highlighted, so every connection of a point can be seen. */
-  const litWire = (w: Wire) =>
-    selected.parts.includes(w.from) || selected.parts.includes(w.to);
+  const litWire = (w: Wire) => {
+    if (busSel)
+      return busSel.ends.some((e) =>
+        e.out
+          ? w.from === e.id && (w.fromPort ?? 0) === e.port
+          : w.to === e.id && w.toPort === e.port,
+      );
+    return selected.parts.includes(w.from) || selected.parts.includes(w.to);
+  };
   const drawWire = (w: Wire) => {
     const from = partById(w.from);
     const to = partById(w.to);
@@ -1962,7 +1975,8 @@ export default function LogicSim() {
       ? wirePath(a.x, a.y, b.x, b.y, isTurned(from), isTurned(to))
       : orthoPath(a.x, a.y, b.x, b.y, laneOf.get(w.id) ?? 0, channelTop, bend);
     // While something is selected, the wires that do not touch it step back.
-    const focusing = selected.parts.length > 0 || selected.wire !== null;
+    const focusing =
+      busSel !== null || selected.parts.length > 0 || selected.wire !== null;
     const dim = focusing && !isSelected && !litWire(w);
     return (
       <g key={w.id}>
@@ -2862,6 +2876,21 @@ export default function LogicSim() {
                           class="ls-group-bracket"
                           d={`M ${first.x} ${first.y} L ${first.x + nx * reach} ${first.y + ny * reach} L ${last.x + nx * reach} ${last.y + ny * reach} L ${last.x} ${last.y}`}
                         />
+                        <path
+                          class="ls-bus-hit"
+                          d={`M ${first.x} ${first.y} L ${first.x + nx * reach} ${first.y + ny * reach} L ${last.x + nx * reach} ${last.y + ny * reach} L ${last.x} ${last.y}`}
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            setSelected(NOTHING);
+                            setBusSel({
+                              ends: Array.from({ length: g.count }, (_, i) => ({
+                                id: part.id,
+                                port: g.start + i,
+                                out: g.dir === "out",
+                              })),
+                            });
+                          }}
+                        />
                         {g.name && (
                           <text
                             x={mx + nx * 12}
@@ -2961,6 +2990,21 @@ export default function LogicSim() {
                     <path
                       class="ls-group-bracket"
                       d={`M ${edge} ${top} L ${bx} ${top} L ${bx} ${bottom} L ${edge} ${bottom}`}
+                    />
+                    <path
+                      class="ls-bus-hit"
+                      d={`M ${edge} ${top} L ${bx} ${top} L ${bx} ${bottom} L ${edge} ${bottom}`}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        setSelected(NOTHING);
+                        setBusSel({
+                          ends: bus.members.map((p) => ({
+                            id: p.id,
+                            port: 0,
+                            out: bus.kind === "input",
+                          })),
+                        });
+                      }}
                     />
                     <text x={bx} y={top - 10} class="ls-group-name">
                       {bus.name.slice(0, 16)}

@@ -946,3 +946,12 @@
 .ls-wire.ls-dim {
   opacity: 0.18;
 }
+
+/* A wide invisible line over a bus bracket, so the whole bus can be clicked to select it. */
+.ls-bus-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  cursor: pointer;
+  pointer-events: stroke;
+}
