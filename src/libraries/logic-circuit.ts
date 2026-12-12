@@ -86,6 +86,9 @@ export interface Part {
   value?: number;
   /** How many bits an input or output block has, 1 to 16; 8 when not set. */
   bits?: number;
+  /** On an input bits block: a name for each value, in order. When there are any, the block offers them as a
+   * list to choose from instead of a number to type. */
+  labels?: string[];
   /** Name given to a switch, light or input/output box. A placed component shows it on its port. */
   name?: string;
 }
@@ -154,6 +157,24 @@ export function bitsOf(part: { kind: PartKind; bits?: number }): number {
   return Number.isFinite(v)
     ? Math.min(MAX_BITS, Math.max(1, Math.round(v)))
     : BYTE_BITS;
+}
+
+/** The longest a name for a value can be. */
+export const LABEL_MAX = 24;
+
+/** The names given to the values of an input bits block, cleaned: one per value, no more than the bits hold.
+ * Nothing when none of them has a name. */
+export function optionLabels(part: {
+  kind: PartKind;
+  bits?: number;
+  labels?: unknown;
+}): string[] | null {
+  if (part.kind !== "number8" || !Array.isArray(part.labels)) return null;
+  const count = Math.min(2 ** bitsOf(part), 256);
+  const cleaned = part.labels
+    .slice(0, count)
+    .map((l) => (typeof l === "string" ? l.trim().slice(0, LABEL_MAX) : ""));
+  return cleaned.some((l) => l !== "") ? cleaned : null;
 }
 
 /** The biggest number a number part can show: 15 for the 4 bits one, all ones for an 8 bits one or more. */
@@ -1589,6 +1610,14 @@ export function parseCircuit(raw: unknown): Circuit {
     )
       p.group = group;
     else delete p.group;
+  }
+  // Only an input bits block has names for its values, and they are plain short text.
+  for (const p of parts) {
+    if (p.kind === "number8" && Array.isArray(p.labels)) {
+      const clean = optionLabels(p);
+      if (clean) p.labels = clean;
+      else delete p.labels;
+    } else if (p.labels !== undefined) delete p.labels;
   }
   // Switches never come back on: a saved circuit starts with everything off.
   for (const p of parts) if (SWITCH_KINDS.includes(p.kind)) delete p.on;
