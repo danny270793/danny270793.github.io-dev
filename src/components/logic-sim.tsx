@@ -1905,9 +1905,11 @@ export default function LogicSim() {
     y2: number,
     lane: number,
     channel: number,
+    bend = 0.5,
   ) => {
     if (x2 > x1 + 24) {
-      const mid = Math.round((x1 + x2) / 2);
+      // Each wire turns at its own point of the gap, so lines leaving one output do not stack up.
+      const mid = Math.round(x1 + (x2 - x1) * bend);
       return `M ${x1} ${y1} H ${mid} V ${y2} H ${x2}`;
     }
     // Each loop steps a little further out, so two loops do not share a line.
@@ -1953,14 +1955,20 @@ export default function LogicSim() {
     const on = key !== null && live?.values.get(key) === true;
     const isSelected = selected.wire === w.id;
     const turned = isTurned(from) || isTurned(to);
+    // A stable spread of bend points from the id, between a fifth and four fifths of the gap.
+    const bend =
+      0.2 + ([...w.id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 7) * 0.1;
     const d = turned
       ? wirePath(a.x, a.y, b.x, b.y, isTurned(from), isTurned(to))
-      : orthoPath(a.x, a.y, b.x, b.y, laneOf.get(w.id) ?? 0, channelTop);
+      : orthoPath(a.x, a.y, b.x, b.y, laneOf.get(w.id) ?? 0, channelTop, bend);
+    // While something is selected, the wires that do not touch it step back.
+    const focusing = selected.parts.length > 0 || selected.wire !== null;
+    const dim = focusing && !isSelected && !litWire(w);
     return (
       <g key={w.id}>
         <path
           d={d}
-          class={`ls-wire${on ? " ls-on" : ""}${isSelected ? " ls-selected" : ""}${litWire(w) && !isSelected ? " ls-lit" : ""}`}
+          class={`ls-wire${on ? " ls-on" : ""}${isSelected ? " ls-selected" : ""}${litWire(w) && !isSelected ? " ls-lit" : ""}${dim ? " ls-dim" : ""}`}
         />
         <path
           d={d}

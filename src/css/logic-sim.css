@@ -941,3 +941,8 @@
   stroke: var(--accent);
   stroke-width: 3.5;
 }
+
+/* With a part selected, its wires stand out and the rest fade, so one point's connections can be followed. */
+.ls-wire.ls-dim {
+  opacity: 0.18;
+}
