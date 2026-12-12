@@ -992,6 +992,32 @@ export function pruneWires(circuit: Circuit, lib: Library): Circuit {
     : { ...circuit, wires };
 }
 
+/** What would lose parts if a component were deleted: the components that place it, directly or through
+ * other components, and the circuits (canvases) that place it or any of those. */
+export function usersOf(
+  id: string,
+  components: Component[],
+  canvases: Component[],
+): { components: Component[]; canvases: Component[] } {
+  const places = (c: Component, ids: Set<string>) =>
+    c.circuit.parts.some(
+      (p) => p.kind === "custom" && !!p.component && ids.has(p.component),
+    );
+  const ids = new Set([id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const c of components)
+      if (!ids.has(c.id) && places(c, ids)) {
+        ids.add(c.id);
+        grew = true;
+      }
+  }
+  return {
+    components: components.filter((c) => c.id !== id && ids.has(c.id)),
+    canvases: canvases.filter((c) => places(c, ids)),
+  };
+}
+
 /** Removes a part and every wire that touches it. */
 export function removePart(circuit: Circuit, id: string): Circuit {
   return removeParts(circuit, [id]);
