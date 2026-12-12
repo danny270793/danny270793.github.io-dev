@@ -1605,10 +1605,14 @@ export default function LogicSim() {
     );
 
   const deleteCanvas = (saved: Component) =>
-    ask(t.confirmDeleteCanvas, () => {
-      setCanvases((list) => list.filter((c) => c.id !== saved.id));
-      closeTab(saved.id, false);
-    });
+    ask(
+      t.confirmDeleteCanvas,
+      () => {
+        setCanvases((list) => list.filter((c) => c.id !== saved.id));
+        closeTab(saved.id, false);
+      },
+      { danger: true },
+    );
 
   /** Asks for a name for a new component. A copy of a component starts from its own name. */
   const askForName = () => {
@@ -2348,15 +2352,6 @@ export default function LogicSim() {
               onClick={() => openCanvas(saved)}
             >
               {saved.name}
-            </button>
-            <button
-              type="button"
-              class="ls-mini"
-              aria-label={`${t.delete} ${saved.name}`}
-              title={t.delete}
-              onClick={() => deleteCanvas(saved)}
-            >
-              ×
             </button>
           </div>
         ))}
@@ -3121,6 +3116,15 @@ export default function LogicSim() {
                 class="ls-btn ls-btn-danger"
                 disabled={readOnly}
                 onClick={() => deleteComponent(activeComponent)}
+              >
+                {t.deleteComponent}
+              </button>
+            )}
+            {activeCanvas && (
+              <button
+                type="button"
+                class="ls-btn ls-btn-danger"
+                onClick={() => deleteCanvas(activeCanvas)}
               >
                 {t.deleteComponent}
               </button>
