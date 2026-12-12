@@ -792,6 +792,10 @@ export default function LogicSim() {
         if (d.moved && inside) {
           const p = toCircuit(e.clientX, e.clientY);
           addPart(d.kind, p.x - width / 2, p.y - height / 2, d.component);
+        } else if (!d.moved && d.component && libRef.current.has(d.component)) {
+          // A tap on a saved component opens it for editing; dragging is what places it.
+          const def = [...components].find((c) => c.id === d.component);
+          if (def) startEdit(def);
         } else if (!d.moved) {
           // A tap adds the part in a free spot, for touch screens and keyboards.
           const n = circuitRef.current.parts.length;
@@ -2284,8 +2288,7 @@ export default function LogicSim() {
                   ? undefined
                   : onPalettePointerDown("custom", component.name, component.id)
               }
-              // Drag to place it; double-click to open it for editing.
-              onDblClick={() => startEdit(component)}
+              // Drag to place it; a click opens it for editing.
               aria-label={`${component.name}. ${t.edit}`}
             >
               {component.name}
