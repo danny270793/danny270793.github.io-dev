@@ -166,6 +166,13 @@
   cursor: grab;
 }
 
+/* Invisible, larger target over each pin, so it can be clicked even where a cable ends on it. */
+.ls-pin-hit {
+  fill: transparent;
+  stroke: none;
+  cursor: pointer;
+}
+
 .ls-port {
   fill: var(--surface);
   stroke: var(--accent);
@@ -256,6 +263,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   border-color: #a855f7;
+}
+
+.ls-chip-basic {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
 
 .ls-mini {
@@ -785,4 +797,248 @@
 .ls-stage.ls-panning,
 .ls-stage.ls-panning * {
   cursor: grabbing !important;
+}
+
+.ls-lock {
+  font-size: 12px;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* A component with a gate icon: its name goes over the symbol. */
+.ls-icon-name {
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+/* The name of an input or output block, written above its left edge. */
+.ls-part-name {
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: start;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+/* Show basic: a dotted frame around the parts of each component that was opened. */
+.ls-frame {
+  pointer-events: none;
+}
+
+.ls-frame rect {
+  fill: color-mix(in srgb, var(--accent) 4%, transparent);
+  stroke: var(--muted, #94a3b8);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 5;
+}
+
+.ls-frame-1 rect {
+  fill: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.ls-frame-2 rect,
+.ls-frame-3 rect {
+  fill: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.ls-frame-name {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--muted, #64748b);
+  dominant-baseline: central;
+}
+
+/* A group of ports: a bracket along them with a handle to join it to another group in one go. */
+.ls-group-bracket {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.ls-group-handle {
+  fill: var(--surface-solid, var(--surface));
+  stroke: var(--accent);
+  stroke-width: 2;
+  cursor: crosshair;
+}
+
+.ls-group-handle:hover {
+  fill: color-mix(in srgb, var(--accent) 30%, var(--surface));
+}
+
+.ls-group-name {
+  font-size: 11px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--accent);
+  pointer-events: none;
+}
+
+/* The component open in a tab: still listed, but faded so it is clear it cannot be placed here. */
+.ls-component-open .ls-chip-custom {
+  opacity: 0.4;
+  filter: blur(0.6px);
+  cursor: not-allowed;
+}
+
+/* Tabs can be dragged to another place in the row. */
+.ls-tab-wrap[draggable="true"] {
+  cursor: grab;
+}
+
+.ls-tab-over {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* An input bits block with named options: a list to choose from instead of a number. */
+.ls-num-select {
+  width: 100%;
+  height: 100%;
+  font: inherit;
+  font-weight: 600;
+  padding: 0 0.4rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+}
+
+.ls-textarea {
+  resize: vertical;
+  width: 100%;
+  font-family: inherit;
+}
+
+/* A delete that cannot be undone is red. */
+.ls-btn-danger {
+  color: #dc2626;
+  border-color: #dc2626;
+}
+
+.ls-btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, #dc2626 12%, var(--surface));
+}
+
+.ls-run.ls-danger {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+}
+
+.ls-modal-list {
+  margin: 0.6rem 0 0;
+  font-size: 0.9rem;
+}
+
+.ls-modal-list ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.2rem;
+  max-height: 9rem;
+  overflow: auto;
+}
+
+/* Wires that touch the selected part: drawn over the parts, in the accent colour, so its connections read at a glance. */
+.ls-wire.ls-lit {
+  stroke: var(--accent);
+  stroke-width: 3.5;
+}
+
+/* With a part selected, its wires stand out and the rest fade, so one point's connections can be followed. */
+.ls-wire.ls-dim {
+  opacity: 0.18;
+}
+
+/* A wide invisible line over a bus bracket, so the whole bus can be clicked to select it. */
+.ls-bus-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  cursor: pointer;
+  pointer-events: stroke;
+}
+
+/* The halo behind a highlighted wire: a wide soft band in the accent colour, so the wire reads even when it is on. */
+.ls-wire-halo {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 9;
+  opacity: 0.3;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+/* The code map in the corner: the whole circuit, small, and a dotted frame on what the canvas shows. */
+.ls-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 140px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  overflow: hidden;
+}
+
+.ls-zoom-btn,
+.ls-zoom-level {
+  font: inherit;
+  font-size: 0.85rem;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: 0.2rem 0.6rem;
+  min-width: 2rem;
+}
+
+.ls-zoom-btn:hover:not(:disabled),
+.ls-zoom-level:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.ls-zoom-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ls-zoom-level {
+  font-variant-numeric: tabular-nums;
+  min-width: 3.5rem;
+}
+
+.ls-codemap {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: none;
+  z-index: 2;
+}
+
+.ls-codemap svg {
+  display: block;
+}
+
+.ls-codemap-part {
+  fill: color-mix(in srgb, var(--muted, #64748b) 45%, transparent);
+  stroke: none;
+}
+
+.ls-codemap-view {
+  fill: color-mix(in srgb, var(--accent) 6%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
 }

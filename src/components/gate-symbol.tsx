@@ -18,6 +18,9 @@ export function GateSymbol({
   h,
   selected,
   on,
+  width = NODE_WIDTH,
+  inputYs,
+  outputYs,
 }: {
   kind: SymbolKind;
   x: number;
@@ -25,9 +28,14 @@ export function GateSymbol({
   h: number;
   selected: boolean;
   on: boolean;
+  /** Width of the node; a placed component can be wider than a gate. */
+  width?: number;
+  /** Rows of the ports, when they are not the two (or one) of a plain gate. */
+  inputYs?: number[];
+  outputYs?: number[];
 }) {
   const cy = y + h / 2;
-  const x0 = x + (NODE_WIDTH - BODY) / 2; // left edge of the body
+  const x0 = x + (width - BODY) / 2; // left edge of the body
   const H = h - 16; // height of the body
   const top = cy - H / 2;
   const bottom = cy + H / 2;
@@ -47,7 +55,8 @@ export function GateSymbol({
   }
 
   // Input leads: from each port on the left edge to the body.
-  const inputs = kind === "not" ? [cy] : [y + 22, y + 22 + 28];
+  const inputs = inputYs ?? (kind === "not" ? [cy] : [y + 22, y + 22 + 28]);
+  const outputs = outputYs ?? [cy];
   const reach = kind === "or" || kind === "nor" || kind === "xor" ? x0 + 4 : x0;
 
   return (
@@ -57,7 +66,7 @@ export function GateSymbol({
         class="gs-lead"
         d={
           inputs.map((py) => `M${x} ${py} H${reach}`).join(" ") +
-          ` M${outStart} ${cy} H${x + NODE_WIDTH}`
+          outputs.map((py) => ` M${outStart} ${py} H${x + width}`).join("")
         }
       />
       {/* the extra curve of an XOR */}

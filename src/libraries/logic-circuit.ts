@@ -73,10 +73,22 @@ export interface Part {
   on?: boolean;
   /** Which saved component a `custom` part is an instance of. */
   component?: string;
+  /** On an input or output box: the group of ports it belongs to. A group sits in the alphabetical order
+   * under its own name, and its boxes stay together inside it. */
+  group?: string;
+  /** Drawn vertically: inputs on top, outputs at the bottom. Only gates and placed components turn. */
+  rotated?: boolean;
+  /** Auto-align leaves a locked part where it is and arranges the others around it. */
+  locked?: boolean;
   /** How many times a second a `clock` flips; 0 leaves it stopped. */
   hz?: number;
   /** The number a `number` part shows, 0 to 15. */
   value?: number;
+  /** How many bits an input or output block has, 1 to 16; 8 when not set. */
+  bits?: number;
+  /** On an input bits block: a name for each value, in order. When there are any, the block offers them as a
+   * list to choose from instead of a number to type. */
+  labels?: string[];
   /** Name given to a switch, light or input/output box. A placed component shows it on its port. */
   name?: string;
 }
@@ -99,10 +111,25 @@ export interface Circuit {
 }
 
 /** A circuit saved under a name, to be placed as one box. */
+/** The drawings a component can wear instead of the plain box. */
+export type ComponentIcon = "not" | "and" | "or" | "xor" | "nand" | "nor";
+export const COMPONENT_ICONS: ComponentIcon[] = [
+  "not",
+  "and",
+  "or",
+  "xor",
+  "nand",
+  "nor",
+];
+
 export interface Component {
   id: string;
   name: string;
   circuit: Circuit;
+  /** A gate drawing for the placed component; missing leaves the box with its name. */
+  icon?: ComponentIcon;
+  /** Marked by the user as a basic building block (an AND, an OR...). */
+  basic?: boolean;
 }
 
 export type Library = ReadonlyMap<string, Component>;
@@ -119,20 +146,52 @@ export const NUMBER_HEADER = 40;
 export const NUMBER_WIDTH = 150;
 export const NUMBER_BITS = 4;
 export const NUMBER_MAX = 15;
-/** The 8 bits number and display: a whole byte, 0 to 255. */
+/** The input and output blocks of a canvas: a byte by default, from 1 to 16 bits. */
 export const BYTE_BITS = 8;
-export const BYTE_MAX = 255;
+export const MAX_BITS = 16;
 
-/** The biggest number a number part can show. */
-export function numberLimit(kind: PartKind): number {
-  return kind === "number8" ? BYTE_MAX : NUMBER_MAX;
+/** How many bits a block has: its own setting, or a byte. */
+export function bitsOf(part: { kind: PartKind; bits?: number }): number {
+  if (part.kind !== "number8" && part.kind !== "display8") return BYTE_BITS;
+  const v = Number(part.bits ?? BYTE_BITS);
+  return Number.isFinite(v)
+    ? Math.min(MAX_BITS, Math.max(1, Math.round(v)))
+    : BYTE_BITS;
+}
+
+/** The longest a name for a value can be. */
+export const LABEL_MAX = 24;
+
+/** The names given to the values of an input bits block, cleaned: one per value, no more than the bits hold.
+ * Nothing when none of them has a name. */
+export function optionLabels(part: {
+  kind: PartKind;
+  bits?: number;
+  labels?: unknown;
+}): string[] | null {
+  if (part.kind !== "number8" || !Array.isArray(part.labels)) return null;
+  const count = Math.min(2 ** bitsOf(part), 256);
+  const cleaned = part.labels
+    .slice(0, count)
+    .map((l) => (typeof l === "string" ? l.trim().slice(0, LABEL_MAX) : ""));
+  return cleaned.some((l) => l !== "") ? cleaned : null;
+}
+
+/** The biggest number a number part can show: 15 for the 4 bits one, all ones for an 8 bits one or more. */
+export function numberLimit(part: { kind: PartKind; bits?: number }): number {
+  if (part.kind === "number8") return 2 ** bitsOf(part) - 1;
+  return NUMBER_MAX;
 }
 
 /** The number a number part shows, kept whole and between 0 and its limit even when the save was edited by hand. */
-export function partNumber(part: { kind: PartKind; value?: number }): number {
+export function partNumber(part: {
+  kind: PartKind;
+  value?: number;
+  bits?: number;
+}): number {
   const v = Number(part.value);
   return Number.isFinite(v)
-    ? Math.min(numberLimit(part.kind), Math.max(0, Math.round(v)))
+    ? Math.min(numberLimit(part), Math.max(0, Math.round(v)))
     : 0;
 }
 
@@ -149,22 +208,37 @@ const CHAR = 7;
 const MAX_DEPTH = 24;
 
 type Located = { x: number; y: number };
-type Typed = { kind: PartKind; component?: string };
+type Typed = { kind: PartKind; component?: string; rotated?: boolean };
 
 const byPosition = (a: Located, b: Located) => a.y - b.y || a.x - b.x;
 
-/** Names in alphabetical order, numbers as numbers: A0, A1, A2, A10. Boxes with a name come first, in that
- * order; the ones without a name follow, top to bottom. */
+const text = (value: unknown) =>
+  typeof value === "string" ? value.trim() : "";
+
+/** Names in alphabetical order, numbers as numbers: A0, A1, A2, A10. A box in a group is placed by the name
+ * of its group, and the boxes of one group stay together, ordered by their own names. Boxes with a name come
+ * first, in that order; the ones without a name follow, top to bottom. */
 const alphabetical = (a: Part, b: Part): number => {
-  const an = typeof a.name === "string" ? a.name.trim() : "";
-  const bn = typeof b.name === "string" ? b.name.trim() : "";
-  if (an && bn)
-    return (
-      an.localeCompare(bn, undefined, { numeric: true, sensitivity: "base" }) ||
-      byPosition(a, b)
-    );
-  if (an) return -1;
-  if (bn) return 1;
+  const named = (p: Part) => text(p.group) || text(p.name);
+  const own = (p: Part) => text(p.name);
+  const by = (x: string, y: string) =>
+    x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" });
+  const ak = named(a);
+  const bk = named(b);
+  if (ak && bk) {
+    const first = by(ak, bk);
+    if (first) return first;
+    // The same place: a group comes before a lone box with its name, and its boxes by their own names.
+    const ag = text(a.group) !== "";
+    const bg = text(b.group) !== "";
+    if (ag !== bg) return ag ? -1 : 1;
+    if (own(a) && own(b)) return by(own(a), own(b)) || byPosition(a, b);
+    if (own(a)) return -1;
+    if (own(b)) return 1;
+    return byPosition(a, b);
+  }
+  if (ak) return -1;
+  if (bk) return 1;
   return byPosition(a, b);
 };
 
@@ -251,14 +325,21 @@ export function legacyRemaps(components: Component[]): Map<string, PortRemap> {
   return new Map(components.map((c) => [c.id, legacyRemap(c.circuit)]));
 }
 
-/** Gives the input boxes the places the alphabetical order calls for, top to bottom, and the output boxes
- * too, using the places the boxes already had. Nothing else moves. */
+/** Puts the input boxes in alphabetical order from top to bottom, and the output boxes too. It works column
+ * by column: the boxes of one column take that column's places, so a group the aligning put elsewhere
+ * (a bus in its own column) does not move to another part of the canvas. Nothing else moves. */
 export function sortPins(circuit: Circuit): Circuit {
   const placed = new Map<string, { x: number; y: number }>();
   for (const kind of ["pinIn", "pinOut"] as const) {
-    const pins = circuit.parts.filter((p) => p.kind === kind);
-    const slots = pins.map((p) => ({ x: p.x, y: p.y })).sort(byPosition);
-    [...pins].sort(alphabetical).forEach((p, i) => placed.set(p.id, slots[i]));
+    const columns = new Map<number, Part[]>();
+    for (const p of circuit.parts)
+      if (p.kind === kind) columns.set(p.x, [...(columns.get(p.x) ?? []), p]);
+    for (const pins of columns.values()) {
+      const slots = pins.map((p) => ({ x: p.x, y: p.y })).sort(byPosition);
+      [...pins]
+        .sort(alphabetical)
+        .forEach((p, i) => placed.set(p.id, slots[i]));
+    }
   }
   return {
     ...circuit,
@@ -287,7 +368,7 @@ export function inputCount(part: Typed, lib: Library): number {
     case "display":
       return NUMBER_BITS;
     case "display8":
-      return BYTE_BITS;
+      return bitsOf(part);
     case "bjt":
       return 2;
     case "custom": {
@@ -310,7 +391,7 @@ export function outputCount(part: Typed, lib: Library): number {
     case "number":
       return NUMBER_BITS;
     case "number8":
-      return BYTE_BITS;
+      return bitsOf(part);
     case "bjt":
       return 2;
     case "custom": {
@@ -326,8 +407,159 @@ export function hasOutput(part: Typed, lib: Library): boolean {
   return outputCount(part, lib) > 0;
 }
 
-function headerOf(part: Typed): number {
-  if (part.kind === "custom") return PART_HEADER;
+/** A run of ports that belong together on a placed part: the ports `start` to `start + count - 1`. */
+export interface PortGroup {
+  dir: "in" | "out";
+  /** The name of the group; empty for the one a number or a display has by itself. */
+  name: string;
+  start: number;
+  count: number;
+}
+
+/** The groups of ports of a part. A placed component has the groups its input and output boxes were put
+ * in; a number gives all its bits as one group, and a display takes them as one. */
+export function portGroups(part: Typed, lib: Library): PortGroup[] {
+  if (part.kind === "number")
+    return [{ dir: "out", name: "", start: 0, count: NUMBER_BITS }];
+  if (part.kind === "number8")
+    return [{ dir: "out", name: "", start: 0, count: bitsOf(part) }];
+  if (part.kind === "display")
+    return [{ dir: "in", name: "", start: 0, count: NUMBER_BITS }];
+  if (part.kind === "display8")
+    return [{ dir: "in", name: "", start: 0, count: bitsOf(part) }];
+  if (part.kind !== "custom" || !part.component) return [];
+  const def = lib.get(part.component);
+  if (!def) return [];
+  const runs = (pins: Part[], dir: "in" | "out"): PortGroup[] => {
+    const found: PortGroup[] = [];
+    pins.forEach((pin, i) => {
+      const name = text(pin.group);
+      if (!name) return;
+      const last = found[found.length - 1];
+      if (last && last.name === name && last.start + last.count === i)
+        last.count++;
+      else found.push({ dir, name, start: i, count: 1 });
+    });
+    return found;
+  };
+  return [
+    ...runs(pinsIn(def.circuit), "in"),
+    ...runs(pinsOut(def.circuit), "out"),
+  ];
+}
+
+/** Joins a group of outputs to a group of inputs of the same size, one wire per port, in order: the
+ * first with the first, the second with the second... Whatever the ports are called. */
+export function connectGroups(
+  circuit: Circuit,
+  lib: Library,
+  from: string,
+  fromStart: number,
+  to: string,
+  toStart: number,
+  count: number,
+  nextId: () => string,
+): Circuit {
+  let result = circuit;
+  for (let i = 0; i < count; i++)
+    result = connect(
+      result,
+      lib,
+      from,
+      fromStart + i,
+      to,
+      toStart + i,
+      nextId(),
+    );
+  return result;
+}
+
+/** A bus on a canvas: the input (or output) boxes that share a group name, in the order they go in. */
+export interface Bus {
+  kind: "input" | "output";
+  name: string;
+  members: Part[];
+}
+
+const busOrder = (a: Part, b: Part): number =>
+  text(a.name).localeCompare(text(b.name), undefined, {
+    numeric: true,
+    sensitivity: "base",
+  }) || byPosition(a, b);
+
+/** Whether a box sends (an input) or receives (an output); the input and output boxes of the palette count
+ * as the same as the switch and the light. */
+const busSide = (kind: PartKind): "input" | "output" | null =>
+  kind === "input" || kind === "pinIn"
+    ? "input"
+    : kind === "output" || kind === "pinOut"
+      ? "output"
+      : null;
+
+/** The buses of a circuit: the input and output boxes on it that have a group, one bus per group. Both the
+ * switches of a canvas and the boxes of a component's tab are sources and sinks of the circuit being edited,
+ * so both kinds count. */
+export function canvasBuses(circuit: Circuit): Bus[] {
+  const found = new Map<string, Bus>();
+  for (const p of circuit.parts) {
+    const side = busSide(p.kind);
+    if (!side) continue;
+    const name = text(p.group);
+    if (!name) continue;
+    const key = `${side}:${name}`;
+    const bus = found.get(key) ?? { kind: side, name, members: [] };
+    bus.members.push(p);
+    found.set(key, bus);
+  }
+  for (const bus of found.values()) bus.members.sort(busOrder);
+  return [...found.values()];
+}
+
+/** Joins a list of outputs to a list of inputs of the same length, one wire each, in order. Does nothing
+ * when the lengths differ. */
+export function connectBus(
+  circuit: Circuit,
+  lib: Library,
+  from: { id: string; port: number }[],
+  to: { id: string; port: number }[],
+  nextId: () => string,
+): Circuit {
+  if (from.length !== to.length || from.length === 0) return circuit;
+  let result = circuit;
+  from.forEach((a, i) => {
+    result = connect(result, lib, a.id, a.port, to[i].id, to[i].port, nextId());
+  });
+  return result;
+}
+
+/** The gate drawing a placed component wears, or nothing for the plain box. */
+export function iconOf(part: Typed, lib: Library): ComponentIcon | undefined {
+  if (part.kind !== "custom" || !part.component) return undefined;
+  return lib.get(part.component)?.icon;
+}
+
+/** The kinds that can run top to bottom as well as left to right. */
+export function canRotate(kind: PartKind): boolean {
+  return (
+    kind === "custom" ||
+    kind === "not" ||
+    kind === "and" ||
+    kind === "or" ||
+    kind === "xor" ||
+    kind === "nand" ||
+    kind === "nor"
+  );
+}
+
+/** Whether the part is drawn vertically. */
+export function isTurned(part: Typed): boolean {
+  return part.rotated === true && canRotate(part.kind);
+}
+
+function headerOf(part: Typed, lib: Library): number {
+  // Turned on its side there is no room for a title bar: the name goes inside.
+  if (part.kind === "custom")
+    return iconOf(part, lib) || isTurned(part) ? 0 : PART_HEADER;
   if (part.kind === "number" || part.kind === "number8") return NUMBER_HEADER;
   return 0;
 }
@@ -353,17 +585,19 @@ const BJT_HEIGHT = 120;
 const BJT_INPUT_Y = [60, 8];
 const BJT_OUTPUT_Y = [34, 86];
 
-export function partHeight(part: Typed, lib: Library): number {
+/** Height of the part before it is turned: the rows of its ports. */
+function frameHeight(part: Typed, lib: Library): number {
   if (part.kind === "bjt") return BJT_HEIGHT;
   return (
     Math.max(inputCount(part, lib), outputCount(part, lib), 1) * ROW +
     16 +
-    headerOf(part)
+    headerOf(part, lib)
   );
 }
 
-/** Width of a part. A placed component is as wide as its longest input and output names need. */
-export function partWidth(part: Typed, lib: Library): number {
+/** Width of a part before it is turned. A placed component is as wide as its longest input and output
+ * names need. */
+function frameWidth(part: Typed, lib: Library): number {
   if (part.kind === "number" || part.kind === "number8") return NUMBER_WIDTH;
   if (part.kind === "bjt") return BJT_WIDTH;
   if (part.kind !== "custom") return NODE_WIDTH;
@@ -373,17 +607,46 @@ export function partWidth(part: Typed, lib: Library): number {
     Math.max(0, ...pins.map((p, i) => pinText(p, i).length));
   const left = longest(pinsIn(def.circuit));
   const right = longest(pinsOut(def.circuit));
-  return Math.max(NODE_WIDTH, Math.ceil(left * CHAR + right * CHAR + 48));
+  // A drawing needs room between the names of the two sides.
+  const room = def.icon ? 64 : 0;
+  return Math.max(
+    NODE_WIDTH,
+    Math.ceil(left * CHAR + right * CHAR + 48 + room),
+  );
 }
 
-/** Port centres, in circuit coordinates. Inputs stack from the top; a lone output sits in the middle. */
-export function inputPorts(
-  part: Part,
+/** The size a part is drawn at before it is turned: what a symbol or a box is laid out in. */
+export function frameSize(
+  part: Typed,
   lib: Library,
-): { x: number; y: number }[] {
+): { width: number; height: number } {
+  return { width: frameWidth(part, lib), height: frameHeight(part, lib) };
+}
+
+export function partHeight(part: Typed, lib: Library): number {
+  return isTurned(part) ? frameWidth(part, lib) : frameHeight(part, lib);
+}
+
+export function partWidth(part: Typed, lib: Library): number {
+  return isTurned(part) ? frameHeight(part, lib) : frameWidth(part, lib);
+}
+
+type Point = { x: number; y: number };
+
+/** Turning swaps the two axes around the corner of the part: the left edge becomes the top edge. */
+function turn(part: Part, points: Point[]): Point[] {
+  if (!isTurned(part)) return points;
+  return points.map((q) => ({
+    x: part.x + (q.y - part.y),
+    y: part.y + (q.x - part.x),
+  }));
+}
+
+/** Port centres before the part is turned, in circuit coordinates: what its symbol is drawn against. */
+export function flatInputPorts(part: Part, lib: Library): Point[] {
   if (part.kind === "bjt")
     return BJT_INPUT_Y.map((dy) => ({ x: part.x, y: part.y + dy }));
-  const top = part.y + headerOf(part) + 22;
+  const top = part.y + headerOf(part, lib) + 22;
   const n = inputCount(part, lib);
   return Array.from({ length: n }, (_, i) => ({
     x: part.x,
@@ -391,20 +654,27 @@ export function inputPorts(
   }));
 }
 
-export function outputPorts(
-  part: Part,
-  lib: Library,
-): { x: number; y: number }[] {
+export function flatOutputPorts(part: Part, lib: Library): Point[] {
   const n = outputCount(part, lib);
-  const x = part.x + partWidth(part, lib);
+  const x = part.x + frameWidth(part, lib);
   if (part.kind === "bjt")
     return BJT_OUTPUT_Y.map((dy) => ({ x, y: part.y + dy }));
-  if (n === 1) return [{ x, y: part.y + partHeight(part, lib) / 2 }];
-  const top = part.y + headerOf(part) + 22;
+  if (n === 1) return [{ x, y: part.y + frameHeight(part, lib) / 2 }];
+  const top = part.y + headerOf(part, lib) + 22;
   return Array.from({ length: n }, (_, i) => ({
     x,
     y: top + rowOf(part, i, n) * ROW,
   }));
+}
+
+/** Port centres, in circuit coordinates. Inputs stack from the top (or the left, when turned); a lone
+ * output sits in the middle. */
+export function inputPorts(part: Part, lib: Library): Point[] {
+  return turn(part, flatInputPorts(part, lib));
+}
+
+export function outputPorts(part: Part, lib: Library): Point[] {
+  return turn(part, flatOutputPorts(part, lib));
 }
 
 export function applyGate(kind: PartKind, ins: boolean[]): boolean {
@@ -444,7 +714,7 @@ export function outputKey(
   if (part.kind === "number")
     return port >= 0 && port < NUMBER_BITS ? `${part.id}:${port}` : null;
   if (part.kind === "number8")
-    return port >= 0 && port < BYTE_BITS ? `${part.id}:${port}` : null;
+    return port >= 0 && port < bitsOf(part) ? `${part.id}:${port}` : null;
   if (part.kind === "bjt")
     return port === 0 || port === 1 ? `${part.id}:${port}` : null;
   if (part.kind !== "custom")
@@ -506,7 +776,7 @@ export function flatten(
       from = bit < NUMBER_BITS ? `${prefix}${source.id}:${bit}` : null;
     } else if (source.kind === "number8") {
       const bit = w.fromPort ?? 0;
-      from = bit < BYTE_BITS ? `${prefix}${source.id}:${bit}` : null;
+      from = bit < bitsOf(source) ? `${prefix}${source.id}:${bit}` : null;
     } else if (source.kind === "bjt") {
       const out = w.fromPort ?? 0;
       from = out < 2 ? `${prefix}${source.id}:${out}` : null;
@@ -588,7 +858,7 @@ export function simulate(
   for (const p of flat.parts) {
     if (p.kind !== "number8") continue;
     const n = partNumber(p);
-    for (let bit = 0; bit < BYTE_BITS; bit++)
+    for (let bit = 0; bit < bitsOf(p); bit++)
       values.set(`${p.id}:${bit}`, ((n >> bit) & 1) === 1);
   }
 
@@ -608,7 +878,7 @@ export function simulate(
       if (p.kind === "display8") {
         // Eight inputs, the lowest bit first.
         let byte = 0;
-        for (let bit = 0; bit < BYTE_BITS; bit++)
+        for (let bit = 0; bit < bitsOf(p); bit++)
           if (anyHigh(`${p.id}:${bit}`)) byte += 2 ** bit;
         numbers.set(p.id, byte);
         continue;
@@ -722,6 +992,32 @@ export function pruneWires(circuit: Circuit, lib: Library): Circuit {
     : { ...circuit, wires };
 }
 
+/** What would lose parts if a component were deleted: the components that place it, directly or through
+ * other components, and the circuits (canvases) that place it or any of those. */
+export function usersOf(
+  id: string,
+  components: Component[],
+  canvases: Component[],
+): { components: Component[]; canvases: Component[] } {
+  const places = (c: Component, ids: Set<string>) =>
+    c.circuit.parts.some(
+      (p) => p.kind === "custom" && !!p.component && ids.has(p.component),
+    );
+  const ids = new Set([id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const c of components)
+      if (!ids.has(c.id) && places(c, ids)) {
+        ids.add(c.id);
+        grew = true;
+      }
+  }
+  return {
+    components: components.filter((c) => c.id !== id && ids.has(c.id)),
+    canvases: canvases.filter((c) => places(c, ids)),
+  };
+}
+
 /** Removes a part and every wire that touches it. */
 export function removePart(circuit: Circuit, id: string): Circuit {
   return removeParts(circuit, [id]);
@@ -799,7 +1095,7 @@ export function clampShift(
   lib: Library,
   dx: number,
   dy: number,
-  bounds: { width: number; height: number },
+  bounds: { width: number; height: number; left?: number; top?: number },
 ): { dx: number; dy: number } {
   if (parts.length === 0) return { dx, dy };
   const minX = Math.min(...parts.map((p) => p.x));
@@ -807,8 +1103,8 @@ export function clampShift(
   const maxX = Math.max(...parts.map((p) => p.x + partWidth(p, lib)));
   const maxY = Math.max(...parts.map((p) => p.y + partHeight(p, lib)));
   return {
-    dx: clamp(dx, -minX, bounds.width - maxX),
-    dy: clamp(dy, -minY, bounds.height - maxY),
+    dx: clamp(dx, (bounds.left ?? 0) - minX, bounds.width - maxX),
+    dy: clamp(dy, (bounds.top ?? 0) - minY, bounds.height - maxY),
   };
 }
 
@@ -894,9 +1190,13 @@ export function partsInRect(
 
 /** Space kept between neighbours when tidying: between columns, between parts in a column, and between
  * groups of connected parts. */
-const LAYOUT_GAP_X = 90;
-const LAYOUT_GAP_Y = 28;
-const LAYOUT_GAP_GROUP = 64;
+const LAYOUT_GAP_X = 110;
+const LAYOUT_GAP_Y = 48;
+const LAYOUT_GAP_GROUP = 110;
+const LAYOUT_GAP_BUS = 24;
+/** Extra room between two columns for every wire that runs through the gap, so each one gets its own
+ * vertical lane and they can be told apart. */
+const LAYOUT_LANE = 14;
 
 /** One group of connected parts laid out from its own top left corner. */
 interface Block {
@@ -932,8 +1232,18 @@ function layoutBlock(parts: Part[], wires: Wire[], lib: Library): Block {
   const widths = Array.from({ length: count }, (_, d) =>
     Math.max(0, ...(columns.get(d) ?? []).map((p) => partWidth(p, lib))),
   );
-  const lefts = widths.map((_, d) =>
-    widths.slice(0, d).reduce((a, b) => a + b + LAYOUT_GAP_X, 0),
+  // A gap gets wider the more wires cross it, so connections don't pile up on top of each other.
+  const gaps = Array.from({ length: count }, (_, d) => {
+    const crossing = wires.filter((w) => {
+      const a = depth.get(w.from) ?? 0;
+      const b = depth.get(w.to) ?? 0;
+      return Math.min(a, b) <= d && Math.max(a, b) > d;
+    }).length;
+    return Math.max(LAYOUT_GAP_X, 50 + crossing * LAYOUT_LANE);
+  });
+  const lefts: number[] = [];
+  widths.forEach((w, d) =>
+    lefts.push(d === 0 ? 0 : lefts[d - 1] + widths[d - 1] + gaps[d - 1]),
   );
   const byId = new Map(parts.map((p) => [p.id, p]));
 
@@ -955,17 +1265,30 @@ function layoutBlock(parts: Part[], wires: Wire[], lib: Library): Block {
       .map((p) => ({ p, k: key(p) }))
       .sort((a, b) =>
         (a.p.kind === "pinIn" && b.p.kind === "pinIn") ||
-        (a.p.kind === "pinOut" && b.p.kind === "pinOut")
+        (a.p.kind === "pinOut" && b.p.kind === "pinOut") ||
+        (a.p.kind === "input" && b.p.kind === "input") ||
+        (a.p.kind === "output" && b.p.kind === "output")
           ? alphabetical(a.p, b.p)
           : a.k - b.k || a.p.x - b.p.x,
       )
       .map(({ p }) => p);
+    // Boxes of one bus stay close together so they read as one; anything else gets room for wires.
     let y = 0;
-    for (const p of ordered) {
+    ordered.forEach((p, i) => {
+      const prev = ordered[i - 1];
+      if (prev)
+        y +=
+          partHeight(prev, lib) +
+          (p.group && prev.group === p.group && prev.kind === p.kind
+            ? LAYOUT_GAP_BUS
+            : LAYOUT_GAP_Y);
       at.set(p.id, { x: lefts[d], y });
-      y += partHeight(p, lib) + LAYOUT_GAP_Y;
-    }
-    stacks.push({ column: ordered, total: y - LAYOUT_GAP_Y });
+    });
+    const last = ordered[ordered.length - 1];
+    stacks.push({
+      column: ordered,
+      total: last ? y + partHeight(last, lib) : 0,
+    });
   }
 
   // Second pass: centre every column on the tallest one, so the block is balanced.
@@ -992,9 +1315,19 @@ export function autoLayout(
   lib: Library,
   bounds: { width: number; height: number },
 ): Circuit {
-  const { parts, wires } = circuit;
+  // Locked parts stay where they are: the rest is laid out around them.
+  const fixed = circuit.parts.filter((p) => p.locked === true);
+  const parts = circuit.parts.filter((p) => p.locked !== true);
+  const free = new Set(parts.map((p) => p.id));
+  const wires = circuit.wires.filter((w) => free.has(w.from) && free.has(w.to));
   if (parts.length === 0) return circuit;
   const margin = 24;
+  const obstacles = fixed.map((p) => ({
+    left: p.x - LAYOUT_GAP_GROUP / 2,
+    top: p.y - LAYOUT_GAP_GROUP / 2,
+    right: p.x + partWidth(p, lib) + LAYOUT_GAP_GROUP / 2,
+    bottom: p.y + partHeight(p, lib) + LAYOUT_GAP_GROUP / 2,
+  }));
 
   // Groups of parts joined by wires, through any number of other parts.
   const root = new Map(parts.map((p) => [p.id, p.id]));
@@ -1004,6 +1337,21 @@ export function autoLayout(
     root.set(id, r);
     return r;
   };
+  for (const w of wires) {
+    if (root.has(w.from) && root.has(w.to)) root.set(find(w.from), find(w.to));
+  }
+  // The boxes of one bus are one group even when they are not wired to each other: they stay together.
+  // Boxes in a group (a bus on a canvas, the ports of a group in a component) stay together too.
+  const firstOf = new Map<string, string>();
+  for (const p of parts) {
+    const side = busSide(p.kind);
+    const name = text(p.group);
+    if (!side || !name) continue;
+    const key = `${side}:${name}`;
+    const first = firstOf.get(key);
+    if (first === undefined) firstOf.set(key, p.id);
+    else root.set(find(p.id), find(first));
+  }
   for (const w of wires) {
     if (root.has(w.from) && root.has(w.to)) root.set(find(w.from), find(w.to));
   }
@@ -1036,10 +1384,22 @@ export function autoLayout(
   let y = margin;
   let rowHeight = 0;
   for (const { block } of blocks) {
-    if (x > margin && x - margin + block.width > rowWidth) {
-      x = margin;
-      y += rowHeight + LAYOUT_GAP_GROUP;
-      rowHeight = 0;
+    for (;;) {
+      if (x > margin && x - margin + block.width > rowWidth) {
+        x = margin;
+        y += (rowHeight || block.height) + LAYOUT_GAP_GROUP;
+        rowHeight = 0;
+      }
+      // Step over a locked part that is in the way.
+      const hit = obstacles.filter(
+        (o) =>
+          x < o.right &&
+          x + block.width > o.left &&
+          y < o.bottom &&
+          y + block.height > o.top,
+      );
+      if (hit.length === 0) break;
+      x = Math.max(...hit.map((o) => o.right)) + 1;
     }
     for (const [id, spot] of block.at)
       placed.set(id, { x: Math.round(x + spot.x), y: Math.round(y + spot.y) });
@@ -1048,7 +1408,174 @@ export function autoLayout(
   }
   return {
     ...circuit,
-    parts: parts.map((p) => ({ ...p, ...placed.get(p.id)! })),
+    parts: circuit.parts.map((p) => ({ ...p, ...(placed.get(p.id) ?? {}) })),
+  };
+}
+
+/** A dotted frame around the parts of one opened component, in circuit coordinates. */
+export interface GroupBox {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** 0 for a component placed on the circuit, 1 for one inside it... */
+  depth: number;
+}
+
+const GROUP_PAD = 18;
+const GROUP_TITLE = 26;
+
+/** Lays out a circuit whose parts belong to opened components (see `expandView`): every group is kept
+ * together inside its own frame, frames sit inside the frame of the component they came from, and what is
+ * inside each frame is tidied like `autoLayout` does. Wires between groups are not considered. */
+export function autoLayoutGroups(
+  circuit: Circuit,
+  lib: Library,
+  bounds: { width: number; height: number },
+  groups: ViewGroup[],
+): { circuit: Circuit; boxes: GroupBox[] } {
+  if (circuit.parts.length === 0) return { circuit, boxes: [] };
+  const margin = 24;
+  const owner = (id: string): string | null => {
+    // The deepest group whose prefix starts the id.
+    let best: ViewGroup | null = null;
+    for (const g of groups)
+      if (
+        id.startsWith(g.prefix) &&
+        (!best || g.prefix.length > best.prefix.length)
+      )
+        best = g;
+    return best ? best.id : null;
+  };
+  const partsOf = new Map<string | null, Part[]>();
+  for (const p of circuit.parts) {
+    const key = owner(p.id);
+    partsOf.set(key, [...(partsOf.get(key) ?? []), p]);
+  }
+  const childrenOf = new Map<string | null, ViewGroup[]>();
+  for (const g of groups)
+    childrenOf.set(g.parent, [...(childrenOf.get(g.parent) ?? []), g]);
+
+  interface Unit {
+    at: Map<string, { x: number; y: number }>;
+    boxes: GroupBox[];
+    width: number;
+    height: number;
+    order: number;
+  }
+
+  /** One scope: the parts placed directly in a group (or on the circuit) and the groups inside it. */
+  const scope = (
+    key: string | null,
+    depth: number,
+    rowTarget: number,
+  ): Unit => {
+    const direct = partsOf.get(key) ?? [];
+    const ids = new Set(direct.map((p) => p.id));
+    const wires = circuit.wires.filter((w) => ids.has(w.from) && ids.has(w.to));
+
+    // Parts joined by wires stay together, like in autoLayout.
+    const root = new Map(direct.map((p) => [p.id, p.id]));
+    const find = (id: string): string => {
+      let r = id;
+      while (root.get(r) !== r) r = root.get(r)!;
+      root.set(id, r);
+      return r;
+    };
+    for (const w of wires) root.set(find(w.from), find(w.to));
+    const clusters = new Map<string, Part[]>();
+    for (const p of direct)
+      clusters.set(find(p.id), [...(clusters.get(find(p.id)) ?? []), p]);
+
+    const units: Unit[] = [];
+    for (const members of clusters.values()) {
+      const mids = new Set(members.map((p) => p.id));
+      const block = layoutBlock(
+        members,
+        wires.filter((w) => mids.has(w.from) && mids.has(w.to)),
+        lib,
+      );
+      units.push({
+        at: block.at,
+        boxes: [],
+        width: block.width,
+        height: block.height,
+        order:
+          (members.length === 1 ? 2e6 : 0) +
+          Math.min(...members.map((p) => p.y)),
+      });
+    }
+    for (const g of childrenOf.get(key) ?? []) {
+      const inner = scope(g.id, depth + 1, 560);
+      const shifted = new Map<string, { x: number; y: number }>();
+      for (const [id, spot] of inner.at)
+        shifted.set(id, { x: spot.x + GROUP_PAD, y: spot.y + GROUP_TITLE });
+      const width = inner.width + GROUP_PAD * 2;
+      const height = inner.height + GROUP_TITLE + GROUP_PAD;
+      units.push({
+        at: shifted,
+        boxes: [
+          { id: g.id, name: g.name, x: 0, y: 0, width, height, depth },
+          ...inner.boxes.map((b) => ({
+            ...b,
+            x: b.x + GROUP_PAD,
+            y: b.y + GROUP_TITLE,
+          })),
+        ],
+        width,
+        height,
+        order: 1e6,
+      });
+    }
+    units.sort((a, b) => a.order - b.order);
+
+    // Rows: along while they fit, then on to the next.
+    const widest = Math.max(0, ...units.map((u) => u.width));
+    const rowWidth = Math.max(rowTarget, widest);
+    const at = new Map<string, { x: number; y: number }>();
+    const boxes: GroupBox[] = [];
+    let x = 0;
+    let y = 0;
+    let rowHeight = 0;
+    let right = 0;
+    for (const u of units) {
+      if (x > 0 && x + u.width > rowWidth) {
+        x = 0;
+        y += rowHeight + LAYOUT_GAP_GROUP / 2;
+        rowHeight = 0;
+      }
+      for (const [id, spot] of u.at)
+        at.set(id, { x: x + spot.x, y: y + spot.y });
+      for (const b of u.boxes) boxes.push({ ...b, x: x + b.x, y: y + b.y });
+      right = Math.max(right, x + u.width);
+      rowHeight = Math.max(rowHeight, u.height);
+      x += u.width + LAYOUT_GAP_GROUP / 2;
+    }
+    return { at, boxes, width: right, height: y + rowHeight, order: 0 };
+  };
+
+  const top = scope(null, 0, Math.max(bounds.width - margin * 2, 560));
+  return {
+    circuit: {
+      ...circuit,
+      parts: circuit.parts.map((p) => {
+        const spot = top.at.get(p.id);
+        return spot
+          ? {
+              ...p,
+              x: Math.round(spot.x + margin),
+              y: Math.round(spot.y + margin),
+            }
+          : p;
+      }),
+    },
+    boxes: top.boxes.map((b) => ({
+      ...b,
+      x: Math.round(b.x + margin),
+      y: Math.round(b.y + margin),
+    })),
   };
 }
 
@@ -1090,6 +1617,23 @@ function uniqueName(name: string, taken: Set<string>): string {
 }
 
 /** Parses a saved circuit, dropping anything that does not look like one. */
+/** The parts that have a position of their own, on or off. */
+const SWITCH_KINDS: PartKind[] = ["input", "pinIn", "clock"];
+
+/** The same circuit with every switch and clock off, which is how circuits are saved and compared. */
+export function withoutSwitchState(circuit: Circuit): Circuit {
+  if (!circuit.parts.some((p) => SWITCH_KINDS.includes(p.kind) && p.on))
+    return circuit;
+  return {
+    ...circuit,
+    parts: circuit.parts.map((p) => {
+      if (!SWITCH_KINDS.includes(p.kind) || !p.on) return p;
+      const { on: _on, ...rest } = p;
+      return rest;
+    }),
+  };
+}
+
 export function parseCircuit(raw: unknown): Circuit {
   const empty: Circuit = { parts: [], wires: [] };
   if (typeof raw !== "object" || raw === null) return empty;
@@ -1105,6 +1649,29 @@ export function parseCircuit(raw: unknown): Circuit {
       (p.kind !== "custom" || typeof p.component === "string"),
   );
   for (const p of parts) if (typeof p.name !== "string") delete p.name;
+  // Only input and output boxes have a group, and it is a name.
+  for (const p of parts) {
+    const group = text(p.group).slice(0, 24);
+    if (
+      (p.kind === "pinIn" ||
+        p.kind === "pinOut" ||
+        p.kind === "input" ||
+        p.kind === "output") &&
+      group
+    )
+      p.group = group;
+    else delete p.group;
+  }
+  // Only an input bits block has names for its values, and they are plain short text.
+  for (const p of parts) {
+    if (p.kind === "number8" && Array.isArray(p.labels)) {
+      const clean = optionLabels(p);
+      if (clean) p.labels = clean;
+      else delete p.labels;
+    } else if (p.labels !== undefined) delete p.labels;
+  }
+  // Switches never come back on: a saved circuit starts with everything off.
+  for (const p of parts) if (SWITCH_KINDS.includes(p.kind)) delete p.on;
   const ids = new Set(parts.map((p) => p.id));
   const wires = (Array.isArray(data.wires) ? data.wires : []).filter(
     (w): w is Wire =>
@@ -1148,7 +1715,13 @@ function sanitizeComponents(data: unknown): Component[] {
     )
       continue;
     seen.add(c.id);
-    list.push({ id: c.id, name: c.name, circuit: parseCircuit(c.circuit) });
+    list.push({
+      id: c.id,
+      name: c.name,
+      circuit: parseCircuit(c.circuit),
+      ...(COMPONENT_ICONS.includes(c.icon) ? { icon: c.icon } : {}),
+      ...(c.basic === true ? { basic: true } : {}),
+    });
   }
   const lib = libraryOf(list);
   return list.map((c) => ({
@@ -1197,8 +1770,14 @@ export function exportComponents(
       format: EXPORT_FORMAT,
       version: EXPORT_VERSION,
       exportedAt: now.toISOString(),
-      components,
-      canvases,
+      components: components.map((c) => ({
+        ...c,
+        circuit: withoutSwitchState(c.circuit),
+      })),
+      canvases: canvases.map((c) => ({
+        ...c,
+        circuit: withoutSwitchState(c.circuit),
+      })),
     },
     null,
     2,
@@ -1265,6 +1844,8 @@ function mergeComponents(
     if (
       same &&
       same.name === c.name &&
+      same.icon === c.icon &&
+      same.basic === c.basic &&
       JSON.stringify(same.circuit) === JSON.stringify(c.circuit)
     ) {
       idMap.set(c.id, c.id);
@@ -1728,17 +2309,65 @@ interface Endpoint {
  * transistors, so the whole complexity of a circuit can be looked at. The result is a plain circuit with
  * no placed components. Its parts keep the positions they had inside what they came from, so lay it out
  * again before showing it. Wires into and out of the insides follow the pins of what was opened. */
-export function expandView(circuit: Circuit, lib: Library): Circuit {
+/** A placed component that was opened in a view: its parts are the ones whose ids start with `prefix`. */
+export interface ViewGroup {
+  id: string;
+  name: string;
+  /** The group it sits in, or null when it is placed on the circuit itself. */
+  parent: string | null;
+  prefix: string;
+}
+
+export function expandView(
+  circuit: Circuit,
+  lib: Library,
+  /** Stop at the components marked as basic, and leave the gates closed, instead of going down to transistors. */
+  basicOnly = false,
+  /** Receives one group for every placed component that gets opened, outermost first. */
+  groupsOut?: ViewGroup[],
+): Circuit {
   const parts: Part[] = [];
   const wires: Wire[] = [];
+  /** A placed component marked as basic stays as it is when only the basic ones are wanted. */
+  const keeps = (p: Part) =>
+    basicOnly &&
+    p.kind === "custom" &&
+    !!p.component &&
+    lib.get(p.component)?.basic === true;
+  /** What a part opens into, or nothing when it stays closed. */
+  const opens = (p: Part, depth: number) => {
+    if (depth >= MAX_DEPTH || keeps(p)) return undefined;
+    if (basicOnly && p.kind !== "custom") return undefined;
+    return madeOf(p, lib);
+  };
 
-  const open = (c: Circuit, prefix: string, inside: boolean, depth: number) => {
+  const open = (
+    c: Circuit,
+    prefix: string,
+    inside: boolean,
+    depth: number,
+    group: string | null,
+  ) => {
     const own = new Map(c.parts.map((p) => [p.id, p]));
     for (const p of c.parts) {
-      const def = depth < MAX_DEPTH ? madeOf(p, lib) : undefined;
+      const def = opens(p, depth);
       if (def) {
-        open(def.circuit, `${prefix}${p.id}/`, true, depth + 1);
-      } else if (p.kind !== "custom") {
+        const inner = `${prefix}${p.id}/`;
+        if (p.kind === "custom")
+          groupsOut?.push({
+            id: inner,
+            name: def.name,
+            parent: group,
+            prefix: inner,
+          });
+        open(
+          def.circuit,
+          inner,
+          true,
+          depth + 1,
+          p.kind === "custom" ? inner : group,
+        );
+      } else if (p.kind !== "custom" || keeps(p)) {
         // Inside something, the input and output boxes are only the places wires cross: they become
         // buffers, which are taken out below.
         const kind: PartKind =
@@ -1753,24 +2382,24 @@ export function expandView(circuit: Circuit, lib: Library): Circuit {
       const target = own.get(w.to);
       if (!source || !target) continue;
       let from: Endpoint | null;
-      const sourceDef = depth < MAX_DEPTH ? madeOf(source, lib) : undefined;
+      const sourceDef = opens(source, depth);
       if (sourceDef) {
         const pin = pinsOut(sourceDef.circuit)[w.fromPort ?? 0];
         from = pin ? { id: `${prefix}${source.id}/${pin.id}`, port: 0 } : null;
       } else {
         from =
-          source.kind === "custom"
+          source.kind === "custom" && !keeps(source)
             ? null
             : { id: `${prefix}${source.id}`, port: w.fromPort ?? 0 };
       }
       let to: Endpoint | null;
-      const targetDef = depth < MAX_DEPTH ? madeOf(target, lib) : undefined;
+      const targetDef = opens(target, depth);
       if (targetDef) {
         const pin = pinsIn(targetDef.circuit)[w.toPort];
         to = pin ? { id: `${prefix}${target.id}/${pin.id}`, port: 0 } : null;
       } else {
         to =
-          target.kind === "custom"
+          target.kind === "custom" && !keeps(target)
             ? null
             : { id: `${prefix}${target.id}`, port: w.toPort };
       }
@@ -1784,7 +2413,7 @@ export function expandView(circuit: Circuit, lib: Library): Circuit {
         });
     }
   };
-  open(circuit, "", false, 0);
+  open(circuit, "", false, 0, null);
 
   // Take the buffers out: whatever fed one now feeds whatever it fed.
   let current = wires;
