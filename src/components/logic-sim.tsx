@@ -483,6 +483,26 @@ export default function LogicSim() {
   zoomRef.current = zoom;
   /** A scroll to apply once a zoom has been drawn, so the point under the pointer stays under it. */
   const pendingScroll = useRef<{ left: number; top: number } | null>(null);
+  /** Zooms to `next`, keeping the point at (ox, oy) inside the canvas view where it is. */
+  const zoomTo = (next: number, ox: number, oy: number) => {
+    const el = stageRef.current;
+    if (!el) return;
+    const z = zoomRef.current;
+    const clamped = Math.min(3, Math.max(0.25, next));
+    const cx = (el.scrollLeft + ox) / z;
+    const cy = (el.scrollTop + oy) / z;
+    pendingScroll.current = {
+      left: cx * clamped - ox,
+      top: cy * clamped - oy,
+    };
+    setZoom(clamped);
+  };
+  /** Zooms by a step, around the middle of the view. */
+  const zoomBy = (factor: number) => {
+    const el = stageRef.current;
+    if (!el) return;
+    zoomTo(zoomRef.current * factor, el.clientWidth / 2, el.clientHeight / 2);
+  };
   const dragRef = useRef<Drag | null>(null);
   const selectedRef = useRef<Selection>(NOTHING);
   const clipRef = useRef<Clip | null>(null);
@@ -2654,20 +2674,13 @@ export default function LogicSim() {
             if (!el) return;
             e.preventDefault();
             const rect = el.getBoundingClientRect();
-            const ox = e.clientX - rect.left;
-            const oy = e.clientY - rect.top;
-            const z = zoomRef.current;
-            const next = Math.min(
-              3,
-              Math.max(0.25, z * (e.deltaY < 0 ? 1.12 : 1 / 1.12)),
+            zoomTo(
+              // Scaled by how far the wheel or pinch moved: a trackpad pinch sends many small steps.
+              zoomRef.current *
+                Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) * 0.0015),
+              e.clientX - rect.left,
+              e.clientY - rect.top,
             );
-            const cx = (el.scrollLeft + ox) / z;
-            const cy = (el.scrollTop + oy) / z;
-            pendingScroll.current = {
-              left: cx * next - ox,
-              top: cy * next - oy,
-            };
-            setZoom(next);
           }}
         >
           <svg
@@ -3264,6 +3277,36 @@ export default function LogicSim() {
               </g>
             ))}
           </svg>
+        </div>
+        <div class="ls-zoom" role="group" aria-label={t.zoomLabel}>
+          <button
+            type="button"
+            class="ls-zoom-btn"
+            aria-label={t.zoomOut}
+            title={t.zoomOut}
+            disabled={zoom <= 0.25}
+            onClick={() => zoomBy(1 / 1.25)}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            class="ls-zoom-level"
+            title={t.zoomReset}
+            onClick={() => zoomBy(1 / zoomRef.current)}
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            class="ls-zoom-btn"
+            aria-label={t.zoomIn}
+            title={t.zoomIn}
+            disabled={zoom >= 3}
+            onClick={() => zoomBy(1.25)}
+          >
+            +
+          </button>
         </div>
         {/* The code map: the whole circuit small, with a dotted frame on what the canvas shows now. */}
         <CodeMap
