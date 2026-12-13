@@ -136,6 +136,10 @@ export interface Translations {
     toolSelect: string;
     toolPan: string;
     toolPanHint: string;
+    zoomLabel: string;
+    zoomIn: string;
+    zoomOut: string;
+    zoomReset: string;
     newComponent: string;
     confirmNewCanvas: string;
     confirmOk: string;
@@ -443,6 +447,10 @@ export const translations: Record<Language, Translations> = {
         "Every box is opened up to its transistors, to see how much is inside. This is only a view: turn the check off to edit. The input switches still work.",
       toolsLabel: "Canvas tools",
       toolSelect: "Select",
+      zoomLabel: "Zoom",
+      zoomIn: "Zoom in",
+      zoomOut: "Zoom out",
+      zoomReset: "Reset zoom to 100%",
       toolPan: "Pan",
       toolPanHint:
         "Drag the canvas to move around. Holding Space or the middle button does the same.",
@@ -761,6 +769,10 @@ export const translations: Record<Language, Translations> = {
         "Cada caja se abre hasta sus transistores, para ver cuánto hay adentro. Es solo una vista: quita la marca para editar. Los interruptores de entrada siguen funcionando.",
       toolsLabel: "Herramientas del lienzo",
       toolSelect: "Seleccionar",
+      zoomLabel: "Zoom",
+      zoomIn: "Acercar",
+      zoomOut: "Alejar",
+      zoomReset: "Restablecer zoom al 100%",
       toolPan: "Mover",
       toolPanHint:
         "Arrastra el lienzo para recorrerlo. Mantener Espacio o el botón central hace lo mismo.",
