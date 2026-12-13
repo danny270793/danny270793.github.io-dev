@@ -965,3 +965,33 @@
   stroke-linecap: round;
   pointer-events: none;
 }
+
+/* The code map in the corner: the whole circuit, small, and a dotted frame on what the canvas shows. */
+.ls-codemap {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: none;
+  z-index: 2;
+}
+
+.ls-codemap svg {
+  display: block;
+}
+
+.ls-codemap-part {
+  fill: color-mix(in srgb, var(--muted, #64748b) 45%, transparent);
+  stroke: none;
+}
+
+.ls-codemap-view {
+  fill: color-mix(in srgb, var(--accent) 6%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
