@@ -89,6 +89,8 @@ const ORDER_KEY = "logic-sim-port-order";
 const FIRST_SIZE = { w: 960, h: 560 };
 /** Empty room kept around the parts when the canvas has to grow to hold them. */
 const EDGE = 40;
+/** Empty room left of and above the drawing origin, so parts can be moved past the first edge. */
+const MARGIN = 1200;
 /** Gates that show their transistors and truth table in the Properties panel. */
 const GATE_KINDS: PartKind[] = ["not", "and", "or", "xor", "nand", "nor"];
 type GateName = "not" | "and" | "or" | "xor" | "nand" | "nor";
@@ -336,6 +338,7 @@ function CodeMap({
   lib,
   width,
   height,
+  margin,
   zoom,
   view,
   room,
@@ -345,6 +348,8 @@ function CodeMap({
   lib: Library;
   width: number;
   height: number;
+  /** Empty room before the drawing origin, in drawing units. */
+  margin: number;
   zoom: number;
   view: { x: number; y: number };
   room: { w: number; h: number };
@@ -373,8 +378,8 @@ function CodeMap({
           <rect
             key={p.id}
             class={`ls-codemap-part ls-${p.kind}`}
-            x={p.x * k}
-            y={p.y * k}
+            x={(p.x + margin) * k}
+            y={(p.y + margin) * k}
             width={Math.max(2, partWidth(p, lib) * k)}
             height={Math.max(2, partHeight(p, lib) * k)}
           />
@@ -580,8 +585,27 @@ export default function LogicSim() {
     stage.h / zoom,
     ...circuit.parts.map((p) => p.y + partHeight(p, lib) + EDGE),
   );
-  const boundsRef = useRef({ width: svgW, height: svgH });
-  boundsRef.current = { width: svgW, height: svgH };
+  const boundsRef = useRef({
+    width: svgW,
+    height: svgH,
+    left: -MARGIN,
+    top: -MARGIN,
+  });
+  boundsRef.current = {
+    width: svgW,
+    height: svgH,
+    left: -MARGIN,
+    top: -MARGIN,
+  };
+
+  // Start with the drawing origin in the top left corner, with the margin above and left to scroll into.
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    el.scrollLeft = MARGIN * zoomRef.current;
+    el.scrollTop = MARGIN * zoomRef.current;
+    setScrollAt({ x: el.scrollLeft, y: el.scrollTop });
+  }, []);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -786,14 +810,14 @@ export default function LogicSim() {
       id: newId(),
       kind,
       x: Math.max(
-        0,
+        boundsRef.current.left,
         Math.min(
           boundsRef.current.width - partWidth(shape, libRef.current),
           Math.round(x),
         ),
       ),
       y: Math.max(
-        0,
+        boundsRef.current.top,
         Math.min(
           boundsRef.current.height - partHeight(shape, libRef.current),
           Math.round(y),
@@ -2627,9 +2651,9 @@ export default function LogicSim() {
           <svg
             ref={svgRef}
             class="ls-canvas"
-            width={svgW * zoom}
-            height={svgH * zoom}
-            viewBox={`0 0 ${svgW} ${svgH}`}
+            width={(svgW + MARGIN) * zoom}
+            height={(svgH + MARGIN) * zoom}
+            viewBox={`${-MARGIN} ${-MARGIN} ${svgW + MARGIN} ${svgH + MARGIN}`}
             onPointerDown={onCanvasPointerDown}
           >
             {circuit.wires.map((w) =>
@@ -3182,8 +3206,9 @@ export default function LogicSim() {
         <CodeMap
           parts={circuit.parts}
           lib={lib}
-          width={svgW}
-          height={svgH}
+          width={svgW + MARGIN}
+          height={svgH + MARGIN}
+          margin={MARGIN}
           zoom={zoom}
           view={scrollAt}
           room={{ w: stage.w, h: stage.h }}
