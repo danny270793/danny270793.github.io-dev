@@ -1317,10 +1317,16 @@ export function autoLayout(
 ): Circuit {
   // Locked parts stay where they are: the rest is laid out around them.
   const fixed = circuit.parts.filter((p) => p.locked === true);
-  const parts = circuit.parts.filter((p) => p.locked !== true);
+  const unlocked = circuit.parts.filter((p) => p.locked !== true);
+  if (unlocked.length === 0) return circuit;
+  // Inputs go in a column on the left and outputs in a column on the right; the rest sits between them.
+  const ins = unlocked.filter((p) => p.kind === "input" || p.kind === "pinIn");
+  const outs = unlocked.filter(
+    (p) => p.kind === "output" || p.kind === "pinOut",
+  );
+  const parts = unlocked.filter((p) => !ins.includes(p) && !outs.includes(p));
   const free = new Set(parts.map((p) => p.id));
   const wires = circuit.wires.filter((w) => free.has(w.from) && free.has(w.to));
-  if (parts.length === 0) return circuit;
   const margin = 24;
   const obstacles = fixed.map((p) => ({
     left: p.x - LAYOUT_GAP_GROUP / 2,
@@ -1376,17 +1382,43 @@ export function autoLayout(
       Number(a.lone) - Number(b.lone) || a.top - b.top || a.left - b.left,
   );
 
-  // Set the groups out in rows: along while they fit, then on to the next row.
-  const widest = Math.max(...blocks.map((b) => b.block.width));
-  const rowWidth = Math.max(bounds.width - margin * 2, widest);
+  // Inputs and outputs: one column each, in name order, buses kept together.
   const placed = new Map<string, { x: number; y: number }>();
-  let x = margin;
+  const column = (list: Part[], left: number) => {
+    const sorted = [...list].sort(alphabetical);
+    let top = margin;
+    sorted.forEach((p, i) => {
+      const prev = sorted[i - 1];
+      if (prev)
+        top +=
+          partHeight(prev, lib) +
+          (p.group && prev.group === p.group && prev.kind === p.kind
+            ? LAYOUT_GAP_BUS
+            : LAYOUT_GAP_Y);
+      placed.set(p.id, { x: Math.round(left), y: Math.round(top) });
+    });
+  };
+  const inWidth = Math.max(0, ...ins.map((p) => partWidth(p, lib)));
+  const midStart =
+    ins.length > 0 ? margin + inWidth + LAYOUT_GAP_GROUP : margin;
+  const outWidth = Math.max(0, ...outs.map((p) => partWidth(p, lib)));
+  column(ins, margin);
+
+  // Set the groups out in rows: along while they fit, then on to the next row.
+  const widest = Math.max(0, ...blocks.map((b) => b.block.width));
+  const reserved = outs.length > 0 ? outWidth + LAYOUT_GAP_GROUP : 0;
+  const rowWidth = Math.max(
+    bounds.width - midStart - margin - reserved,
+    widest,
+  );
+  let x = midStart;
   let y = margin;
   let rowHeight = 0;
+  let midRight = midStart;
   for (const { block } of blocks) {
     for (;;) {
-      if (x > margin && x - margin + block.width > rowWidth) {
-        x = margin;
+      if (x > midStart && x - midStart + block.width > rowWidth) {
+        x = midStart;
         y += (rowHeight || block.height) + LAYOUT_GAP_GROUP;
         rowHeight = 0;
       }
@@ -1403,9 +1435,11 @@ export function autoLayout(
     }
     for (const [id, spot] of block.at)
       placed.set(id, { x: Math.round(x + spot.x), y: Math.round(y + spot.y) });
+    midRight = Math.max(midRight, x + block.width);
     x += block.width + LAYOUT_GAP_GROUP;
     rowHeight = Math.max(rowHeight, block.height);
   }
+  column(outs, midRight + LAYOUT_GAP_GROUP);
   return {
     ...circuit,
     parts: circuit.parts.map((p) => ({ ...p, ...(placed.get(p.id) ?? {}) })),
