@@ -974,6 +974,46 @@
 }
 
 /* The code map in the corner: the whole circuit, small, and a dotted frame on what the canvas shows. */
+.ls-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 140px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  overflow: hidden;
+}
+
+.ls-zoom-btn,
+.ls-zoom-level {
+  font: inherit;
+  font-size: 0.85rem;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: 0.2rem 0.6rem;
+  min-width: 2rem;
+}
+
+.ls-zoom-btn:hover:not(:disabled),
+.ls-zoom-level:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.ls-zoom-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ls-zoom-level {
+  font-variant-numeric: tabular-nums;
+  min-width: 3.5rem;
+}
+
 .ls-codemap {
   position: absolute;
   right: 12px;
