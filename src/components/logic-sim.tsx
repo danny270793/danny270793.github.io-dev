@@ -2074,6 +2074,11 @@ export default function LogicSim() {
       : null;
   })();
   const litEnds = busSel ? busSel.ends : selBusEnds;
+  /** Clicking one pin lights only the cables that are connected to it. */
+  const pickPort = (id: string, port: number, out: boolean) => {
+    setSelected(NOTHING);
+    setBusSel({ ends: [{ id, port, out }] });
+  };
   const litWire = (w: Wire) => {
     if (litEnds)
       return litEnds.some((e) =>
@@ -2990,6 +2995,10 @@ export default function LogicSim() {
                       r={7}
                       class="ls-port"
                       data-in={`${part.id}:${i}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        pickPort(part.id, i, false);
+                      }}
                     />
                   ))}
                   {outputPorts(part, lib).map((p, i) => {
@@ -3003,6 +3012,10 @@ export default function LogicSim() {
                         r={7}
                         class={`ls-port ls-out${on ? " ls-on" : ""}`}
                         onPointerDown={onOutputPointerDown(part, i)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          pickPort(part.id, i, true);
+                        }}
                       />
                     );
                   })}
@@ -3200,6 +3213,39 @@ export default function LogicSim() {
                 class="ls-box"
               />
             )}
+            {/* Pins are clickable above the cables that end on them: a click selects the pin, not the cable. */}
+            {circuit.parts.map((part) => (
+              <g key={`pins${part.id}`}>
+                {inputPorts(part, lib).map((p, i) => (
+                  <circle
+                    key={`in${i}`}
+                    cx={p.x}
+                    cy={p.y}
+                    r={8}
+                    class="ls-pin-hit"
+                    data-in={`${part.id}:${i}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      pickPort(part.id, i, false);
+                    }}
+                  />
+                ))}
+                {outputPorts(part, lib).map((p, i) => (
+                  <circle
+                    key={`out${i}`}
+                    cx={p.x}
+                    cy={p.y}
+                    r={8}
+                    class="ls-pin-hit"
+                    onPointerDown={onOutputPointerDown(part, i)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      pickPort(part.id, i, true);
+                    }}
+                  />
+                ))}
+              </g>
+            ))}
           </svg>
         </div>
         {/* The code map: the whole circuit small, with a dotted frame on what the canvas shows now. */}
