@@ -67,6 +67,7 @@ import {
   type Circuit,
   type Clip,
   type Component,
+  type Library,
   type Part,
   type PartKind,
 } from "../libraries/logic-circuit";
@@ -325,6 +326,71 @@ function parseSaved(raw: string | null): Saved {
   }
 }
 
+const MAP_W = 180;
+const MAP_H = 120;
+
+/** A small picture of the whole circuit, with a dotted frame on the part of it the canvas shows. Clicking or
+ * dragging on it moves the canvas there. */
+function CodeMap({
+  parts,
+  lib,
+  width,
+  height,
+  zoom,
+  view,
+  room,
+  onGo,
+}: {
+  parts: Part[];
+  lib: Library;
+  width: number;
+  height: number;
+  zoom: number;
+  view: { x: number; y: number };
+  room: { w: number; h: number };
+  onGo: (x: number, y: number) => void;
+}) {
+  const k = Math.min(MAP_W / width, MAP_H / height);
+  const go = (e: PointerEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    onGo((e.clientX - r.left) / k, (e.clientY - r.top) / k);
+  };
+  return (
+    <div
+      class="ls-codemap"
+      style={{ width: MAP_W, height: MAP_H }}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        go(e);
+      }}
+      onPointerMove={(e) => {
+        if (e.buttons === 1) go(e);
+      }}
+    >
+      <svg width={MAP_W} height={MAP_H} aria-hidden="true">
+        {parts.map((p) => (
+          <rect
+            key={p.id}
+            class={`ls-codemap-part ls-${p.kind}`}
+            x={p.x * k}
+            y={p.y * k}
+            width={Math.max(2, partWidth(p, lib) * k)}
+            height={Math.max(2, partHeight(p, lib) * k)}
+          />
+        ))}
+        <rect
+          class="ls-codemap-view"
+          x={(view.x / zoom) * k}
+          y={(view.y / zoom) * k}
+          width={(room.w / zoom) * k}
+          height={(room.h / zoom) * k}
+        />
+      </svg>
+    </div>
+  );
+}
+
 export default function LogicSim() {
   const lang = useLang();
   const t = translations[lang].logicSim;
@@ -381,6 +447,14 @@ export default function LogicSim() {
   const svgRef = useRef<SVGSVGElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState(FIRST_SIZE);
+  /** Zoom of the canvas: 1 is one drawing unit per pixel. */
+  const [zoom, setZoom] = useState(1);
+  const zoomRef = useRef(1);
+  zoomRef.current = zoom;
+  /** Where the canvas is scrolled to, kept for the code map. */
+  const [scrollAt, setScrollAt] = useState({ x: 0, y: 0 });
+  /** A scroll to apply once a zoom has been drawn, so the point under the pointer stays under it. */
+  const pendingScroll = useRef<{ left: number; top: number } | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const selectedRef = useRef<Selection>(NOTHING);
   const clipRef = useRef<Clip | null>(null);
@@ -499,15 +573,26 @@ export default function LogicSim() {
   // The canvas fills the room the page gives it, and grows past that only to keep every part
   // reachable. One drawing unit is one pixel, so the size doubles as the limit for moving parts.
   const svgW = Math.max(
-    stage.w,
+    stage.w / zoom,
     ...circuit.parts.map((p) => p.x + partWidth(p, lib) + EDGE),
   );
   const svgH = Math.max(
-    stage.h,
+    stage.h / zoom,
     ...circuit.parts.map((p) => p.y + partHeight(p, lib) + EDGE),
   );
   const boundsRef = useRef({ width: svgW, height: svgH });
   boundsRef.current = { width: svgW, height: svgH };
+
+  useEffect(() => {
+    const el = stageRef.current;
+    const pending = pendingScroll.current;
+    if (el && pending) {
+      el.scrollLeft = pending.left;
+      el.scrollTop = pending.top;
+      pendingScroll.current = null;
+      setScrollAt({ x: el.scrollLeft, y: el.scrollTop });
+    }
+  }, [zoom]);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -2512,12 +2597,38 @@ export default function LogicSim() {
           class={`ls-stage${panning ? " ls-pan" : ""}${drag?.type === "pan" ? " ls-panning" : ""}`}
           ref={stageRef}
           data-lenis-prevent
+          onScroll={(e) => {
+            const el = e.currentTarget as HTMLElement;
+            setScrollAt({ x: el.scrollLeft, y: el.scrollTop });
+          }}
+          onWheel={(e) => {
+            // Ctrl (or Cmd) with the wheel zooms, keeping the point under the pointer where it is.
+            if (!(e.ctrlKey || e.metaKey)) return;
+            const el = stageRef.current;
+            if (!el) return;
+            e.preventDefault();
+            const rect = el.getBoundingClientRect();
+            const ox = e.clientX - rect.left;
+            const oy = e.clientY - rect.top;
+            const z = zoomRef.current;
+            const next = Math.min(
+              3,
+              Math.max(0.25, z * (e.deltaY < 0 ? 1.12 : 1 / 1.12)),
+            );
+            const cx = (el.scrollLeft + ox) / z;
+            const cy = (el.scrollTop + oy) / z;
+            pendingScroll.current = {
+              left: cx * next - ox,
+              top: cy * next - oy,
+            };
+            setZoom(next);
+          }}
         >
           <svg
             ref={svgRef}
             class="ls-canvas"
-            width={svgW}
-            height={svgH}
+            width={svgW * zoom}
+            height={svgH * zoom}
             viewBox={`0 0 ${svgW} ${svgH}`}
             onPointerDown={onCanvasPointerDown}
           >
@@ -3067,6 +3178,22 @@ export default function LogicSim() {
             )}
           </svg>
         </div>
+        {/* The code map: the whole circuit small, with a dotted frame on what the canvas shows now. */}
+        <CodeMap
+          parts={circuit.parts}
+          lib={lib}
+          width={svgW}
+          height={svgH}
+          zoom={zoom}
+          view={scrollAt}
+          room={{ w: stage.w, h: stage.h }}
+          onGo={(x, y) => {
+            const el = stageRef.current;
+            if (!el) return;
+            el.scrollLeft = x * zoom - el.clientWidth / 2;
+            el.scrollTop = y * zoom - el.clientHeight / 2;
+          }}
+        />
       </div>
 
       <aside class="ls-inspector" aria-label={t.properties} data-lenis-prevent>
