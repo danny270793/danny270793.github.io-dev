@@ -421,6 +421,118 @@ function CodeMap({
   );
 }
 
+interface MetricsStats {
+  simMs: number;
+  fps: number;
+  frameMs: number;
+  worstMs: number;
+  longFrames: number;
+  heapMb: number | null;
+  heapLimitMb: number | null;
+}
+
+/** Numbers about the page, to tell when it is busy: frame times, slow frames, the simulation step and memory.
+ * Browsers do not give a web page its CPU usage, so the frame times stand in for it. */
+function Metrics({
+  simTime,
+  parts,
+  wires,
+  onClose,
+}: {
+  simTime: { current: number };
+  parts: number;
+  wires: number;
+  onClose: () => void;
+}) {
+  const lang = useLang();
+  const t = translations[lang].logicSim;
+  const [stats, setStats] = useState<MetricsStats | null>(null);
+  useEffect(() => {
+    let frame = 0;
+    let last = performance.now();
+    // Frame gaps of the last second, and the start of each frame slower than 50 ms in the last ten seconds.
+    let gaps: number[] = [];
+    let slow: number[] = [];
+    const tick = (now: number) => {
+      gaps.push(now - last);
+      if (now - last > 50) slow.push(now);
+      last = now;
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    const sample = () => {
+      const now = performance.now();
+      const recent = gaps;
+      gaps = [];
+      slow = slow.filter((at) => now - at < 10000);
+      const avg = recent.length
+        ? recent.reduce((a, b) => a + b, 0) / recent.length
+        : 0;
+      const memory = (
+        performance as unknown as {
+          memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number };
+        }
+      ).memory;
+      setStats({
+        simMs: simTime.current,
+        fps: recent.length,
+        frameMs: avg,
+        worstMs: recent.length ? Math.max(...recent) : 0,
+        longFrames: slow.length,
+        heapMb: memory ? memory.usedJSHeapSize / 1048576 : null,
+        heapLimitMb: memory ? memory.jsHeapSizeLimit / 1048576 : null,
+      });
+    };
+    sample();
+    const timer = setInterval(sample, 1000);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearInterval(timer);
+    };
+  }, [simTime]);
+  const fmt = (n: number) => n.toFixed(1);
+  return (
+    <div class="ls-metrics" role="status" aria-label={t.metricsTitle}>
+      <div class="ls-metrics-head">
+        <strong>{t.metricsTitle}</strong>
+        <button
+          type="button"
+          class="ls-zoom-btn"
+          aria-label={t.metricsClose}
+          onClick={onClose}
+        >
+          ×
+        </button>
+      </div>
+      {stats && (
+        <dl>
+          <dt>{t.metricsFps}</dt>
+          <dd>{stats.fps}</dd>
+          <dt>{t.metricsFrame}</dt>
+          <dd>{fmt(stats.frameMs)} ms</dd>
+          <dt>{t.metricsWorst}</dt>
+          <dd>{fmt(stats.worstMs)} ms</dd>
+          <dt>{t.metricsLong}</dt>
+          <dd>{stats.longFrames}</dd>
+          <dt>{t.metricsSim}</dt>
+          <dd>{fmt(stats.simMs)} ms</dd>
+          <dt>{t.metricsHeap}</dt>
+          <dd>
+            {stats.heapMb === null
+              ? t.metricsNoHeap
+              : `${fmt(stats.heapMb)} / ${Math.round(stats.heapLimitMb ?? 0)} MB`}
+          </dd>
+          <dt>{t.metricsSize}</dt>
+          <dd>
+            {parts} · {wires}
+          </dd>
+        </dl>
+      )}
+      <p class="ls-muted">{t.metricsCpu}</p>
+    </div>
+  );
+}
+
 export default function LogicSim() {
   const lang = useLang();
   const t = translations[lang].logicSim;
@@ -765,12 +877,17 @@ export default function LogicSim() {
 
   // What the gates held last time, per tab, so a loop (a latch) keeps its state while switches change.
   const memory = useRef(new Map<string, Map<string, boolean>>());
+  /** How long the last simulation step took, in milliseconds, for the metrics panel. */
+  const simTime = useRef(0);
   const sim = useMemo(() => {
     const key = `${active}${expanded ? (showInternals ? "*" : "+") : ""}`;
+    const started = performance.now();
     const result = simulate(circuit, lib, memory.current.get(key));
+    simTime.current = performance.now() - started;
     memory.current.set(key, result.values);
     return result;
   }, [circuit, lib]);
+  const [metricsOpen, setMetricsOpen] = useState(false);
   // Clocks flip by themselves: one look every CLOCK_STEP ms, each clock flips when its half period has passed.
   const hasClock =
     !readOnly &&
@@ -3278,7 +3395,24 @@ export default function LogicSim() {
             ))}
           </svg>
         </div>
+        {metricsOpen && (
+          <Metrics
+            simTime={simTime}
+            parts={circuit.parts.length}
+            wires={circuit.wires.length}
+            onClose={() => setMetricsOpen(false)}
+          />
+        )}
         <div class="ls-zoom" role="group" aria-label={t.zoomLabel}>
+          <button
+            type="button"
+            class={`ls-zoom-btn${metricsOpen ? " ls-zoom-on" : ""}`}
+            aria-pressed={metricsOpen}
+            title={t.metricsButton}
+            onClick={() => setMetricsOpen((open) => !open)}
+          >
+            ⏱
+          </button>
           <button
             type="button"
             class="ls-zoom-btn"
