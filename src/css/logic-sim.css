@@ -166,6 +166,13 @@
   cursor: grab;
 }
 
+/* Invisible, larger target over each pin, so it can be clicked even where a cable ends on it. */
+.ls-pin-hit {
+  fill: transparent;
+  stroke: none;
+  cursor: pointer;
+}
+
 .ls-port {
   fill: var(--surface);
   stroke: var(--accent);
