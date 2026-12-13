@@ -1252,7 +1252,10 @@ export default function LogicSim() {
     if (!parts.includes(part.id)) return; // Shift-click removed it: nothing to drag.
     const origins: Record<string, { x: number; y: number }> = {};
     for (const q of circuitRef.current.parts) {
-      if (parts.includes(q.id)) origins[q.id] = { x: q.x, y: q.y };
+      // Locked parts keep their structure: dragging one moves all of them together.
+      const lockedTogether = part.locked === true && q.locked === true;
+      if (parts.includes(q.id) || lockedTogether)
+        origins[q.id] = { x: q.x, y: q.y };
     }
     const p = toCircuit(e.clientX, e.clientY);
     track({
