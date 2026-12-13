@@ -1190,9 +1190,13 @@ export function partsInRect(
 
 /** Space kept between neighbours when tidying: between columns, between parts in a column, and between
  * groups of connected parts. */
-const LAYOUT_GAP_X = 90;
-const LAYOUT_GAP_Y = 28;
-const LAYOUT_GAP_GROUP = 64;
+const LAYOUT_GAP_X = 110;
+const LAYOUT_GAP_Y = 48;
+const LAYOUT_GAP_GROUP = 110;
+const LAYOUT_GAP_BUS = 24;
+/** Extra room between two columns for every wire that runs through the gap, so each one gets its own
+ * vertical lane and they can be told apart. */
+const LAYOUT_LANE = 14;
 
 /** One group of connected parts laid out from its own top left corner. */
 interface Block {
@@ -1228,8 +1232,18 @@ function layoutBlock(parts: Part[], wires: Wire[], lib: Library): Block {
   const widths = Array.from({ length: count }, (_, d) =>
     Math.max(0, ...(columns.get(d) ?? []).map((p) => partWidth(p, lib))),
   );
-  const lefts = widths.map((_, d) =>
-    widths.slice(0, d).reduce((a, b) => a + b + LAYOUT_GAP_X, 0),
+  // A gap gets wider the more wires cross it, so connections don't pile up on top of each other.
+  const gaps = Array.from({ length: count }, (_, d) => {
+    const crossing = wires.filter((w) => {
+      const a = depth.get(w.from) ?? 0;
+      const b = depth.get(w.to) ?? 0;
+      return Math.min(a, b) <= d && Math.max(a, b) > d;
+    }).length;
+    return Math.max(LAYOUT_GAP_X, 50 + crossing * LAYOUT_LANE);
+  });
+  const lefts: number[] = [];
+  widths.forEach((w, d) =>
+    lefts.push(d === 0 ? 0 : lefts[d - 1] + widths[d - 1] + gaps[d - 1]),
   );
   const byId = new Map(parts.map((p) => [p.id, p]));
 
@@ -1258,12 +1272,23 @@ function layoutBlock(parts: Part[], wires: Wire[], lib: Library): Block {
           : a.k - b.k || a.p.x - b.p.x,
       )
       .map(({ p }) => p);
+    // Boxes of one bus stay close together so they read as one; anything else gets room for wires.
     let y = 0;
-    for (const p of ordered) {
+    ordered.forEach((p, i) => {
+      const prev = ordered[i - 1];
+      if (prev)
+        y +=
+          partHeight(prev, lib) +
+          (p.group && prev.group === p.group && prev.kind === p.kind
+            ? LAYOUT_GAP_BUS
+            : LAYOUT_GAP_Y);
       at.set(p.id, { x: lefts[d], y });
-      y += partHeight(p, lib) + LAYOUT_GAP_Y;
-    }
-    stacks.push({ column: ordered, total: y - LAYOUT_GAP_Y });
+    });
+    const last = ordered[ordered.length - 1];
+    stacks.push({
+      column: ordered,
+      total: last ? y + partHeight(last, lib) : 0,
+    });
   }
 
   // Second pass: centre every column on the tallest one, so the block is balanced.
