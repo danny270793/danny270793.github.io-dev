@@ -1095,7 +1095,7 @@ export function clampShift(
   lib: Library,
   dx: number,
   dy: number,
-  bounds: { width: number; height: number },
+  bounds: { width: number; height: number; left?: number; top?: number },
 ): { dx: number; dy: number } {
   if (parts.length === 0) return { dx, dy };
   const minX = Math.min(...parts.map((p) => p.x));
@@ -1103,8 +1103,8 @@ export function clampShift(
   const maxX = Math.max(...parts.map((p) => p.x + partWidth(p, lib)));
   const maxY = Math.max(...parts.map((p) => p.y + partHeight(p, lib)));
   return {
-    dx: clamp(dx, -minX, bounds.width - maxX),
-    dy: clamp(dy, -minY, bounds.height - maxY),
+    dx: clamp(dx, (bounds.left ?? 0) - minX, bounds.width - maxX),
+    dy: clamp(dy, (bounds.top ?? 0) - minY, bounds.height - maxY),
   };
 }
 
