@@ -1328,12 +1328,22 @@ export function autoLayout(
   const free = new Set(parts.map((p) => p.id));
   const wires = circuit.wires.filter((w) => free.has(w.from) && free.has(w.to));
   const margin = 24;
-  const obstacles = fixed.map((p) => ({
-    left: p.x - LAYOUT_GAP_GROUP / 2,
-    top: p.y - LAYOUT_GAP_GROUP / 2,
-    right: p.x + partWidth(p, lib) + LAYOUT_GAP_GROUP / 2,
-    bottom: p.y + partHeight(p, lib) + LAYOUT_GAP_GROUP / 2,
-  }));
+  // The locked parts are one block with its own structure: the rest flows around its outline.
+  const obstacles =
+    fixed.length === 0
+      ? []
+      : [
+          {
+            left: Math.min(...fixed.map((p) => p.x)) - LAYOUT_GAP_GROUP / 2,
+            top: Math.min(...fixed.map((p) => p.y)) - LAYOUT_GAP_GROUP / 2,
+            right:
+              Math.max(...fixed.map((p) => p.x + partWidth(p, lib))) +
+              LAYOUT_GAP_GROUP / 2,
+            bottom:
+              Math.max(...fixed.map((p) => p.y + partHeight(p, lib))) +
+              LAYOUT_GAP_GROUP / 2,
+          },
+        ];
 
   // Groups of parts joined by wires, through any number of other parts.
   const root = new Map(parts.map((p) => [p.id, p.id]));
@@ -1439,7 +1449,12 @@ export function autoLayout(
     x += block.width + LAYOUT_GAP_GROUP;
     rowHeight = Math.max(rowHeight, block.height);
   }
-  column(outs, midRight + LAYOUT_GAP_GROUP);
+  // Outputs go right of everything placed, locked parts included.
+  const lockedRight = Math.max(
+    midRight,
+    ...fixed.map((p) => p.x + partWidth(p, lib) + LAYOUT_GAP_GROUP / 2),
+  );
+  column(outs, lockedRight + LAYOUT_GAP_GROUP);
   return {
     ...circuit,
     parts: circuit.parts.map((p) => ({ ...p, ...(placed.get(p.id) ?? {}) })),
