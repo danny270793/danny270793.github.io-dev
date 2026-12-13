@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { RefObject } from "preact";
 import { translations } from "../i18n/translations";
 import {
   bitsOf,
@@ -340,7 +341,7 @@ function CodeMap({
   height,
   margin,
   zoom,
-  view,
+  stage,
   room,
   onGo,
 }: {
@@ -351,11 +352,35 @@ function CodeMap({
   /** Empty room before the drawing origin, in drawing units. */
   margin: number;
   zoom: number;
-  view: { x: number; y: number };
+  /** The scrolling canvas, watched here so the page does not re-render on every scroll. */
+  stage: RefObject<HTMLDivElement>;
   room: { w: number; h: number };
   onGo: (x: number, y: number) => void;
 }) {
   const k = Math.min(MAP_W / width, MAP_H / height);
+  const [view, setView] = useState({ x: 0, y: 0 });
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      setView((v) =>
+        v.x === el.scrollLeft && v.y === el.scrollTop
+          ? v
+          : { x: el.scrollLeft, y: el.scrollTop },
+      );
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [stage]);
   const go = (e: PointerEvent) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     onGo((e.clientX - r.left) / k, (e.clientY - r.top) / k);
@@ -456,8 +481,6 @@ export default function LogicSim() {
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(1);
   zoomRef.current = zoom;
-  /** Where the canvas is scrolled to, kept for the code map. */
-  const [scrollAt, setScrollAt] = useState({ x: 0, y: 0 });
   /** A scroll to apply once a zoom has been drawn, so the point under the pointer stays under it. */
   const pendingScroll = useRef<{ left: number; top: number } | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -604,7 +627,6 @@ export default function LogicSim() {
     if (!el) return;
     el.scrollLeft = MARGIN * zoomRef.current;
     el.scrollTop = MARGIN * zoomRef.current;
-    setScrollAt({ x: el.scrollLeft, y: el.scrollTop });
   }, []);
 
   useEffect(() => {
@@ -614,7 +636,6 @@ export default function LogicSim() {
       el.scrollLeft = pending.left;
       el.scrollTop = pending.top;
       pendingScroll.current = null;
-      setScrollAt({ x: el.scrollLeft, y: el.scrollTop });
     }
   }, [zoom]);
 
@@ -2626,10 +2647,6 @@ export default function LogicSim() {
           class={`ls-stage${panning ? " ls-pan" : ""}${drag?.type === "pan" ? " ls-panning" : ""}`}
           ref={stageRef}
           data-lenis-prevent
-          onScroll={(e) => {
-            const el = e.currentTarget as HTMLElement;
-            setScrollAt({ x: el.scrollLeft, y: el.scrollTop });
-          }}
           onWheel={(e) => {
             // Ctrl (or Cmd) with the wheel zooms, keeping the point under the pointer where it is.
             if (!(e.ctrlKey || e.metaKey)) return;
@@ -3256,7 +3273,7 @@ export default function LogicSim() {
           height={svgH + MARGIN}
           margin={MARGIN}
           zoom={zoom}
-          view={scrollAt}
+          stage={stageRef}
           room={{ w: stage.w, h: stage.h }}
           onGo={(x, y) => {
             const el = stageRef.current;
