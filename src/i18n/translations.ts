@@ -140,6 +140,18 @@ export interface Translations {
     zoomIn: string;
     zoomOut: string;
     zoomReset: string;
+    metricsButton: string;
+    metricsTitle: string;
+    metricsClose: string;
+    metricsFps: string;
+    metricsFrame: string;
+    metricsWorst: string;
+    metricsLong: string;
+    metricsSim: string;
+    metricsHeap: string;
+    metricsNoHeap: string;
+    metricsSize: string;
+    metricsCpu: string;
     newComponent: string;
     confirmNewCanvas: string;
     confirmOk: string;
@@ -451,6 +463,19 @@ export const translations: Record<Language, Translations> = {
       zoomIn: "Zoom in",
       zoomOut: "Zoom out",
       zoomReset: "Reset zoom to 100%",
+      metricsButton: "Metrics",
+      metricsTitle: "Metrics",
+      metricsClose: "Close metrics",
+      metricsFps: "Frames per second",
+      metricsFrame: "Average frame",
+      metricsWorst: "Slowest frame (last second)",
+      metricsLong: "Frames over 50 ms (last 10 s)",
+      metricsSim: "Simulation step",
+      metricsHeap: "Memory in use",
+      metricsNoHeap: "Not shown by this browser",
+      metricsSize: "Parts · wires",
+      metricsCpu:
+        "Browsers do not share CPU usage with a page. Frame times show how busy the page is.",
       toolPan: "Pan",
       toolPanHint:
         "Drag the canvas to move around. Holding Space or the middle button does the same.",
@@ -773,6 +798,19 @@ export const translations: Record<Language, Translations> = {
       zoomIn: "Acercar",
       zoomOut: "Alejar",
       zoomReset: "Restablecer zoom al 100%",
+      metricsButton: "Métricas",
+      metricsTitle: "Métricas",
+      metricsClose: "Cerrar métricas",
+      metricsFps: "Cuadros por segundo",
+      metricsFrame: "Cuadro medio",
+      metricsWorst: "Cuadro más lento (último segundo)",
+      metricsLong: "Cuadros de más de 50 ms (últimos 10 s)",
+      metricsSim: "Paso de simulación",
+      metricsHeap: "Memoria en uso",
+      metricsNoHeap: "No lo muestra este navegador",
+      metricsSize: "Piezas · cables",
+      metricsCpu:
+        "Los navegadores no dan el uso de CPU a la página. Los tiempos de cuadro muestran cuánto trabaja.",
       toolPan: "Mover",
       toolPanHint:
         "Arrastra el lienzo para recorrerlo. Mantener Espacio o el botón central hace lo mismo.",

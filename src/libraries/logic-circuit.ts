@@ -1209,7 +1209,12 @@ interface Block {
 /** Lays out parts that are connected to each other: they go in columns by how far they are from the
  * inputs, so signals flow left to right, and each column is ordered to keep wires short. Columns are as
  * far apart as the parts need, so nothing overlaps. */
-function layoutBlock(parts: Part[], wires: Wire[], lib: Library): Block {
+function layoutBlock(
+  parts: Part[],
+  wires: Wire[],
+  lib: Library,
+  maxWidth = Infinity,
+): Block {
   // Column of a part: the longest chain of wires leading to it. The cap keeps loops finite.
   const depth = new Map(parts.map((p) => [p.id, 0]));
   for (let pass = 0; pass < parts.length; pass++) {
@@ -1241,16 +1246,28 @@ function layoutBlock(parts: Part[], wires: Wire[], lib: Library): Block {
     }).length;
     return Math.max(LAYOUT_GAP_X, 50 + crossing * LAYOUT_LANE);
   });
-  const lefts: number[] = [];
-  widths.forEach((w, d) =>
-    lefts.push(d === 0 ? 0 : lefts[d - 1] + widths[d - 1] + gaps[d - 1]),
-  );
   const byId = new Map(parts.map((p) => [p.id, p]));
 
-  // First pass: order each column, stacking from the top.
+  // Columns run left to right. When the next column would be wider than `maxWidth`, the layout goes on in
+  // a new band below, so a long chain of parts still fits on the screen.
   const at = new Map<string, { x: number; y: number }>();
-  const stacks: { column: Part[]; total: number }[] = [];
+  const colX: number[] = [];
+  const stacks: { column: Part[]; total: number; band: number }[] = [];
+  let band = 0;
+  let bandStart = 0;
+  let x = 0;
+  let top = 0;
+  let bottom = 0;
   for (let d = 0; d < count; d++) {
+    if (d > bandStart && x + widths[d] > maxWidth) {
+      band++;
+      bandStart = d;
+      top = bottom + LAYOUT_GAP_GROUP;
+      x = 0;
+    }
+    colX[d] = x;
+    x += widths[d] + gaps[d];
+
     const column = columns.get(d) ?? [];
     // Sit near the parts that feed this one; a part with no feeder keeps the height it had.
     const key = (p: Part) => {
@@ -1273,7 +1290,7 @@ function layoutBlock(parts: Part[], wires: Wire[], lib: Library): Block {
       )
       .map(({ p }) => p);
     // Boxes of one bus stay close together so they read as one; anything else gets room for wires.
-    let y = 0;
+    let y = top;
     ordered.forEach((p, i) => {
       const prev = ordered[i - 1];
       if (prev)
@@ -1282,28 +1299,31 @@ function layoutBlock(parts: Part[], wires: Wire[], lib: Library): Block {
           (p.group && prev.group === p.group && prev.kind === p.kind
             ? LAYOUT_GAP_BUS
             : LAYOUT_GAP_Y);
-      at.set(p.id, { x: lefts[d], y });
+      at.set(p.id, { x: colX[d], y });
     });
     const last = ordered[ordered.length - 1];
-    stacks.push({
-      column: ordered,
-      total: last ? y + partHeight(last, lib) : 0,
-    });
+    const total = last ? y - top + partHeight(last, lib) : 0;
+    bottom = Math.max(bottom, top + total);
+    stacks.push({ column: ordered, total, band });
   }
 
-  // Second pass: centre every column on the tallest one, so the block is balanced.
-  const height = Math.max(...stacks.map((s) => s.total));
-  stacks.forEach((stack, d) => {
-    const shift = Math.round((height - stack.total) / 2);
+  // Centre every column on the tallest one of its band, so each band is balanced.
+  const bandHeight = new Map<number, number>();
+  for (const s of stacks)
+    bandHeight.set(s.band, Math.max(bandHeight.get(s.band) ?? 0, s.total));
+  for (const stack of stacks) {
+    const shift = Math.round(
+      ((bandHeight.get(stack.band) ?? 0) - stack.total) / 2,
+    );
     for (const p of stack.column) {
       const spot = at.get(p.id)!;
       at.set(p.id, { x: spot.x, y: spot.y + shift });
     }
-  });
+  }
   return {
     at,
-    width: lefts[count - 1] + widths[count - 1],
-    height,
+    width: Math.max(...colX.map((cx, d) => cx + widths[d])),
+    height: bottom,
   };
 }
 
@@ -1317,17 +1337,42 @@ export function autoLayout(
 ): Circuit {
   // Locked parts stay where they are: the rest is laid out around them.
   const fixed = circuit.parts.filter((p) => p.locked === true);
-  const parts = circuit.parts.filter((p) => p.locked !== true);
+  const unlocked = circuit.parts.filter((p) => p.locked !== true);
+  if (unlocked.length === 0) return circuit;
+  // Parts with no wire at all (often added by accident) are set apart in a column on the far right.
+  const wired = new Set(circuit.wires.flatMap((w) => [w.from, w.to]));
+  // A bus (boxes sharing a group name) is meant to be unwired, so its boxes stay with the other ports.
+  const linked = (p: Part) => wired.has(p.id) || text(p.group) !== "";
+  // Only when there is a circuit to stand apart from.
+  const loose = unlocked.some(linked) ? unlocked.filter((p) => !linked(p)) : [];
+  const connected = unlocked.filter((p) => !loose.includes(p));
+  // Inputs go in a column on the left and outputs in a column on the right; the rest sits between them.
+  const ins = connected.filter((p) =>
+    ["input", "pinIn", "number8"].includes(p.kind),
+  );
+  const outs = connected.filter((p) =>
+    ["output", "pinOut", "display8"].includes(p.kind),
+  );
+  const parts = connected.filter((p) => !ins.includes(p) && !outs.includes(p));
   const free = new Set(parts.map((p) => p.id));
   const wires = circuit.wires.filter((w) => free.has(w.from) && free.has(w.to));
-  if (parts.length === 0) return circuit;
   const margin = 24;
-  const obstacles = fixed.map((p) => ({
-    left: p.x - LAYOUT_GAP_GROUP / 2,
-    top: p.y - LAYOUT_GAP_GROUP / 2,
-    right: p.x + partWidth(p, lib) + LAYOUT_GAP_GROUP / 2,
-    bottom: p.y + partHeight(p, lib) + LAYOUT_GAP_GROUP / 2,
-  }));
+  // The locked parts are one block with its own structure: the rest flows around its outline.
+  const obstacles =
+    fixed.length === 0
+      ? []
+      : [
+          {
+            left: Math.min(...fixed.map((p) => p.x)) - LAYOUT_GAP_GROUP / 2,
+            top: Math.min(...fixed.map((p) => p.y)) - LAYOUT_GAP_GROUP / 2,
+            right:
+              Math.max(...fixed.map((p) => p.x + partWidth(p, lib))) +
+              LAYOUT_GAP_GROUP / 2,
+            bottom:
+              Math.max(...fixed.map((p) => p.y + partHeight(p, lib))) +
+              LAYOUT_GAP_GROUP / 2,
+          },
+        ];
 
   // Groups of parts joined by wires, through any number of other parts.
   const root = new Map(parts.map((p) => [p.id, p.id]));
@@ -1359,12 +1404,14 @@ export function autoLayout(
   for (const p of parts)
     groups.set(find(p.id), [...(groups.get(find(p.id)) ?? []), p]);
 
+  // Folding starts only when the circuit is wider than the visible area.
+  const middleWidth = Math.max(bounds.width - margin * 2, 320);
   const blocks = [...groups.values()].map((members) => {
     const ids = new Set(members.map((p) => p.id));
     const inside = wires.filter((w) => ids.has(w.from) && ids.has(w.to));
     return {
       members,
-      block: layoutBlock(members, inside, lib),
+      block: layoutBlock(members, inside, lib, middleWidth),
       // Groups of several parts come before loose parts, each in the order they had on the canvas.
       lone: members.length === 1,
       top: Math.min(...members.map((p) => p.y)),
@@ -1376,17 +1423,43 @@ export function autoLayout(
       Number(a.lone) - Number(b.lone) || a.top - b.top || a.left - b.left,
   );
 
-  // Set the groups out in rows: along while they fit, then on to the next row.
-  const widest = Math.max(...blocks.map((b) => b.block.width));
-  const rowWidth = Math.max(bounds.width - margin * 2, widest);
+  // Inputs and outputs: one column each, in name order, buses kept together.
   const placed = new Map<string, { x: number; y: number }>();
-  let x = margin;
+  const column = (list: Part[], left: number) => {
+    const sorted = [...list].sort(alphabetical);
+    let top = margin;
+    sorted.forEach((p, i) => {
+      const prev = sorted[i - 1];
+      if (prev)
+        top +=
+          partHeight(prev, lib) +
+          (p.group && prev.group === p.group && prev.kind === p.kind
+            ? LAYOUT_GAP_BUS
+            : LAYOUT_GAP_Y);
+      placed.set(p.id, { x: Math.round(left), y: Math.round(top) });
+    });
+  };
+  const inWidth = Math.max(0, ...ins.map((p) => partWidth(p, lib)));
+  const midStart =
+    ins.length > 0 ? margin + inWidth + LAYOUT_GAP_GROUP : margin;
+  const outWidth = Math.max(0, ...outs.map((p) => partWidth(p, lib)));
+  column(ins, margin);
+
+  // Set the groups out in rows: along while they fit, then on to the next row.
+  const widest = Math.max(0, ...blocks.map((b) => b.block.width));
+  const reserved = outs.length > 0 ? outWidth + LAYOUT_GAP_GROUP : 0;
+  const rowWidth = Math.max(
+    bounds.width - midStart - margin - reserved,
+    widest,
+  );
+  let x = midStart;
   let y = margin;
   let rowHeight = 0;
+  let midRight = midStart;
   for (const { block } of blocks) {
     for (;;) {
-      if (x > margin && x - margin + block.width > rowWidth) {
-        x = margin;
+      if (x > midStart && x - midStart + block.width > rowWidth) {
+        x = midStart;
         y += (rowHeight || block.height) + LAYOUT_GAP_GROUP;
         rowHeight = 0;
       }
@@ -1403,8 +1476,31 @@ export function autoLayout(
     }
     for (const [id, spot] of block.at)
       placed.set(id, { x: Math.round(x + spot.x), y: Math.round(y + spot.y) });
+    midRight = Math.max(midRight, x + block.width);
     x += block.width + LAYOUT_GAP_GROUP;
     rowHeight = Math.max(rowHeight, block.height);
+  }
+  // Outputs go right of everything placed, locked parts included.
+  const lockedRight = Math.max(
+    midRight,
+    ...fixed.map((p) => p.x + partWidth(p, lib) + LAYOUT_GAP_GROUP / 2),
+  );
+  column(outs, lockedRight + LAYOUT_GAP_GROUP);
+  const outsRight = lockedRight + LAYOUT_GAP_GROUP + outWidth;
+  // Stacked down, and on to the next column when the canvas is full.
+  let looseX = connected.length === 0 ? margin : outsRight + LAYOUT_GAP_GROUP;
+  let looseY = margin;
+  let looseW = 0;
+  for (const p of [...loose].sort(alphabetical)) {
+    const h = partHeight(p, lib);
+    if (looseY > margin && looseY + h > bounds.height - margin) {
+      looseX += looseW + LAYOUT_GAP_GROUP;
+      looseY = margin;
+      looseW = 0;
+    }
+    placed.set(p.id, { x: Math.round(looseX), y: Math.round(looseY) });
+    looseY += h + LAYOUT_GAP_Y;
+    looseW = Math.max(looseW, partWidth(p, lib));
   }
   return {
     ...circuit,
