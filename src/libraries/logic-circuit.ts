@@ -1397,15 +1397,8 @@ export function autoLayout(
   for (const p of parts)
     groups.set(find(p.id), [...(groups.get(find(p.id)) ?? []), p]);
 
-  // What is left of the width once the input and output columns are placed.
-  const edgeWidth = (list: Part[]) =>
-    list.length > 0
-      ? Math.max(...list.map((p) => partWidth(p, lib))) + LAYOUT_GAP_GROUP
-      : 0;
-  const middleWidth = Math.max(
-    bounds.width - margin * 2 - edgeWidth(ins) - edgeWidth(outs),
-    320,
-  );
+  // Folding starts only when the circuit is wider than the visible area.
+  const middleWidth = Math.max(bounds.width - margin * 2, 320);
   const blocks = [...groups.values()].map((members) => {
     const ids = new Set(members.map((p) => p.id));
     const inside = wires.filter((w) => ids.has(w.from) && ids.has(w.to));
