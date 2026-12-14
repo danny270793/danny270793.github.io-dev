@@ -1320,9 +1320,11 @@ export function autoLayout(
   const unlocked = circuit.parts.filter((p) => p.locked !== true);
   if (unlocked.length === 0) return circuit;
   // Inputs go in a column on the left and outputs in a column on the right; the rest sits between them.
-  const ins = unlocked.filter((p) => p.kind === "input" || p.kind === "pinIn");
-  const outs = unlocked.filter(
-    (p) => p.kind === "output" || p.kind === "pinOut",
+  const ins = unlocked.filter((p) =>
+    ["input", "pinIn", "number8"].includes(p.kind),
+  );
+  const outs = unlocked.filter((p) =>
+    ["output", "pinOut", "display8"].includes(p.kind),
   );
   const parts = unlocked.filter((p) => !ins.includes(p) && !outs.includes(p));
   const free = new Set(parts.map((p) => p.id));
