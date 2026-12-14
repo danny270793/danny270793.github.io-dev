@@ -2202,6 +2202,31 @@ export default function LogicSim() {
 
   const partById = (id: string) => circuit.parts.find((p) => p.id === id);
 
+  /** Where each forward wire turns. Wires that run through the same gap turn at their own x, ordered by
+   * their ends, so they fan out as separate lines instead of one bundle. */
+  const bendOf = new Map<string, number>();
+  {
+    const gaps = new Map<string, { id: string; y1: number; y2: number }[]>();
+    for (const w of circuit.wires) {
+      const from = partById(w.from);
+      const to = partById(w.to);
+      const a = from && outputPorts(from, lib)[w.fromPort ?? 0];
+      const b = to && inputPorts(to, lib)[w.toPort];
+      if (!a || !b || b.x <= a.x + 24) continue;
+      const key = `${Math.round(a.x)}:${Math.round(b.x)}`;
+      gaps.set(key, [...(gaps.get(key) ?? []), { id: w.id, y1: a.y, y2: b.y }]);
+    }
+    for (const list of gaps.values()) {
+      list.sort((p, q) => p.y1 - q.y1 || p.y2 - q.y2);
+      list.forEach((item, i) =>
+        bendOf.set(
+          item.id,
+          list.length === 1 ? 0.5 : 0.15 + (0.7 * i) / (list.length - 1),
+        ),
+      );
+    }
+  }
+
   /** Lane of each feedback wire, so two loops never share a line. */
   const laneOf = new Map<string, number>();
   {
@@ -2259,9 +2284,7 @@ export default function LogicSim() {
     const on = key !== null && live?.values.get(key) === true;
     const isSelected = selected.wire === w.id;
     const turned = isTurned(from) || isTurned(to);
-    // A stable spread of bend points from the id, between a fifth and four fifths of the gap.
-    const bend =
-      0.2 + ([...w.id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 7) * 0.1;
+    const bend = bendOf.get(w.id) ?? 0.5;
     const d = turned
       ? wirePath(a.x, a.y, b.x, b.y, isTurned(from), isTurned(to))
       : orthoPath(a.x, a.y, b.x, b.y, laneOf.get(w.id) ?? 0, channelTop, bend);
@@ -2372,7 +2395,12 @@ export default function LogicSim() {
                     disabled={readOnly || circuit.parts.length < 2}
                     onClick={() => {
                       setOpenMenu(null);
-                      setCircuit((c) => autoLayout(c, lib, boundsRef.current));
+                      // Laid out to the visible width, so it fits the screen at the current zoom.
+                      const view = {
+                        width: stage.w / zoomRef.current,
+                        height: stage.h / zoomRef.current,
+                      };
+                      setCircuit((c) => autoLayout(c, lib, view));
                     }}
                   >
                     {t.autoAlign}
