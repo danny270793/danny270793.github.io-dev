@@ -1339,14 +1339,21 @@ export function autoLayout(
   const fixed = circuit.parts.filter((p) => p.locked === true);
   const unlocked = circuit.parts.filter((p) => p.locked !== true);
   if (unlocked.length === 0) return circuit;
+  // Parts with no wire at all (often added by accident) are set apart in a column on the far right.
+  const wired = new Set(circuit.wires.flatMap((w) => [w.from, w.to]));
+  // A bus (boxes sharing a group name) is meant to be unwired, so its boxes stay with the other ports.
+  const linked = (p: Part) => wired.has(p.id) || text(p.group) !== "";
+  // Only when there is a circuit to stand apart from.
+  const loose = unlocked.some(linked) ? unlocked.filter((p) => !linked(p)) : [];
+  const connected = unlocked.filter((p) => !loose.includes(p));
   // Inputs go in a column on the left and outputs in a column on the right; the rest sits between them.
-  const ins = unlocked.filter((p) =>
+  const ins = connected.filter((p) =>
     ["input", "pinIn", "number8"].includes(p.kind),
   );
-  const outs = unlocked.filter((p) =>
+  const outs = connected.filter((p) =>
     ["output", "pinOut", "display8"].includes(p.kind),
   );
-  const parts = unlocked.filter((p) => !ins.includes(p) && !outs.includes(p));
+  const parts = connected.filter((p) => !ins.includes(p) && !outs.includes(p));
   const free = new Set(parts.map((p) => p.id));
   const wires = circuit.wires.filter((w) => free.has(w.from) && free.has(w.to));
   const margin = 24;
@@ -1479,6 +1486,22 @@ export function autoLayout(
     ...fixed.map((p) => p.x + partWidth(p, lib) + LAYOUT_GAP_GROUP / 2),
   );
   column(outs, lockedRight + LAYOUT_GAP_GROUP);
+  const outsRight = lockedRight + LAYOUT_GAP_GROUP + outWidth;
+  // Stacked down, and on to the next column when the canvas is full.
+  let looseX = connected.length === 0 ? margin : outsRight + LAYOUT_GAP_GROUP;
+  let looseY = margin;
+  let looseW = 0;
+  for (const p of [...loose].sort(alphabetical)) {
+    const h = partHeight(p, lib);
+    if (looseY > margin && looseY + h > bounds.height - margin) {
+      looseX += looseW + LAYOUT_GAP_GROUP;
+      looseY = margin;
+      looseW = 0;
+    }
+    placed.set(p.id, { x: Math.round(looseX), y: Math.round(looseY) });
+    looseY += h + LAYOUT_GAP_Y;
+    looseW = Math.max(looseW, partWidth(p, lib));
+  }
   return {
     ...circuit,
     parts: circuit.parts.map((p) => ({ ...p, ...(placed.get(p.id) ?? {}) })),
