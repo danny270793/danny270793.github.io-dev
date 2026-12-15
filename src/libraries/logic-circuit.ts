@@ -218,11 +218,13 @@ const text = (value: unknown) =>
 /** Names in alphabetical order, numbers as numbers: A0, A1, A2, A10. A box in a group is placed by the name
  * of its group, and the boxes of one group stay together, ordered by their own names. Boxes with a name come
  * first, in that order; the ones without a name follow, top to bottom. */
+// One collator for every comparison: building it per call made sorting the pins the slowest part of a run.
+const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
 const alphabetical = (a: Part, b: Part): number => {
   const named = (p: Part) => text(p.group) || text(p.name);
   const own = (p: Part) => text(p.name);
-  const by = (x: string, y: string) =>
-    x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" });
+  const by = (x: string, y: string) => COLLATOR.compare(x, y);
   const ak = named(a);
   const bk = named(b);
   if (ak && bk) {
@@ -243,13 +245,28 @@ const alphabetical = (a: Part, b: Part): number => {
 };
 
 /** The input boxes of a circuit in alphabetical order: they become the component's inputs, in that order. */
+// The sorted pins are kept per parts list: the simulator asks for them on every round, and the parts list
+// is replaced (never edited in place) whenever the circuit changes.
+const pinsInCache = new WeakMap<Part[], Part[]>();
+const pinsOutCache = new WeakMap<Part[], Part[]>();
+
 export function pinsIn(circuit: Circuit): Part[] {
-  return circuit.parts.filter((p) => p.kind === "pinIn").sort(alphabetical);
+  let pins = pinsInCache.get(circuit.parts);
+  if (!pins) {
+    pins = circuit.parts.filter((p) => p.kind === "pinIn").sort(alphabetical);
+    pinsInCache.set(circuit.parts, pins);
+  }
+  return pins;
 }
 
 /** The output boxes of a circuit in alphabetical order: they become the component's outputs, in that order. */
 export function pinsOut(circuit: Circuit): Part[] {
-  return circuit.parts.filter((p) => p.kind === "pinOut").sort(alphabetical);
+  let pins = pinsOutCache.get(circuit.parts);
+  if (!pins) {
+    pins = circuit.parts.filter((p) => p.kind === "pinOut").sort(alphabetical);
+    pinsOutCache.set(circuit.parts, pins);
+  }
+  return pins;
 }
 
 /** The boxes as they used to be ordered, top to bottom. Only for bringing old saves to the new order. */
